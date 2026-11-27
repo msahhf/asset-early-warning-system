@@ -43,6 +43,10 @@ const deviceSchema = new mongoose.Schema(
       lat: { type: Number, default: 39.92077 },
       lng: { type: Number, default: 32.85411 },
     },
+    coordinatesVerified: {
+      type: Boolean,
+      default: false,
+    },
     location: {
       type: String,
       trim: true,

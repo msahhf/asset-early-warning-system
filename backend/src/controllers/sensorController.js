@@ -5,7 +5,7 @@ const ThresholdConfig = require("../models/ThresholdConfig");
 const fusionEngine = require("../services/fusionEngine");
 const RedisService = require("../services/redisService");
 const logger = require("../utils/logger");
-const { NODE_POSITIONS, HANGAR, getNodePosition } = require("../config/nodePositions");
+const { NODE_POSITIONS, HANGAR, getNodePosition, hasValidCoordinates, getDisplayCoordinates } = require("../config/nodePositions");
 const { emitAdmin } = require("../socket/broadcast");
 
 if (!process.env.INGEST_API_KEY) {
@@ -267,6 +267,7 @@ exports.getNodesOverview = async (req, res, next) => {
           name: pos.name,
           zoneId: pos.zoneId,
           coordinates: { lat: pos.lat, lng: pos.lng },
+          coordinatesVerified: hasValidCoordinates(pos),
           isOnline: true,
           status: "online",
           batteryPct: Math.max(80, 98 - idx * 2),
@@ -280,8 +281,10 @@ exports.getNodesOverview = async (req, res, next) => {
         .limit(20)
         .lean();
 
+      const deviceData = typeof d.toObject === "function" ? d.toObject() : { ...d };
+      deviceData.coordinates = getDisplayCoordinates(d);
       nodes.push({
-        device: d,
+        device: deviceData,
         recentLogs: logs.reverse(),
       });
     }

@@ -1147,6 +1147,7 @@
     }
 
     function dispatchSimulatedDrone(targetCoords, targetZone = 'zone-alpha') {
+      if (!map || !Number.isFinite(targetCoords?.lat) || !Number.isFinite(targetCoords?.lng)) return;
       clearDroneVisual();
 
       $('droneChipDisplay').classList.add('on');
@@ -1155,7 +1156,7 @@
       $('droneChip').innerHTML = `SIM-DRONE: <b style="color: var(--c-danger);">${String(targetZone).toUpperCase()} IN FLIGHT</b>`;
 
       const start = HANGAR_POS;
-      const end = [targetCoords.lat || 39.9208, targetCoords.lng || 32.8541];
+      const end = [targetCoords.lat, targetCoords.lng];
 
       flightPolyline = L.polyline([start, end], { color: '#0e7490', weight: 3, dashArray: '8, 8', opacity: 0.8 }).addTo(map);
 
@@ -1612,6 +1613,7 @@
 
     function triggerAlertUi(alert) {
       const severity = alert.severity === 'fire' ? 'fire' : 'warning';
+      const hasCoordinates = Number.isFinite(alert.coordinates?.lat) && Number.isFinite(alert.coordinates?.lng);
       showBanner(alert, severity);
       if (severity === 'fire') {
         setConsensus('FIRE', 'var(--c-danger)');
@@ -1620,7 +1622,7 @@
         setConsensus('WARNING', 'var(--c-warn)');
         $('pillConsensus').classList.remove('danger');
       }
-      if (severity === 'fire' && alert.coordinates) {
+      if (severity === 'fire' && hasCoordinates) {
         dispatchSimulatedDrone(alert.coordinates, alert.zoneId || 'zone-alpha');
       }
     }

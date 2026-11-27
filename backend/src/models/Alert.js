@@ -24,8 +24,8 @@ const alertSchema = new mongoose.Schema(
       },
     ],
     coordinates: {
-      lat: { type: Number, default: 39.92077 },
-      lng: { type: Number, default: 32.85411 },
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
     },
     device: {
       type: mongoose.Schema.Types.ObjectId,

@@ -3,7 +3,7 @@ const SensorLog = require("../models/SensorLog");
 const Alert = require("../models/Alert");
 const ThresholdConfig = require("../models/ThresholdConfig");
 const logger = require("../utils/logger");
-const { getNodePosition, HANGAR } = require("../config/nodePositions");
+const { getNodePosition, hasValidCoordinates, getDisplayCoordinates } = require("../config/nodePositions");
 const { emitAdmin, emitPublicFire } = require("../socket/broadcast");
 
 class FusionEngine {
@@ -192,12 +192,15 @@ class FusionEngine {
 
         // Calculate the zone center coordinates from nodePositions
         const zoneDevices = await Device.find({ zoneId });
-        let centerLat = HANGAR.lat;
-        let centerLng = HANGAR.lng;
-        if (zoneDevices.length > 0) {
-          const fallback = getNodePosition("1");
-          centerLat = zoneDevices.reduce((acc, d) => acc + (d.coordinates?.lat || fallback.lat), 0) / zoneDevices.length;
-          centerLng = zoneDevices.reduce((acc, d) => acc + (d.coordinates?.lng || fallback.lng), 0) / zoneDevices.length;
+        const locatedDevices = zoneDevices
+          .map((device) => getDisplayCoordinates(device))
+          .filter((item) => hasValidCoordinates(item));
+        let coordinates = null;
+        if (locatedDevices.length > 0) {
+          coordinates = {
+            lat: locatedDevices.reduce((acc, item) => acc + item.lat, 0) / locatedDevices.length,
+            lng: locatedDevices.reduce((acc, item) => acc + item.lng, 0) / locatedDevices.length,
+          };
         }
 
         const alertMessage = `🚨 FIRE ALERT! Fire confirmed in ${zoneId.toUpperCase()} by consensus from ${triggeringDeviceIds.length} nodes!`;
@@ -216,7 +219,7 @@ class FusionEngine {
           type: "fire",
           message: alertMessage,
           triggeringDeviceIds,
-          coordinates: { lat: centerLat, lng: centerLng },
+          coordinates,
           notificationStatus: "sent",
           resolved: false,
         });
@@ -237,7 +240,7 @@ class FusionEngine {
             severity: "fire",
             message: alertMessage,
             triggeringDeviceIds,
-            coordinates: { lat: centerLat, lng: centerLng },
+            coordinates,
             timestamp: alertDoc.createdAt || new Date(),
             cooldownSeconds: config.cooldownSeconds,
           };
@@ -433,7 +436,7 @@ class FusionEngine {
         deviceId: String(deviceId),
         name: device.name,
         zoneId: device.zoneId,
-        coordinates: device.coordinates,
+        coordinates: getDisplayCoordinates(device),
         tempC,
         humidityPct,
         smokeRaw,
