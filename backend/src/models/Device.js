@@ -47,6 +47,17 @@ const deviceSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    // Placement: "manual" (surveyed lat/lng) or "rssi" (derived from the hub
+    // base + RSSI distance estimate + a user-set bearing).
+    positionMode: {
+      type: String,
+      enum: ["manual", "rssi"],
+      default: "manual",
+    },
+    bearingDeg: {
+      type: Number,
+      default: null,
+    },
     location: {
       type: String,
       trim: true,

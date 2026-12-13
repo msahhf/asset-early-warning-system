@@ -163,10 +163,13 @@ app.get("/api/sysinfo", requireAdminKey, (req, res) => {
 // ── API routes ──────────────────────────────────────
 const sensorRoutes = require("./src/routes/sensorRoutes");
 const apiRoutes = require("./src/routes/apiRoutes");
-const { getThresholds, updateThresholds, getPublicStatus } = require("./src/controllers/sensorController");
+const { getThresholds, updateThresholds, getPublicStatus, getSiteConfig, updateSiteConfig } = require("./src/controllers/sensorController");
 
 app.get("/api/config/thresholds", requireAdminKey, getThresholds);
 app.put("/api/config/thresholds", requireAdminKey, updateThresholds);
+// Hub base location (from the PC) + RSSI distance calibration
+app.get("/api/config/site", requireAdminKey, getSiteConfig);
+app.put("/api/config/site", requireAdminKey, updateSiteConfig);
 // Public aggregate status badge (contains no coordinates, measurements, thresholds, or alert details)
 app.get("/api/public/status", getPublicStatus);
 

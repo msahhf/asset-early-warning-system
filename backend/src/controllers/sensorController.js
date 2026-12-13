@@ -2,12 +2,14 @@ const Device = require("../models/Device");
 const SensorLog = require("../models/SensorLog");
 const Alert = require("../models/Alert");
 const ThresholdConfig = require("../models/ThresholdConfig");
+const SiteConfig = require("../models/SiteConfig");
 const fusionEngine = require("../services/fusionEngine");
 const RedisService = require("../services/redisService");
 const logger = require("../utils/logger");
 const { NODE_POSITIONS, HANGAR, getNodePosition, hasValidCoordinates, getDisplayCoordinates } = require("../config/nodePositions");
 const { emitAdmin } = require("../socket/broadcast");
 const { parseAssetPacketHex, BLE_SCHEMA_V3 } = require("../utils/packetCodec");
+const { estimateDistanceM, destinationPoint } = require("../utils/geo");
 
 function isStrictProtocolMode() {
   return process.env.NODE_ENV === "production" || process.env.STRICT_PROTOCOL === "true";
@@ -353,12 +355,80 @@ exports.updateThresholds = async (req, res, next) => {
   }
 };
 
+// ── GET /api/config/site (hub base location + RSSI calibration) ───
+exports.getSiteConfig = async (req, res, next) => {
+  try {
+    const config = await SiteConfig.getActiveConfig();
+    res.json({ success: true, data: config });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ── PUT /api/config/site ───
+exports.updateSiteConfig = async (req, res, next) => {
+  try {
+    const { baseCoordinates, baseLabel, rssiTxPowerAt1m, rssiPathLossExponent } = req.body;
+    const config = await SiteConfig.getActiveConfig();
+
+    if (baseCoordinates !== undefined) {
+      const rawLat = baseCoordinates?.lat;
+      const rawLng = baseCoordinates?.lng;
+      const lat = rawLat === null || rawLat === undefined || rawLat === "" ? null : Number(rawLat);
+      const lng = rawLng === null || rawLng === undefined || rawLng === "" ? null : Number(rawLng);
+      if (
+        (lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) ||
+        (lng !== null && (!Number.isFinite(lng) || lng < -180 || lng > 180)) ||
+        ((lat === null) !== (lng === null))
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "baseCoordinates must provide both lat (-90..90) and lng (-180..180), or both null.",
+        });
+      }
+      config.baseCoordinates = { lat, lng };
+    }
+    if (baseLabel !== undefined && String(baseLabel).trim()) {
+      config.baseLabel = String(baseLabel).trim().slice(0, 80);
+    }
+    if (rssiTxPowerAt1m !== undefined) {
+      const v = Number(rssiTxPowerAt1m);
+      if (!Number.isFinite(v) || v < -100 || v > 0) {
+        return res.status(400).json({ success: false, message: "rssiTxPowerAt1m must be between -100 and 0." });
+      }
+      config.rssiTxPowerAt1m = v;
+    }
+    if (rssiPathLossExponent !== undefined) {
+      const v = Number(rssiPathLossExponent);
+      if (!Number.isFinite(v) || v < 1 || v > 6) {
+        return res.status(400).json({ success: false, message: "rssiPathLossExponent must be between 1 and 6." });
+      }
+      config.rssiPathLossExponent = v;
+    }
+
+    await config.save();
+
+    const io = req.app.get("io");
+    if (io) emitAdmin(io, "site:updated", config);
+
+    res.json({ success: true, message: "Site configuration updated.", data: config });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // ── GET /api/devices/nodes-overview (all dashboard nodes) ─
 exports.getNodesOverview = async (req, res, next) => {
   try {
     // The number of registered nodes varies; all node IDs in NODE_POSITIONS are included
     const nodeIds = Object.keys(NODE_POSITIONS);
     const nodes = [];
+
+    const site = await SiteConfig.getActiveConfig();
+    const base = {
+      lat: site.baseCoordinates?.lat ?? null,
+      lng: site.baseCoordinates?.lng ?? null,
+    };
 
     for (const sId of nodeIds) {
       let d = await Device.findOne({ deviceId: sId });
@@ -385,7 +455,25 @@ exports.getNodesOverview = async (req, res, next) => {
         .lean();
 
       const deviceData = typeof d.toObject === "function" ? d.toObject() : { ...d };
-      deviceData.coordinates = getDisplayCoordinates(d);
+      const estimatedDistanceM = estimateDistanceM(
+        deviceData.lastRssi,
+        site.rssiTxPowerAt1m,
+        site.rssiPathLossExponent
+      );
+      deviceData.estimatedDistanceM = estimatedDistanceM;
+      if (
+        deviceData.positionMode === "rssi" &&
+        Number.isFinite(deviceData.bearingDeg) &&
+        estimatedDistanceM !== null
+      ) {
+        deviceData.coordinates =
+          destinationPoint(base, deviceData.bearingDeg, estimatedDistanceM) || { lat: null, lng: null };
+        deviceData.coordinatesVerified = false;
+        deviceData.coordinatesDerived = true;
+      } else {
+        deviceData.coordinates = getDisplayCoordinates(d);
+        deviceData.coordinatesDerived = false;
+      }
       nodes.push({
         device: deviceData,
         recentLogs: logs.reverse(),
@@ -405,6 +493,12 @@ exports.getNodesOverview = async (req, res, next) => {
       nodes,
       activeAlerts,
       config,
+      site: {
+        baseLabel: site.baseLabel,
+        baseCoordinates: base,
+        rssiTxPowerAt1m: site.rssiTxPowerAt1m,
+        rssiPathLossExponent: site.rssiPathLossExponent,
+      },
       hangarCoordinates: HANGAR,
     });
   } catch (error) {
@@ -562,7 +656,53 @@ exports.updateNodePosition = async (req, res, next) => {
       return res.status(400).json({ success: false, message: "deviceId is required." });
     }
 
-    const { lat, lng, zoneId, name } = req.body;
+    const { lat, lng, zoneId, name, mode, bearingDeg } = req.body;
+
+    // RSSI-based placement: the distance comes from the node's RSSI plus the
+    // site calibration; the bearing is chosen by the operator (drag on the map).
+    if (mode === "rssi") {
+      const b = bearingDeg === null || bearingDeg === undefined || bearingDeg === "" ? null : Number(bearingDeg);
+      if (b === null || !Number.isFinite(b)) {
+        return res.status(400).json({
+          success: false,
+          message: "bearingDeg (0..360) is required for rssi placement mode.",
+        });
+      }
+      const normBearing = ((b % 360) + 360) % 360;
+
+      let device = await Device.findOne({ deviceId });
+      if (!device) {
+        const pos = getNodePosition(deviceId);
+        device = await Device.create({
+          deviceId,
+          name: name ? String(name).trim().slice(0, 80) : pos.name,
+          zoneId: zoneId ? String(zoneId).trim() : pos.zoneId,
+          coordinates: { lat: null, lng: null },
+          coordinatesVerified: false,
+          positionMode: "rssi",
+          bearingDeg: normBearing,
+        });
+      } else {
+        device.positionMode = "rssi";
+        device.bearingDeg = normBearing;
+        if (zoneId !== undefined && String(zoneId).trim()) device.zoneId = String(zoneId).trim();
+        if (name !== undefined && String(name).trim()) device.name = String(name).trim().slice(0, 80);
+        await device.save();
+      }
+
+      const ioRssi = req.app.get("io");
+      if (ioRssi) {
+        emitAdmin(ioRssi, "device_status", {
+          deviceId: device.deviceId,
+          zoneId: device.zoneId,
+          status: device.status,
+          positionMode: device.positionMode,
+          bearingDeg: device.bearingDeg,
+        });
+      }
+      return res.json({ success: true, message: "Node placement updated (rssi mode).", data: device });
+    }
+
     const numLat = lat === null || lat === undefined || lat === "" ? null : Number(lat);
     const numLng = lng === null || lng === undefined || lng === "" ? null : Number(lng);
 
@@ -589,6 +729,8 @@ exports.updateNodePosition = async (req, res, next) => {
       if (numLat !== null || lat === null) {
         device.coordinates = { lat: numLat, lng: numLng };
         device.coordinatesVerified = numLat !== null;
+        device.positionMode = "manual";
+        device.bearingDeg = null;
       }
       if (zoneId !== undefined && String(zoneId).trim()) {
         device.zoneId = String(zoneId).trim();

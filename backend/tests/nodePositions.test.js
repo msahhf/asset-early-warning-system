@@ -8,6 +8,7 @@ const Device = require("../src/models/Device");
 const Alert = require("../src/models/Alert");
 const SensorLog = require("../src/models/SensorLog");
 const ThresholdConfig = require("../src/models/ThresholdConfig");
+const SiteConfig = require("../src/models/SiteConfig");
 const fusionEngine = require("../src/services/fusionEngine");
 const { getNodesOverview } = require("../src/controllers/sensorController");
 
@@ -93,6 +94,7 @@ describe("unverified device locations", () => {
       sensorFind: SensorLog.find,
       alertFind: Alert.find,
       getConfig: ThresholdConfig.getActiveConfig,
+      getSite: SiteConfig.getActiveConfig,
     };
     const devices = new Map([
       ["1", { deviceId: "1", coordinates: { lat: 39.9208, lng: 32.8541 }, coordinatesVerified: false, toObject() { return { ...this }; } }],
@@ -108,6 +110,11 @@ describe("unverified device locations", () => {
     });
     Alert.find = () => ({ sort: () => ({ limit: async () => [] }) });
     ThresholdConfig.getActiveConfig = async () => ({});
+    SiteConfig.getActiveConfig = async () => ({
+      baseCoordinates: { lat: null, lng: null },
+      rssiTxPowerAt1m: -59,
+      rssiPathLossExponent: 2.0,
+    });
 
     try {
       const res = mockRes();
@@ -123,6 +130,7 @@ describe("unverified device locations", () => {
       SensorLog.find = originals.sensorFind;
       Alert.find = originals.alertFind;
       ThresholdConfig.getActiveConfig = originals.getConfig;
+      SiteConfig.getActiveConfig = originals.getSite;
     }
   });
 
