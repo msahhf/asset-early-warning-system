@@ -2,121 +2,391 @@
  * ASSET 2.1 PC Serial Port Bridge Service
  *
  * Responsibilities:
- * 1. Listens to the serial port of the ASSET 2.1 Hub (central Deneyap board) connected over USB.
- * 2. Captures incoming binary or JSON packets (AssetPacket - 13 bytes or JSON).
- * 3. Validates packet integrity using CRC-8.
- * 4. Forwards parsed telemetry to the local backend ingest API (/api/sensors/ingest).
- * 5. Threshold sync from the backend: when a connection is established AND when the config:updated event
- *    arrives, writes the THRESHOLD:<val>\n command to firmware over the serial port.
- *
- * Usage:
- * node bridge.js --port=/dev/ttyUSB0 --baud=115200
- * node bridge.js --mock (simulates a virtual serial stream when no hardware is connected)
+ * 1. Listens to the serial port of the ASSET 2.1 Hub (or direct Node) connected over USB.
+ * 2. Parses Schema v3 (24-byte / 48-hex, 80-bit HMAC-SHA256) or JSON+rawHex packets.
+ * 3. Rejects legacy v1/v2/unauthenticated formats in production (NODE_ENV=production or STRICT_PROTOCOL=true).
+ * 4. Forwards verified telemetry (including rawHex for end-to-end backend HMAC verification) to /api/sensors/ingest.
+ * 5. Synchronizes THRESHOLD:<N>\n commands from backend config:updated events over serial.
  */
 
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
 const http = require("http");
 
-if (!process.env.INGEST_API_KEY) {
-  console.error("INGEST_API_KEY is not set; check your environment configuration.");
-  process.exit(1);
-}
+const {
+  BLE_SCHEMA_V3,
+  encodeAssetPacketV3,
+  parseAssetPacketBuffer,
+} = require("../src/utils/packetCodec");
+const { validateNodeKeysForStartup } = require("../src/config/nodeKeys");
 
 const BACKEND_HOST = process.env.BACKEND_HOST || "localhost";
 const BACKEND_PORT = process.env.BACKEND_PORT || 5000;
 const INGEST_PATH = "/api/sensors/ingest";
 const THRESHOLDS_PATH = "/api/config/thresholds";
-const INGEST_API_KEY = process.env.INGEST_API_KEY;
-const ADMIN_API_KEY = process.env.ADMIN_API_KEY || "";
 
-if (!ADMIN_API_KEY) {
-  console.warn("WARNING: ADMIN_API_KEY is not set; threshold sync (GET /api/config/thresholds) may return 503.");
+function isStrictMode() {
+  return process.env.NODE_ENV === "production" || process.env.STRICT_PROTOCOL === "true";
 }
 
-// ── Multi-port and auto-detection configuration ──
-const rawPortArg = process.argv.find((arg) => arg.startsWith("--port=") || arg.startsWith("--ports="))?.split("=")[1];
-const baudRate = parseInt(process.argv.find((arg) => arg.startsWith("--baud="))?.split("=")[1] || "115200");
-const isMock = process.argv.includes("--mock");
+function parseAssetPacket(buf) {
+  const parsed = parseAssetPacketBuffer(buf);
+  if (parsed.crcOk === false) {
+    console.warn(`⚠️ CRC mismatch: received=0x${parsed.receivedCrc.toString(16)}, calculated=0x${parsed.computedCrc.toString(16)}`);
+  }
+  if (parsed.authOk === false) {
+    console.warn(`🚫 HMAC mismatch: deviceId=${parsed.deviceId}, schema=v${parsed.schemaVersion}`);
+  }
+  return parsed;
+}
 
-// ── CRC-8 Dallas/Maxim calculator ──
-function calculateCrc8(buffer) {
-  let crc = 0x00;
-  for (let i = 0; i < buffer.length; i++) {
-    crc ^= buffer[i];
-    for (let j = 0; j < 8; j++) {
-      if (crc & 0x80) {
-        crc = ((crc << 1) ^ 0x07) & 0xff;
-      } else {
-        crc = (crc << 1) & 0xff;
+/**
+ * Pure parser for a serial line coming from Hub or Node.
+ * Returns { action: 'forward', payload, meta } | { action: 'ignore' } | { action: 'reject', reason }.
+ */
+function parseSerialLine(line, context = {}) {
+  const trimmed = String(line || "").trim();
+  if (!trimmed) return { action: "ignore" };
+
+  if (trimmed.startsWith("THRESHOLD_ACK:") || trimmed.startsWith("[CONFIG]")) {
+    return { action: "ack", message: trimmed };
+  }
+
+  const strict = context.strict ?? isStrictMode();
+  const allowLegacyV1 = !strict && process.env.ALLOW_LEGACY_V1 === "true";
+
+  // 1. JSON output from Hub or Node
+  if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+    let json;
+    try {
+      json = JSON.parse(trimmed);
+    } catch (e) {
+      return { action: "reject", reason: `json_parse_error:${e.message}` };
+    }
+
+    if (typeof json.rawHex === "string" && /^[0-9a-fA-F]+$/.test(json.rawHex)) {
+      let parsed;
+      try {
+        parsed = parseAssetPacketBuffer(Buffer.from(json.rawHex, "hex"));
+      } catch (e) {
+        return { action: "reject", reason: `rawhex_parse_error:${e.message}` };
+      }
+
+      if (strict && parsed.schemaVersion !== BLE_SCHEMA_V3) {
+        return { action: "reject", reason: "legacy_protocol_forbidden_in_production" };
+      }
+      if (parsed.schemaVersion === 1 && !allowLegacyV1) {
+        return { action: "reject", reason: "legacy_v1_forbidden" };
+      }
+      if (parsed.authOk === false) {
+        return { action: "reject", reason: "hmac_auth_failed" };
+      }
+      if (parsed.crcOk === false) {
+        return { action: "reject", reason: "crc_failed" };
+      }
+      if (parsed.rangeOk === false) {
+        return { action: "reject", reason: "out_of_range" };
+      }
+
+      return {
+        action: "forward",
+        payload: {
+          rawHex: json.rawHex,
+          rssi: json.rssi,
+          source: json.source || "hardware",
+        },
+        meta: {
+          deviceId: parsed.deviceId,
+          bootCounter: parsed.bootCounter || 0,
+          seqNo: parsed.seqNo,
+          smokeRaw: parsed.smokeRaw,
+          tempC: parsed.tempC,
+          schemaVersion: parsed.schemaVersion,
+        },
+      };
+    }
+
+    // Unsigned JSON without rawHex
+    if (strict) {
+      return { action: "reject", reason: "unauthenticated_json_forbidden_in_production" };
+    }
+    if (json.schemaVersion === 1 && !allowLegacyV1) {
+      return { action: "reject", reason: "legacy_v1_forbidden" };
+    }
+    if (!json.source) json.source = "hardware";
+    return {
+      action: "forward",
+      payload: json,
+      meta: {
+        deviceId: json.deviceId ? String(json.deviceId) : null,
+        bootCounter: json.bootCounter || 0,
+        seqNo: json.seqNo,
+        smokeRaw: json.smokeRaw,
+        tempC: json.tempC,
+        schemaVersion: json.schemaVersion || 0,
+      },
+    };
+  }
+
+  // 2. Raw binary hex line (48 chars = 24B v3, 40 chars = 20B v2, 26 chars = 13B v1)
+  if (/^[0-9a-fA-F]{26}$|^[0-9a-fA-F]{40}$|^[0-9a-fA-F]{48}$/.test(trimmed)) {
+    let parsed;
+    try {
+      parsed = parseAssetPacketBuffer(Buffer.from(trimmed, "hex"));
+    } catch (e) {
+      return { action: "reject", reason: `hex_parse_error:${e.message}` };
+    }
+
+    if (strict && parsed.schemaVersion !== BLE_SCHEMA_V3) {
+      return { action: "reject", reason: "legacy_protocol_forbidden_in_production" };
+    }
+    if (parsed.schemaVersion === 1 && !allowLegacyV1) {
+      return { action: "reject", reason: "legacy_v1_forbidden" };
+    }
+    if (parsed.authOk === false) {
+      return { action: "reject", reason: "hmac_auth_failed" };
+    }
+    if (parsed.crcOk === false) {
+      return { action: "reject", reason: "crc_failed" };
+    }
+    if (parsed.rangeOk === false) {
+      return { action: "reject", reason: "out_of_range" };
+    }
+
+    return {
+      action: "forward",
+      payload: {
+        rawHex: trimmed,
+        source: "hardware",
+      },
+      meta: {
+        deviceId: parsed.deviceId,
+        bootCounter: parsed.bootCounter || 0,
+        seqNo: parsed.seqNo,
+        smokeRaw: parsed.smokeRaw,
+        tempC: parsed.tempC,
+        schemaVersion: parsed.schemaVersion,
+      },
+    };
+  }
+
+  // 3. Legacy Turkish text fallback ([Seq #...])
+  if (trimmed.includes("[Seq #")) {
+    if (strict) {
+      return { action: "reject", reason: "legacy_text_forbidden_in_production" };
+    }
+    const seqMatch = trimmed.match(/\[Seq #(\d+)\]/);
+    const smokeMatch = trimmed.match(/Telafili Duman:\s*(\d+)/);
+    const tempMatch = trimmed.match(/Sıcaklık:\s*([-\d\.]+)°C/);
+    const humidityMatch = trimmed.match(/Nem:\s*([\d\.]+)%/);
+
+    if (smokeMatch && tempMatch && humidityMatch && context.lastDetectedNodeId) {
+      const payload = {
+        deviceId: String(context.lastDetectedNodeId),
+        seqNo: seqMatch ? parseInt(seqMatch[1], 10) : 1,
+        smokeRaw: parseInt(smokeMatch[1], 10),
+        tempC: parseFloat(tempMatch[1]),
+        humidityPct: parseFloat(humidityMatch[1]),
+        batteryPct: 95,
+        source: "hardware",
+      };
+      return {
+        action: "forward",
+        payload,
+        meta: {
+          deviceId: payload.deviceId,
+          bootCounter: 0,
+          seqNo: payload.seqNo,
+          smokeRaw: payload.smokeRaw,
+          tempC: payload.tempC,
+          schemaVersion: 0,
+        },
+      };
+    }
+  }
+
+  return { action: "ignore" };
+}
+
+function createBackendQueue({
+  send,
+  maxQueueSize = 500,
+  retryDelayMs = 1000,
+  maxRetryDelayMs = 30000,
+  setTimeoutFn = setTimeout,
+  clearTimeoutFn = clearTimeout,
+  onDrop = () => {},
+} = {}) {
+  if (typeof send !== "function") throw new TypeError("send is required");
+  const pending = [];
+  const pendingKeys = new Set();
+  const deliveredKeys = new Set();
+  let retryTimer = null;
+  let sending = false;
+  let closed = false;
+
+  function packetKey(payload, meta) {
+    const deviceId = meta.deviceId || payload.deviceId;
+    const seqNo = meta.seqNo ?? payload.seqNo;
+    if (deviceId == null || seqNo == null) return null;
+    return `${deviceId}:${meta.bootCounter ?? payload.bootCounter ?? 0}:${seqNo}`;
+  }
+
+  function scheduleRetry(entry) {
+    if (closed || retryTimer) return;
+    const delay = Math.min(retryDelayMs * (2 ** Math.min(entry.attempts - 1, 10)), maxRetryDelayMs);
+    retryTimer = setTimeoutFn(() => {
+      retryTimer = null;
+      pump();
+    }, delay);
+  }
+
+  async function pump() {
+    if (closed || sending || retryTimer || pending.length === 0) return;
+    sending = true;
+    const entry = pending[0];
+    try {
+      await send(entry);
+      pending.shift();
+      if (entry.key) {
+        pendingKeys.delete(entry.key);
+        deliveredKeys.add(entry.key);
+        if (deliveredKeys.size > 2048) deliveredKeys.delete(deliveredKeys.values().next().value);
+      }
+    } catch (error) {
+      entry.attempts += 1;
+      if (error?.retryable === false) {
+        pending.shift();
+        if (entry.key) pendingKeys.delete(entry.key);
+        onDrop(entry, error);
+      }
+    } finally {
+      sending = false;
+      if (pending.length && !retryTimer && !closed) {
+        if (pending[0].attempts > 0) scheduleRetry(pending[0]);
+        else pump();
       }
     }
   }
-  return crc;
-}
-
-// ── 13-byte AssetPacket binary parser ──
-function parseAssetPacket(buf) {
-  if (buf.length < 13) {
-    throw new Error(`Incomplete packet length: ${buf.length} bytes (13 bytes expected)`);
-  }
-
-  const payload = buf.subarray(0, 12);
-  const receivedCrc = buf[12];
-  const computedCrc = calculateCrc8(payload);
-
-  if (receivedCrc !== computedCrc) {
-    console.warn(`⚠️ CRC mismatch: received=0x${receivedCrc.toString(16)}, calculated=0x${computedCrc.toString(16)}`);
-  }
-
-  const schemaVersion = buf.readUInt8(0);
-  const deviceId = buf.readUInt8(1);
-  const tempCx10 = buf.readUInt16LE(2);
-  const tempC = parseFloat((tempCx10 / 10.0).toFixed(1));
-  const humidityPct = buf.readUInt8(4);
-  const smokeRaw = buf.readUInt16LE(5);
-  const seqNo = buf.readUInt32LE(7);
-  const batteryPct = buf.readUInt8(11);
 
   return {
-    schemaVersion,
-    deviceId: String(deviceId),
-    tempC,
-    humidityPct,
-    smokeRaw,
-    seqNo,
-    batteryPct,
-    crcOk: receivedCrc === computedCrc,
+    enqueue(payload, meta = {}, portName = "Unknown") {
+      if (closed) return false;
+      const key = packetKey(payload, meta);
+      if (key && (pendingKeys.has(key) || deliveredKeys.has(key))) return false;
+      if (pending.length >= maxQueueSize) {
+        onDrop({ payload, meta, portName }, new Error("bridge_queue_full"));
+        return false;
+      }
+      const entry = { payload, meta, portName, key, attempts: 0 };
+      pending.push(entry);
+      if (key) pendingKeys.add(key);
+      pump();
+      return true;
+    },
+    get pendingCount() { return pending.length; },
+    close() {
+      closed = true;
+      if (retryTimer) clearTimeoutFn(retryTimer);
+      retryTimer = null;
+    },
   };
 }
 
-// ── Packet deduplication ──
-const lastSeenSeq = {};
+function createSerialPortSupervisor({
+  createPort,
+  onPort = () => {},
+  onClose = () => {},
+  onError = () => {},
+  baseDelayMs = 1000,
+  maxDelayMs = 30000,
+  setTimeoutFn = setTimeout,
+  clearTimeoutFn = clearTimeout,
+} = {}) {
+  const states = new Map();
+  let stopped = false;
 
-// ── Forward to backend ──
-function forwardToBackend(packet, portName = "Unknown") {
-  // BINARY packets with CRC errors are never forwarded to the backend, preventing invalid readings
-  // from entering fusion/SensorLog as real readings. The crcOk field is only
-  // generated by the binary (26-hex / mock) path; JSON and text-fallback
-  // paths leave it undefined, so this check does not affect them (=== false).
-  if (packet && packet.crcOk === false) {
-    console.error(
-      `🚫 [CRC Rejected] Node #${packet.deviceId} (${portName}): CRC-8 mismatch; packet not sent to backend (Seq=${packet.seqNo}).`
-    );
-    return;
-  }
-  // BLE advertisements and multiple ports repeat many times per second. Filter duplicate seqNo values:
-  if (packet.deviceId && packet.seqNo !== undefined) {
-    if (lastSeenSeq[packet.deviceId] === packet.seqNo) {
-      return;
+  function open(state) {
+    if (stopped || state.port || state.timer) return;
+    try {
+      const port = createPort(state.path);
+      state.port = port;
+      port.on("open", () => {
+        if (state.port !== port || stopped) return;
+        state.attempt = 0;
+        onPort(port, state.path);
+      });
+      port.on("error", (error) => {
+        onError(error, state.path);
+        if (state.port === port && !port.isOpen) {
+          state.port = null;
+          schedule(state);
+        }
+      });
+      port.on("close", () => {
+        if (state.port !== port) return;
+        state.port = null;
+        onClose(port, state.path);
+        if (!stopped) schedule(state);
+      });
+      // A port can close before it ever emitted open (e.g. unplug during startup).
+      if (port.isOpen) state.attempt = 0;
+    } catch (error) {
+      onError(error, state.path);
+      schedule(state);
     }
-    lastSeenSeq[packet.deviceId] = packet.seqNo;
   }
 
-  const postData = JSON.stringify(packet);
+  function schedule(state) {
+    if (stopped || state.timer || state.port) return;
+    const delay = Math.min(baseDelayMs * (2 ** Math.min(state.attempt, 10)), maxDelayMs);
+    state.attempt += 1;
+    state.timer = setTimeoutFn(() => {
+      state.timer = null;
+      open(state);
+    }, delay);
+  }
 
-  const req = http.request(
-    {
+  return {
+    start(path) {
+      if (states.has(path)) return states.get(path).port;
+      const state = { path, port: null, timer: null, attempt: 0 };
+      states.set(path, state);
+      open(state);
+      return state.port;
+    },
+    close() {
+      stopped = true;
+      for (const state of states.values()) {
+        if (state.timer) clearTimeoutFn(state.timer);
+        state.timer = null;
+        const port = state.port;
+        state.port = null;
+        if (port?.isOpen && typeof port.close === "function") port.close(() => {});
+      }
+      states.clear();
+    },
+  };
+}
+
+// ── Packet deduplication is performed by the bounded forwarding queue. ──
+const openSerialPorts = [];
+
+function sendToBackend(entry) {
+  const { payload, meta, portName } = entry;
+  const INGEST_API_KEY = process.env.INGEST_API_KEY;
+  if (payload && payload.crcOk === false) {
+    const error = new Error("crc_failed");
+    error.retryable = false;
+    return Promise.reject(error);
+  }
+
+  const devId = meta.deviceId || payload.deviceId;
+  const boot = meta.bootCounter || payload.bootCounter || 0;
+  const seq = meta.seqNo ?? payload.seqNo;
+  const postData = JSON.stringify(payload);
+  return new Promise((resolve, reject) => {
+    const req = http.request({
       hostname: BACKEND_HOST,
       port: BACKEND_PORT,
       path: INGEST_PATH,
@@ -126,42 +396,49 @@ function forwardToBackend(packet, portName = "Unknown") {
         "Content-Length": Buffer.byteLength(postData),
         "x-api-key": INGEST_API_KEY,
       },
-    },
-    (res) => {
+    }, (res) => {
       let body = "";
       res.on("data", (chunk) => (body += chunk));
       res.on("end", () => {
         if (res.statusCode >= 200 && res.statusCode < 300) {
-          console.log(`✅ [Forwarded] Node #${packet.deviceId} (${portName}): Smoke=${packet.smokeRaw}, Temperature=${packet.tempC}°C, Seq=${packet.seqNo}, Source=${packet.source || "hardware"}`);
+          console.log(
+            `✅ [Forwarded] Node #${devId} (${portName}): Schema=v${meta.schemaVersion || "?"}, Boot=${boot}, Seq=${seq}, Smoke=${meta.smokeRaw ?? payload.smokeRaw}, Temp=${meta.tempC ?? payload.tempC}°C`
+          );
+          resolve();
         } else {
-          console.error(`❌ [Backend Error ${res.statusCode}]:`, body);
+          const error = new Error(`backend_status_${res.statusCode}: ${body.slice(0, 512)}`);
+          error.retryable = res.statusCode >= 500 || res.statusCode === 429;
+          reject(error);
         }
       });
-    }
-  );
+    });
+    req.setTimeout(8000, () => req.destroy(new Error("backend_request_timeout")));
 
-  req.on("error", (err) => {
-    console.error(`❌ [Forwarding Error]: Could not reach backend (${err.message})`);
+    req.on("error", reject);
+    req.write(postData);
+    req.end();
   });
-
-  req.write(postData);
-  req.end();
 }
 
-// ── Active serial ports (for threshold broadcasts) ──
-const openSerialPorts = [];
+const backendQueue = createBackendQueue({
+  send: sendToBackend,
+  maxQueueSize: Math.max(1, Number.parseInt(process.env.BRIDGE_QUEUE_LIMIT || "500", 10) || 500),
+  onDrop: (entry, error) => console.error(`❌ [Bridge Queue] Dropped packet (${entry.portName || "Unknown"}): ${error.message}`),
+});
 
-// ── Threshold synchronization: fetch the current smokeThreshold from the backend ──
-function fetchAndSendThreshold() {
+function forwardToBackend(payload, meta = {}, portName = "Unknown") {
+  backendQueue.enqueue(payload, meta, portName);
+}
+
+function fetchAndSendThreshold(isMock) {
+  const ADMIN_API_KEY = process.env.ADMIN_API_KEY || "";
   const req = http.request(
     {
       hostname: BACKEND_HOST,
       port: BACKEND_PORT,
       path: THRESHOLDS_PATH,
       method: "GET",
-      headers: {
-        "x-admin-key": ADMIN_API_KEY,
-      },
+      headers: { "x-admin-key": ADMIN_API_KEY },
     },
     (res) => {
       let body = "";
@@ -171,7 +448,7 @@ function fetchAndSendThreshold() {
           const data = JSON.parse(body);
           const threshold = data?.data?.smokeThreshold;
           if (threshold !== undefined) {
-            broadcastThreshold(threshold);
+            broadcastThreshold(threshold, isMock);
           } else {
             console.warn("⚠️ [Threshold Sync] Could not retrieve smokeThreshold:", body);
           }
@@ -182,16 +459,12 @@ function fetchAndSendThreshold() {
     }
   );
   req.on("error", (err) => {
-    console.warn(`⚠️ [Threshold Sync] Could not connect to backend: ${err.message} — firmware will continue using its local threshold.`);
+    console.warn(`⚠️ [Threshold Sync] Could not connect to backend: ${err.message}`);
   });
   req.end();
 }
 
-/**
- * Writes the THRESHOLD:<val>\n command to all open serial ports.
- * @param {number} value
- */
-function broadcastThreshold(value) {
+function broadcastThreshold(value, isMock) {
   const cmd = `THRESHOLD:${value}\n`;
   if (isMock) {
     console.log(`[Threshold Sync][MOCK] Command to send to firmware: ${cmd.trim()}`);
@@ -201,37 +474,30 @@ function broadcastThreshold(value) {
     console.warn("⚠️ [Threshold Sync] No open serial ports found.");
     return;
   }
-  openSerialPorts.forEach(({ path, port }) => {
+  openSerialPorts.forEach(({ path: portPath, port }) => {
     if (port && port.isOpen) {
       port.write(cmd, (err) => {
         if (err) {
-          console.error(`❌ [Threshold Sync] (${path}) Write error: ${err.message}`);
+          console.error(`❌ [Threshold Sync] (${portPath}) Write error: ${err.message}`);
         } else {
-          console.log(`🔧 [Threshold Sync] (${path}) Sent: ${cmd.trim()} (backend smokeThreshold: ${value})`);
+          console.log(`🔧 [Threshold Sync] (${portPath}) Sent: ${cmd.trim()}`);
         }
       });
     }
   });
 }
 
-// ── Socket.io connection: listen for the config:updated event ──
-function connectSocketForThresholdSync() {
+function connectSocketForThresholdSync(isMock) {
+  const ADMIN_API_KEY = process.env.ADMIN_API_KEY || "";
   try {
     if (!ADMIN_API_KEY) {
-      // The socket requires a key: a keyless connection joins the public room on the server,
-      // where config:updated is never delivered. Rather than silently falling back to public,
-      // the socket is not created; the initial threshold fetch is attempted over HTTP (a visible
-      // warning is logged above when needed).
-      console.warn("⚠️ [Threshold Sync] ADMIN_API_KEY is not set; live threshold synchronization (config:updated) is disabled. Attempting the initial HTTP fetch...");
-      setTimeout(() => fetchAndSendThreshold(), 2000);
+      console.warn("⚠️ [Threshold Sync] ADMIN_API_KEY is not set; live threshold sync disabled.");
+      setTimeout(() => fetchAndSendThreshold(isMock), 2000);
       return;
     }
 
     const { io: ioClient } = require("socket.io-client");
     const backendUrl = `http://${BACKEND_HOST}:${BACKEND_PORT}`;
-    // Handshake authentication: config:updated, which is used for threshold synchronization,
-    // is a protected event; the key is carried in the auth payload (not URL/query and
-    // not logged). The server rejects connections with an invalid key.
     const socket = ioClient(backendUrl, {
       reconnection: true,
       reconnectionDelay: 3000,
@@ -240,214 +506,135 @@ function connectSocketForThresholdSync() {
 
     socket.on("connect", () => {
       console.log(`🔗 [Socket] Connected to backend (${backendUrl}) — listening for config:updated.`);
-      console.log("🔄 [Threshold Sync] Connected; fetching the current threshold...");
-      fetchAndSendThreshold();
+      fetchAndSendThreshold(isMock);
     });
 
     socket.on("config:updated", (newConfig) => {
       const threshold = newConfig?.smokeThreshold;
       if (threshold !== undefined) {
-        console.log(`📡 [config:updated] New smokeThreshold: ${threshold} — sending to firmware...`);
-        broadcastThreshold(threshold);
+        broadcastThreshold(threshold, isMock);
       }
     });
-
-    socket.on("disconnect", () => {
-      console.warn("🔌 [Socket] Backend connection lost; reconnecting...");
-    });
-
-    socket.on("connect_error", (err) => {
-      console.warn(`⚠️ [Socket] Connection error: ${err.message}`);
-    });
   } catch (e) {
-    if (e.code === "MODULE_NOT_FOUND") {
-      console.warn("⚠️ [Threshold Sync] socket.io-client not found. Attempting initial synchronization over HTTP...");
-      setTimeout(() => fetchAndSendThreshold(), 2000);
-    } else {
-      console.error("❌ [Socket] Unexpected error:", e.message);
-    }
+    console.warn("⚠️ [Threshold Sync] Socket error:", e.message);
   }
 }
 
-// ── Mock or physical port startup ──
-if (isMock) {
-  console.log("==================================================");
-  console.log("🛰️ ASSET 2.1 PC Serial Port Bridge Service");
-  console.log(`📡 Backend target: http://${BACKEND_HOST}:${BACKEND_PORT}`);
-  console.log("🔌 Operating mode: MOCK (virtual stream)");
-  console.log("==================================================");
-  console.log("ℹ️ No hardware connected. Simulated packets will be generated and sent every five seconds...");
+if (require.main === module) {
+  if (!process.env.INGEST_API_KEY) {
+    console.error("INGEST_API_KEY is not set; check your environment configuration.");
+    process.exit(1);
+  }
 
-  connectSocketForThresholdSync();
+  validateNodeKeysForStartup();
 
-  let seq = 1;
-  setInterval(() => {
-    for (let id = 1; id <= 5; id++) {
-      seq++;
-      const buf = Buffer.alloc(13);
-      buf.writeUInt8(0x01, 0); // schema version
-      buf.writeUInt8(id, 1);   // device_id
-      buf.writeUInt16LE(Math.round((24.0 + Math.random()) * 10), 2); // temp_c_x10
-      buf.writeUInt8(Math.round(50 + Math.random() * 5), 4); // humidity_pct
-      buf.writeUInt16LE(Math.round(250 + Math.random() * 50), 5); // smoke_raw
-      buf.writeUInt32LE(seq, 7); // seq_no
-      buf.writeUInt8(95, 11); // battery_pct
-      const crc = calculateCrc8(buf.subarray(0, 12));
-      buf.writeUInt8(crc, 12); // crc8
+  const rawPortArg = process.argv.find((arg) => arg.startsWith("--port=") || arg.startsWith("--ports="))?.split("=")[1];
+  const baudRate = parseInt(process.argv.find((arg) => arg.startsWith("--baud="))?.split("=")[1] || "115200", 10);
+  const isMock = process.argv.includes("--mock");
 
-      try {
-        const parsed = parseAssetPacket(buf);
-        parsed.source = "mock";
-        forwardToBackend(parsed, "MOCK");
-      } catch (err) {
-        console.error("Packet parse error:", err);
-      }
+  if (isMock) {
+    if (isStrictMode()) {
+      console.error("❌ --mock mode is forbidden in production / strict mode.");
+      process.exit(1);
     }
-  }, 5000);
-} else {
-  // Physical serial port management
-  (async () => {
-    try {
-      const { SerialPort } = require("serialport");
-      const { ReadlineParser } = require("@serialport/parser-readline");
 
-      let portPaths = [];
+    console.log("🛰️ ASSET 2.1 PC Bridge Service — MOCK (Schema v3)");
+    connectSocketForThresholdSync(true);
 
-      if (rawPortArg) {
-        // If the user provides one or more comma-separated ports: --port=/dev/ttyUSB0,/dev/ttyUSB1
-        portPaths = rawPortArg.split(",").map((p) => p.trim()).filter(Boolean);
-      } else {
-        // If no port is specified, automatically detect all connected USB/ACM ports
-        console.log("🔍 Scanning serial ports (auto-detect)...");
-        const availablePorts = await SerialPort.list();
-        const usbPorts = availablePorts.filter(
-          (p) =>
-            p.path.includes("ttyUSB") ||
-            p.path.includes("ttyACM") ||
-            (p.vendorId && p.vendorId.toLowerCase() === "10c4") // CP210x
+    const mockSeq = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    setInterval(() => {
+      for (let id = 1; id <= 5; id++) {
+        mockSeq[id]++;
+        const tempC = parseFloat((24.0 + Math.random()).toFixed(1));
+        const humidityPct = Math.round(50 + Math.random() * 5);
+        const smokeRaw = Math.round(250 + Math.random() * 50);
+        const buf = encodeAssetPacketV3({
+          deviceId: id,
+          tempC,
+          humidityPct,
+          smokeRaw,
+          bootCounter: 1,
+          seqNo: mockSeq[id],
+          batteryPct: 95,
+        });
+        forwardToBackend(
+          { rawHex: buf.toString("hex"), source: "mock" },
+          { deviceId: String(id), bootCounter: 1, seqNo: mockSeq[id], smokeRaw, tempC, schemaVersion: 3 },
+          "MOCK"
         );
-        portPaths = usbPorts.map((p) => p.path);
-        if (portPaths.length === 0) {
-          portPaths = ["/dev/ttyUSB0"]; // Fallback
-        }
       }
+    }, 5000);
+  } else {
+    (async () => {
+      try {
+        const { SerialPort } = require("serialport");
+        const { ReadlineParser } = require("@serialport/parser-readline");
 
-      console.log("==================================================");
-      console.log("🛰️ ASSET 2.1 PC Serial Port Bridge Service");
-      console.log(`📡 Backend target: http://${BACKEND_HOST}:${BACKEND_PORT}`);
-      console.log(`🔌 Listening ports: ${portPaths.join(", ")} (@ ${baudRate} baud)`);
-      console.log("==================================================");
+        let portPaths = [];
+        if (rawPortArg) {
+          portPaths = rawPortArg.split(",").map((p) => p.trim()).filter(Boolean);
+        } else {
+          const availablePorts = await SerialPort.list();
+          const usbPorts = availablePorts.filter(
+            (p) =>
+              p.path.includes("ttyUSB") ||
+              p.path.includes("ttyACM") ||
+              (p.vendorId && p.vendorId.toLowerCase() === "10c4")
+          );
+          portPaths = usbPorts.map((p) => p.path);
+          if (portPaths.length === 0) portPaths = ["/dev/ttyUSB0"];
+        }
 
-      connectSocketForThresholdSync();
+        console.log(`🛰️ ASSET 2.1 Bridge listening on: ${portPaths.join(", ")} (@ ${baudRate} baud)`);
+        connectSocketForThresholdSync(false);
 
-      portPaths.forEach((path) => {
-        try {
-          const port = new SerialPort({ path, baudRate });
-          const parser = port.pipe(new ReadlineParser({ delimiter: "\n" }));
-
-          // Last-seen Node ID for this port (for text lines)
-          let lastDetectedNodeId = null;
-
-          port.on("open", () => {
-            console.log(`✅ Serial port opened: ${path} (${baudRate} baud)`);
-            openSerialPorts.push({ path, port });
-            // Synchronize the backend threshold after ports open (debounce)
+        const serialSupervisor = createSerialPortSupervisor({
+          createPort: (portPath) => new SerialPort({ path: portPath, baudRate }),
+          onPort: (port, portPath) => {
+            console.log(`✅ Serial port opened: ${portPath}`);
+            port.set({ dtr: true, rts: true }, (err) => {
+              if (err) console.warn(`⚠️ (${portPath}) DTR/RTS warning: ${err.message}`);
+            });
+            openSerialPorts.push({ path: portPath, port });
             if (global.thresholdSyncTimeout) clearTimeout(global.thresholdSyncTimeout);
-            global.thresholdSyncTimeout = setTimeout(() => fetchAndSendThreshold(), 800);
-          });
+            global.thresholdSyncTimeout = setTimeout(() => fetchAndSendThreshold(false), 800);
 
-          parser.on("data", (line) => {
-            const trimmed = line.trim();
-            if (!trimmed) return;
+            const parser = port.pipe(new ReadlineParser({ delimiter: "\n" }));
+            let lastDetectedNodeId = null;
+            parser.on("data", (line) => {
+              const initMatch = String(line).match(/Node\s*#(\d+)/i);
+              if (initMatch) lastDetectedNodeId = initMatch[1];
 
-            // Filter firmware acknowledgements
-            if (trimmed.startsWith("THRESHOLD_ACK:") || trimmed.startsWith("[CONFIG]")) {
-              console.log(`📟 [Firmware][${path}]: ${trimmed}`);
-              return;
-            }
-
-            // Capture the node ID from the firmware startup message.
-            const initMatch = trimmed.match(/Node\s*#(\d+)/i);
-            if (initMatch) {
-              lastDetectedNodeId = initMatch[1];
-            }
-
-            console.log(`📥 [${path}]: ${trimmed}`);
-
-            // 1. If the input is JSON (hub or node JSON output)
-            if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
-              try {
-                const json = JSON.parse(trimmed);
-                if (!json.source) json.source = "hardware";
-                if (json.deviceId) {
-                  lastDetectedNodeId = String(json.deviceId);
-                }
-                forwardToBackend(json, path);
-              } catch (e) {
-                console.error(`❌ [${path}] JSON parse error:`, e.message);
+              const result = parseSerialLine(line, { lastDetectedNodeId });
+              if (result.action === "ack") {
+                console.log(`📟 [Firmware][${portPath}]: ${result.message}`);
+              } else if (result.action === "reject") {
+                console.warn(`🚫 [Rejected][${portPath}]: ${result.reason}`);
+              } else if (result.action === "forward") {
+                if (result.meta?.deviceId) lastDetectedNodeId = String(result.meta.deviceId);
+                forwardToBackend(result.payload, result.meta, portPath);
               }
-            }
-            // 2. If the input is a 26-character hex string (binary AssetPacket)
-            else if (/^[0-9a-fA-F]{26}$/.test(trimmed)) {
-              try {
-                const buf = Buffer.from(trimmed, "hex");
-                const packet = parseAssetPacket(buf);
-                packet.source = "hardware";
-                if (packet.deviceId) {
-                  lastDetectedNodeId = String(packet.deviceId);
-                }
-                forwardToBackend(packet, path);
-              } catch (e) {
-                console.error(`❌ [${path}] HEX parse error:`, e.message);
-              }
-            }
-            // 3. Legacy Turkish serial fallback format. These labels are parsed below and are part of the existing text protocol.
-            // Firmware also prints JSON immediately afterward; use this fallback when JSON is unavailable:
-            else if (trimmed.includes("[Seq #")) {
-              try {
-                const seqMatch = trimmed.match(/\[Seq #(\d+)\]/);
-                const smokeMatch = trimmed.match(/Telafili Duman:\s*(\d+)/);
-                const tempMatch = trimmed.match(/Sıcaklık:\s*([\d\.]+)°C/);
-                const humidityMatch = trimmed.match(/Nem:\s*([\d\.]+)%/);
-
-                // If JSON was previously received or detected on this port, use its Node ID
-                if (smokeMatch && tempMatch && humidityMatch && lastDetectedNodeId) {
-                  const packet = {
-                    deviceId: String(lastDetectedNodeId),
-                    seqNo: seqMatch ? parseInt(seqMatch[1]) : 1,
-                    smokeRaw: parseInt(smokeMatch[1]),
-                    tempC: parseFloat(tempMatch[1]),
-                    humidityPct: parseFloat(humidityMatch[1]),
-                    batteryPct: 95,
-                    source: "hardware",
-                  };
-                  forwardToBackend(packet, path);
-                }
-              } catch (e) {
-                console.error(`❌ [${path}] Text parse error:`, e.message);
-              }
-            }
-          });
-
-          port.on("error", (err) => {
-            console.error(`❌ Serial port error (${path}): ${err.message}`);
-          });
-
-          port.on("close", () => {
-            console.warn(`🔌 Serial port closed: ${path}`);
-            const idx = openSerialPorts.findIndex((p) => p.path === path);
-            if (idx !== -1) openSerialPorts.splice(idx, 1);
-          });
-        } catch (err) {
-          console.error(`❌ Error opening port (${path}):`, err.message);
-        }
-      });
-    } catch (e) {
-      console.warn(`⚠️ Could not start serial port: ${e.message}`);
-      if (e.code === "MODULE_NOT_FOUND") {
-        console.log("👉 Fix: from the backend directory, 'npm install serialport @serialport/parser-readline' run this command.");
+            });
+          },
+          onClose: (port, portPath) => {
+            console.warn(`🔌 Serial port closed: ${portPath}; reconnect scheduled.`);
+            const index = openSerialPorts.findIndex((entry) => entry.port === port);
+            if (index !== -1) openSerialPorts.splice(index, 1);
+          },
+          onError: (error, portPath) => console.error(`❌ Serial port error (${portPath}): ${error.message}`),
+        });
+        portPaths.forEach((portPath) => serialSupervisor.start(portPath));
+      } catch (e) {
+        console.warn(`⚠️ Could not start serial port: ${e.message}`);
       }
-      console.log("ℹ️ To test without hardware: node bridge/bridge.js --mock");
-    }
-  })();
+    })();
+  }
 }
+
+module.exports = {
+  parseAssetPacket,
+  parseSerialLine,
+  isStrictMode,
+  createBackendQueue,
+  createSerialPortSupervisor,
+};
