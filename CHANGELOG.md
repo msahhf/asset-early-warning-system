@@ -48,6 +48,32 @@ hardware validation are still required before operational use.
 
 ## [Unreleased]
 
+### Added
+
+- **Redesigned public portal** (`/`) based on the original Airdus Remote site, with
+  the drone content removed and a right-side section dot navigation.
+- **Admin dashboard overhaul:** Turkish UI, top average metrics (smoke / temperature /
+  humidity / nodes online / status), a combined Node #1 + Node #2 telemetry chart,
+  full-width map, no side panel, automatic hub-location, and distance-based node
+  placement (RSSI estimate + draggable bearing).
+- **Alert history in Events:** the dashboard now seeds the Events view from persisted
+  warning/fire alerts and merges live Socket.IO events.
+- **Persistent warning events:** a warning is recorded on the transition into WARNING
+  and resolved automatically on return to normal.
+- **Temporary demo scenarios:** Maintenance scenarios now run client-side and never
+  persist data or change real node state.
+- `GET/PUT /api/config/site` for the hub base location and RSSI calibration; the
+  nodes overview now returns `recentAlerts`.
+- 2-second telemetry beacon interval in the node firmware for denser demo data.
+
+### Changed
+
+- Admin refreshes the overview every 3 seconds as a fallback to WebSocket updates.
+- Local `.env` secrets rotated (not committed).
+
+### Open
+
 - Wireless threshold synchronization to battery-powered nodes (GATT/ESP-NOW + NVS).
+- Production firmware build with real per-node PSKs and `NODE_ENV=production`.
 - Real battery voltage measurement and curve calibration.
 - MQ-2 field calibration and offline-node detection.
