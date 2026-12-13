@@ -1508,7 +1508,7 @@
           <div class="panel-header">
             <h3>Live Telemetry</h3>
             <span style="font-family: var(--font-mono); font-size: 11px; color: var(--c-cyber);"
-              id="selectedNodeLabel">Node #1</span>
+              id="selectedNodeLabel">Node #1 + Node #2</span>
           </div>
           <div class="chart-container">
             <canvas id="telemetryChart" aria-label="Smoke, temperature, and humidity time-series chart"></canvas>
@@ -1539,14 +1539,7 @@
         </div>
       </div>
 
-      <div class="panel-card node-strip">
-        <div class="panel-header">
-          <h3>Node Network</h3>
-          <span class="panel-note">Select by status</span>
-        </div>
-        <div class="node-list" id="nodeListContainer" role="list"></div>
-        <div class="panel-note" id="nodeListHint">Waiting for node data…</div>
-      </div>
+      <!-- Node Network section removed; the combined chart shows both nodes. -->
     </section>
 
     <!-- ── VIEW 2: EVENTS ── -->
@@ -2172,9 +2165,9 @@
         data: {
           labels: [],
           datasets: [
-            { label: 'Smoke (ADC)', data: [], borderColor: chartVar('--chart-danger'), backgroundColor: chartVar('--chart-fill'), borderWidth: 2, pointRadius: 2, tension: 0.3, yAxisID: 'ySmoke' },
-            { label: 'Temperature (°C)', data: [], borderColor: chartVar('--chart-warn'), borderWidth: 2, pointRadius: 2, tension: 0.3, yAxisID: 'yTemp' },
-            { label: 'Humidity (%)', data: [], borderColor: chartVar('--chart-cyber'), borderWidth: 2, pointRadius: 2, tension: 0.3, yAxisID: 'yTemp' },
+            { label: 'Node #1 Smoke (ADC)', data: [], borderColor: '#00b8cc', backgroundColor: 'rgba(0,184,204,0.08)', borderWidth: 2, pointRadius: 2, tension: 0.3, fill: true, spanGaps: true },
+            { label: 'Node #2 Smoke (ADC)', data: [], borderColor: '#7c3aed', backgroundColor: 'rgba(124,58,237,0.08)', borderWidth: 2, pointRadius: 2, tension: 0.3, fill: true, spanGaps: true },
+            { label: 'Average', data: [], borderColor: '#ff6b35', borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0, tension: 0.3, fill: false, spanGaps: true },
           ]
         },
         options: {
@@ -2183,22 +2176,34 @@
           interaction: { mode: 'index', intersect: false },
           scales: {
             x: { grid: { color: chartVar('--chart-grid') }, ticks: { color: chartVar('--chart-tick'), font: { family: 'JetBrains Mono', size: 10 }, maxTicksLimit: 8 } },
-            ySmoke: { type: 'linear', position: 'left', grid: { color: chartVar('--chart-grid') }, ticks: { color: chartVar('--chart-danger'), font: { family: 'JetBrains Mono', size: 10 } }, min: 0, max: 3000 },
-            yTemp: { type: 'linear', position: 'right', grid: { drawOnChartArea: false }, ticks: { color: chartVar('--chart-cyber'), font: { family: 'JetBrains Mono', size: 10 } }, min: 0, max: 100 },
+            y: { type: 'linear', position: 'left', beginAtZero: true, grid: { color: chartVar('--chart-grid') }, ticks: { color: chartVar('--chart-tick'), font: { family: 'JetBrains Mono', size: 10 } } },
           },
           plugins: { legend: { labels: { color: chartVar('--chart-tick'), font: { family: 'Inter', size: 11 }, boxWidth: 12 } } }
         }
       });
     }
 
-    function updateChartForNode(id) {
-      const node = nodesData[id];
-      if (!node || !node.history) return;
-
-      telemetryChart.data.labels = node.history.map(h => h.time);
-      telemetryChart.data.datasets[0].data = node.history.map(h => h.smokeRaw);
-      telemetryChart.data.datasets[1].data = node.history.map(h => h.tempC);
-      telemetryChart.data.datasets[2].data = node.history.map(h => h.humidityPct);
+    function updateChartForNode() {
+      if (!telemetryChart) return;
+      const ids = Object.keys(nodesData).sort();
+      const times = Array.from(new Set(
+        ids.flatMap((id) => (nodesData[id].history || []).map((h) => h.time))
+      )).sort();
+      const seriesFor = (id) => {
+        const m = new Map((nodesData[id].history || []).map((h) => [h.time, h.smokeRaw]));
+        return times.map((t) => (m.has(t) ? m.get(t) : null));
+      };
+      const n1 = seriesFor('1');
+      const n2 = seriesFor('2');
+      const avg = times.map((_, i) => {
+        const v = [n1[i], n2[i]].filter((x) => typeof x === 'number');
+        return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null;
+      });
+      telemetryChart.data.labels = times;
+      const ds = telemetryChart.data.datasets;
+      if (ds[0]) ds[0].data = n1;
+      if (ds[1]) ds[1].data = n2;
+      if (ds[2]) ds[2].data = avg;
       telemetryChart.update('none');
     }
 
@@ -2209,19 +2214,15 @@
 
     function applyChartTheme() {
       if (!telemetryChart) return;
-      const danger = chartVar('--chart-danger');
-      const cyber = chartVar('--chart-cyber');
       const tick = chartVar('--chart-tick');
       const ds = telemetryChart.data.datasets;
-      ds[0].borderColor = danger;
-      ds[0].backgroundColor = chartVar('--chart-fill');
-      ds[1].borderColor = chartVar('--chart-warn');
-      ds[2].borderColor = cyber;
+      if (ds[0]) ds[0].borderColor = '#00b8cc';
+      if (ds[1]) ds[1].borderColor = '#7c3aed';
+      if (ds[2]) ds[2].borderColor = '#ff6b35';
       const s = telemetryChart.options.scales;
-      s.x.grid.color = chartVar('--chart-grid'); s.x.ticks.color = tick;
-      s.ySmoke.grid.color = chartVar('--chart-grid'); s.ySmoke.ticks.color = danger;
-      s.yTemp.ticks.color = cyber;
-      telemetryChart.options.plugins.legend.labels.color = tick;
+      if (s.x) { s.x.grid.color = chartVar('--chart-grid'); s.x.ticks.color = tick; }
+      if (s.y) { s.y.grid.color = chartVar('--chart-grid'); s.y.ticks.color = tick; }
+      if (telemetryChart.options.plugins?.legend?.labels) telemetryChart.options.plugins.legend.labels.color = tick;
       telemetryChart.update('none');
     }
 
@@ -2353,6 +2354,7 @@
     // ── 5. Node List ──
     function renderNodeList() {
       const container = $('nodeListContainer');
+      if (!container) return; // Node Network section removed
       container.innerHTML = '';
 
       const ids = Object.keys(nodesData).length > 0
@@ -2360,7 +2362,8 @@
         : ['1', '2'];
 
       const hasAnyData = Object.keys(nodesData).length > 0;
-      $('nodeListHint').style.display = hasAnyData ? 'none' : 'block';
+      const hint = $('nodeListHint');
+      if (hint) hint.style.display = hasAnyData ? 'none' : 'block';
 
       for (const id of ids) {
         const node = nodesData[id];
@@ -2427,7 +2430,7 @@
 
     function selectNode(id) {
       selectedDeviceId = String(id);
-      $('selectedNodeLabel').innerText = `Node #${id}`;
+      $('selectedNodeLabel').innerText = 'Node #1 + Node #2';
       renderNodeList();
       updateChartForNode(selectedDeviceId);
     }
