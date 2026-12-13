@@ -569,6 +569,7 @@ class FusionEngine {
     // 3. Update node status
     let nodeStatus = "online";
     if (fusion.isWarning) {
+      const wasWarning = this.activeNodeWarnings.has(String(deviceId));
       nodeStatus = "warning";
       this.activeNodeWarnings.set(String(deviceId), {
         timestamp: timestamp.getTime(),
@@ -599,8 +600,35 @@ class FusionEngine {
           source,
         });
       }
+    // Persist a warning event on transition (hardware only; UI demos never persist).
+      if (!wasWarning && source !== "sim" && Alert.db && Alert.db.readyState === 1) {
+        try {
+          await Alert.create({
+            zoneId: device.zoneId,
+            severity: "warning",
+            type: "gas_warning",
+            triggeringDeviceIds: [String(deviceId)],
+            coordinates: { lat: null, lng: null },
+            message: `Uyarı: Node #${String(deviceId)} eşik aşıldı (ortalama duman ${fusion.movingAvgSmoke}).`,
+            notificationStatus: "skipped",
+            resolved: false,
+          });
+        } catch (e) {
+          logger.warn(`[FusionEngine] warning persist failed: ${e.message}`);
+        }
+      }
     } else {
-      this.activeNodeWarnings.delete(String(deviceId));
+      const wasWarning = this.activeNodeWarnings.delete(String(deviceId));
+      if (wasWarning && source !== "sim" && Alert.db && Alert.db.readyState === 1) {
+        try {
+          await Alert.updateMany(
+            { severity: "warning", resolved: false, triggeringDeviceIds: String(deviceId) },
+            { resolved: true, resolvedAt: new Date() }
+          );
+        } catch (e) {
+          logger.warn(`[FusionEngine] warning resolve failed: ${e.message}`);
+        }
+      }
     }
 
     // 4. Zone-level consensus check
