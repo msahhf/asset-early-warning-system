@@ -40,8 +40,8 @@ const deviceSchema = new mongoose.Schema(
       index: true,
     },
     coordinates: {
-      lat: { type: Number, default: 39.92077 },
-      lng: { type: Number, default: 32.85411 },
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
     },
     coordinatesVerified: {
       type: Boolean,
@@ -73,6 +73,10 @@ const deviceSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    lastBootCounter: {
+      type: Number,
+      default: 0,
+    },
     totalPacketsReceived: {
       type: Number,
       default: 0,
@@ -97,6 +101,14 @@ const deviceSchema = new mongoose.Schema(
     batteryPct: {
       type: Number,
       default: 100,
+    },
+    lastRssi: {
+      type: Number,
+      default: null,
+    },
+    sensorDegraded: {
+      type: Boolean,
+      default: false,
     },
     hasActiveAlert: {
       type: Boolean,

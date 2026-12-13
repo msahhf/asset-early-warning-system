@@ -52,7 +52,7 @@ const alertSchema = new mongoose.Schema(
     // Notification status (may use FCM or multiple channels instead of Twilio)
     notificationStatus: {
       type: String,
-      enum: ["pending", "sent", "failed", "skipped"],
+      enum: ["pending", "sent", "partial", "failed", "skipped"],
       default: "pending",
     },
     // Sensor snapshot data (smoke level and other values when the fire was triggered)
