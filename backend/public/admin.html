@@ -484,9 +484,77 @@
     }
 
     #view-monitor.active-view {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 8px var(--side-w, 400px);
+      display: flex;
+      flex-direction: column;
     }
+
+    .overview-top {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--sp-3);
+      min-height: 210px;
+      flex: 0 0 auto;
+    }
+
+    @media (max-width: 1000px) {
+      .overview-top { grid-template-columns: 1fr; }
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .metric-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-l);
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .metric-card .m-lbl {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .metric-card .m-num {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.1;
+    }
+
+    .metric-card .m-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .metric-card.m-span { grid-column: span 2; }
+
+    .map-main { flex: 1 1 auto; min-height: 320px; }
+
+    .node-strip {
+      flex: 0 0 auto;
+      max-height: 210px;
+      overflow: auto;
+    }
+
+    .node-strip .node-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .side-divider { display: none !important; }
 
     /* Draggable side-panel resize handle */
     .side-divider {
@@ -1408,7 +1476,52 @@
     <!-- ── VIEW 1: MONITOR ── -->
     <section id="view-monitor" class="view active-view" role="tabpanel" aria-labelledby="tab-monitor" tabindex="0">
 
-      <div class="map-wrap">
+      <div class="overview-top">
+        <div class="metric-grid">
+          <div class="metric-card">
+            <span class="m-lbl">Average Smoke (MQ-2)</span>
+            <span class="m-num" id="avgSmoke">—</span>
+            <span class="m-sub" id="avgSmokeSub">both nodes</span>
+          </div>
+          <div class="metric-card">
+            <span class="m-lbl">Average Temperature</span>
+            <span class="m-num" id="avgTemp">—</span>
+            <span class="m-sub">DHT11 · °C</span>
+          </div>
+          <div class="metric-card">
+            <span class="m-lbl">Average Humidity</span>
+            <span class="m-num" id="avgHum">—</span>
+            <span class="m-sub">DHT11 · %</span>
+          </div>
+          <div class="metric-card">
+            <span class="m-lbl">Nodes Online</span>
+            <span class="m-num" id="metricNodesOnline">—</span>
+            <span class="m-sub" id="metricNodesSub">of 2</span>
+          </div>
+          <div class="metric-card m-span">
+            <span class="m-lbl">Consensus</span>
+            <span class="m-num" id="metricConsensus" style="color: var(--c-safe);">SAFE</span>
+            <span class="m-sub">sensor fusion + zone consensus</span>
+          </div>
+        </div>
+        <div class="panel-card">
+          <div class="panel-header">
+            <h3>Live Telemetry</h3>
+            <span style="font-family: var(--font-mono); font-size: 11px; color: var(--c-cyber);"
+              id="selectedNodeLabel">Node #1</span>
+          </div>
+          <div class="chart-container">
+            <canvas id="telemetryChart" aria-label="Smoke, temperature, and humidity time-series chart"></canvas>
+          </div>
+          <div class="panel-note">Last 25 readings • Smoke (MQ-2 ADC), temperature (°C), humidity (%).</div>
+        </div>
+      </div>
+
+      <button type="button" class="side-divider" id="sideDivider" role="separator" aria-orientation="vertical"
+        aria-label="Adjust side panel width (drag or use arrow keys)" aria-valuemin="320" aria-valuemax="600"
+        aria-valuenow="400" title="Drag to resize the side panel" style="display:none"></button>
+
+      <div class="map-wrap map-main">
         <div class="map-chip">
           <div>NETWORK: <b>NODE NETWORK</b></div>
           <div>COORD. (AVG.): <b id="networkCoord">—</b></div>
@@ -1426,32 +1539,14 @@
         </div>
       </div>
 
-      <button type="button" class="side-divider" id="sideDivider" role="separator" aria-orientation="vertical"
-        aria-label="Adjust side panel width (drag or use arrow keys)" aria-valuemin="320" aria-valuemax="600"
-        aria-valuenow="400" title="Drag to resize the side panel"></button>
-
-      <aside class="monitor-side">
-        <div class="panel-card">
-          <div class="panel-header">
-            <h3>Selected Node Telemetry</h3>
-            <span style="font-family: var(--font-mono); font-size: 11px; color: var(--c-cyber);"
-              id="selectedNodeLabel">Node #1</span>
-          </div>
-          <div class="chart-container">
-            <canvas id="telemetryChart" aria-label="Smoke, temperature, and humidity time-series chart"></canvas>
-          </div>
-          <div class="panel-note">Last 25 readings • Smoke (MQ-2 ADC), temperature (°C), humidity (%).</div>
+      <div class="panel-card node-strip">
+        <div class="panel-header">
+          <h3>Node Network</h3>
+          <span class="panel-note">Select by status</span>
         </div>
-
-        <div class="panel-card" style="flex: 1;">
-          <div class="panel-header">
-            <h3>Node Network</h3>
-            <span class="panel-note">Select by status</span>
-          </div>
-          <div class="node-list" id="nodeListContainer" role="list"></div>
-          <div class="panel-note" id="nodeListHint">Waiting for node data…</div>
-        </div>
-      </aside>
+        <div class="node-list" id="nodeListContainer" role="list"></div>
+        <div class="panel-note" id="nodeListHint">Waiting for node data…</div>
+      </div>
     </section>
 
     <!-- ── VIEW 2: EVENTS ── -->
@@ -2008,6 +2103,66 @@
     function chartVar(name) {
       // Read the active theme chart token (same code path for light and dark).
       return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    function updateAverages() {
+      const ids = Object.keys(nodesData);
+      const online = ids.filter((id) => (nodesData[id].status || 'online') !== 'offline');
+      const pick = (key) => online.map((id) => nodesData[id][key]).filter((v) => typeof v === 'number' && Number.isFinite(v));
+      const avg = (a) => (a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null);
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      const aS = avg(pick('smokeRaw'));
+      const aT = avg(pick('tempC'));
+      const aH = avg(pick('humidityPct'));
+      setTxt('avgSmoke', aS === null ? '—' : aS);
+      setTxt('avgTemp', aT === null ? '—' : aT + ' °C');
+      setTxt('avgHum', aH === null ? '—' : aH + ' %');
+      setTxt('avgSmokeSub', online.length + ' node' + (online.length === 1 ? '' : 's') + ' averaged');
+      setTxt('metricNodesOnline', online.length + ' / ' + ids.length);
+      const consensusEl = document.getElementById('metricConsensus');
+      const consensusTxt = document.getElementById('consensusStatusText');
+      if (consensusEl) {
+        const val = consensusTxt ? consensusTxt.textContent : 'SAFE';
+        consensusEl.textContent = val;
+        consensusEl.style.color = val === 'FIRE' ? '#b43e35' : (val === 'WARNING' ? '#a86612' : '#1e8a54');
+      }
+    }
+
+    // Hub base comes from the PC. A known venue default is used until a plausible
+    // browser location arrives, because Linux network geolocation is often wrong.
+    const VENUE_BASE = { lat: 40.9770, lng: 29.0894 };
+    function haversineM(a, b) {
+      const R = 6371000;
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLat = toRad(b.lat - a.lat);
+      const dLng = toRad(b.lng - a.lng);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+    }
+    function pushBaseToServer(coords) {
+      return adminFetch('/api/config/site', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ baseCoordinates: coords }),
+      }).catch(() => null);
+    }
+    function autoLocate() {
+      const c = siteConfig.baseCoordinates || {};
+      if (typeof c.lat !== 'number' || typeof c.lng !== 'number') {
+        siteConfig = { ...siteConfig, baseCoordinates: VENUE_BASE };
+        renderBaseMarker();
+        if (map) map.setView([VENUE_BASE.lat, VENUE_BASE.lng], 17);
+        pushBaseToServer(VENUE_BASE);
+      }
+      if (!navigator.geolocation) return;
+      navigator.geolocation.watchPosition((pos) => {
+        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        if (haversineM(VENUE_BASE, coords) <= 3000) {
+          siteConfig = { ...siteConfig, baseCoordinates: coords };
+          renderBaseMarker();
+          pushBaseToServer(coords);
+        }
+      }, () => { }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 12000 });
     }
 
     function initChart() {
@@ -3239,6 +3394,9 @@
       initChart();
       initSidePanelResize();
       fetchInitialOverview();
+      updateAverages();
+      setInterval(updateAverages, 2000);
+      autoLocate();
       connectAdminSocket(); // connect the protected socket with the verified key only after the gate opens
       setInterval(() => { updateFreshnessLabel(); }, 1000);
     }

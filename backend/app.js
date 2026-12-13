@@ -56,6 +56,11 @@ app.use(
 app.use(express.json({ limit: "10kb" }));
 app.use(express.urlencoded({ extended: false }));
 
+// ── Static assets (logo, images) ──────────────────────
+// Serve files from public/ (e.g. /logo.png) without shadowing the SPA routes
+// for "/" and "/admin", which are handled explicitly below.
+app.use(express.static(path.join(__dirname, "public"), { index: false }));
+
 // ── Redact sensitive query values from logs ─────
 // Keys are not accepted in URL query strings; as defense in depth,
 // any legacy or accidental use that reaches logs is redacted as well.
