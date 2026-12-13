@@ -31,6 +31,10 @@ iot/**/*.a
 iot/**/build/
 iot/**/.pio/
 
+# Large CAD STEP exports are references, not editable source; keep them out of git history
+3d_files/node-v1/**/*.step
+3d_files/node-v1/**/*.STEP
+
 # Local repository backups
 /.git-yedek-*/
 
