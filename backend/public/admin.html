@@ -1422,30 +1422,30 @@
     <div class="brand">
       <div class="brand-logo">A</div>
       <div class="brand-name">ASSET</div>
-      <span class="brand-tag">v2.1 • Fire Early Warning</span>
+      <span class="brand-tag">v2.1 • Orman Erken Uyarı</span>
     </div>
 
     <nav class="view-tabs" role="tablist" aria-label="Dashboard views">
       <button class="view-tab" id="tab-monitor" role="tab" aria-selected="true" aria-controls="view-monitor"
-        onclick="switchView('monitor')">Monitor</button>
+        onclick="switchView('monitor')">İzleme</button>
       <button class="view-tab" id="tab-events" role="tab" aria-selected="false" aria-controls="view-events"
-        onclick="switchView('events')">Events</button>
+        onclick="switchView('events')">Olaylar</button>
       <button class="view-tab" id="tab-maint" role="tab" aria-selected="false" aria-controls="view-maint"
-        onclick="switchView('maint')">Maintenance</button>
+        onclick="switchView('maint')">Bakım</button>
     </nav>
 
     <div class="header-status">
       <div class="status-pill" id="pillSocket">
         <span class="dot" id="socketStatusDot"></span>
-        <span>Connection:</span>
-        <span class="val" id="socketStatusText">CONNECTING</span>
+        <span>Bağlantı:</span>
+        <span class="val" id="socketStatusText">BAĞLANIYOR</span>
       </div>
       <div class="status-pill">
-        <span>Nodes:</span>
+        <span>Node:</span>
         <span class="val" id="activeNodesCount">—</span>
       </div>
       <div class="status-pill" id="pillFreshness">
-        <span>Updated:</span>
+        <span>Güncelleme:</span>
         <span class="val" id="lastDataFreshness">—</span>
       </div>
       <div class="status-pill" id="pillConsensus">
@@ -1456,9 +1456,9 @@
 
     <div class="header-actions">
       <button class="btn btn-quiet" id="themeToggle" onclick="toggleTheme()" title="Toggle theme (dark/light)">☀️
-        Light</button>
-      <button class="btn btn-quiet" onclick="openKeyManager()">Key</button>
-      <button class="btn btn-secondary" onclick="resetSystemState()">Refresh Status</button>
+        Açık</button>
+      <button class="btn btn-quiet" onclick="openKeyManager()">Anahtar</button>
+      <button class="btn btn-secondary" onclick="resetSystemState()">Durumu Yenile</button>
     </div>
   </header>
 
@@ -1479,24 +1479,24 @@
       <div class="overview-top">
         <div class="metric-grid">
           <div class="metric-card">
-            <span class="m-lbl">Average Smoke (MQ-2)</span>
+            <span class="m-lbl">Ortalama Duman (MQ-2)</span>
             <span class="m-num" id="avgSmoke">—</span>
-            <span class="m-sub" id="avgSmokeSub">both nodes</span>
+            <span class="m-sub" id="avgSmokeSub">iki node</span>
           </div>
           <div class="metric-card">
-            <span class="m-lbl">Average Temperature</span>
+            <span class="m-lbl">Ortalama Sıcaklık</span>
             <span class="m-num" id="avgTemp">—</span>
             <span class="m-sub">DHT11 · °C</span>
           </div>
           <div class="metric-card">
-            <span class="m-lbl">Average Humidity</span>
+            <span class="m-lbl">Ortalama Nem</span>
             <span class="m-num" id="avgHum">—</span>
             <span class="m-sub">DHT11 · %</span>
           </div>
           <div class="metric-card">
-            <span class="m-lbl">Nodes Online</span>
+            <span class="m-lbl">Çevrimiçi Node</span>
             <span class="m-num" id="metricNodesOnline">—</span>
-            <span class="m-sub" id="metricNodesSub">of 2</span>
+            <span class="m-sub" id="metricNodesSub">/ 2</span>
           </div>
           <div class="metric-card m-span">
             <span class="m-lbl">Durum</span>
@@ -1506,14 +1506,14 @@
         </div>
         <div class="panel-card">
           <div class="panel-header">
-            <h3>Live Telemetry</h3>
+            <h3>Canlı Telemetri</h3>
             <span style="font-family: var(--font-mono); font-size: 11px; color: var(--c-cyber);"
               id="selectedNodeLabel">Node #1 + Node #2</span>
           </div>
           <div class="chart-container">
             <canvas id="telemetryChart" aria-label="Smoke, temperature, and humidity time-series chart"></canvas>
           </div>
-          <div class="panel-note">Last 25 readings • Smoke (MQ-2 ADC), temperature (°C), humidity (%).</div>
+          <div class="panel-note">Son 25 ölçüm • Duman (MQ-2 ADC), sıcaklık (°C), nem (%).</div>
         </div>
       </div>
 
@@ -1523,14 +1523,14 @@
 
       <div class="map-wrap map-main">
         <div class="map-chip">
-          <div>NETWORK: <b>NODE NETWORK</b></div>
-          <div>COORD. (AVG.): <b id="networkCoord">—</b></div>
-          <div id="droneChip">SIM-DRONE: <b style="color: var(--c-safe);">IN HANGAR</b></div>
+          <div>AĞ: <b>NODE AĞI</b></div>
+          <div>KONUM (ORT.): <b id="networkCoord">—</b></div>
+          <div id="droneChip" style="display:none">SIM-DRONE: <b style="color: var(--c-safe);">IN HANGAR</b></div>
         </div>
 
         <div id="tacticalMap"></div>
 
-        <div class="drone-chip" id="droneChipDisplay">
+        <div class="drone-chip" id="droneChipDisplay" style="display:none">
           <span class="state" id="droneFlightStatus">IN FLIGHT</span>
           <span><span class="lbl">Target</span><span class="val" id="droneTargetZone">—</span></span>
           <span><span class="lbl">Altitude</span><span class="val" id="droneAltitude">—</span></span>
@@ -1549,38 +1549,38 @@
 
       <div class="panel-card">
         <div class="panel-header">
-          <h3>Event Log — This Session</h3>
-          <span class="panel-note">No persistent records; only live events are listed.</span>
+          <h3>Olay Günlüğü</h3>
+          <span class="panel-note">Kalıcı uyarı/yangın kayıtları ve canlı olaylar listelenir.</span>
         </div>
         <div class="counter-row" id="evtCounters">
-          <span>Alarms: <b id="cntFire">0</b></span>
-          <span>Warnings: <b id="cntWarning">0</b></span>
-          <span>Resolved: <b id="cntResolved">0</b></span>
+          <span>Alarmlar: <b id="cntFire">0</b></span>
+          <span>Uyarılar: <b id="cntWarning">0</b></span>
+          <span>Çözülen: <b id="cntResolved">0</b></span>
         </div>
         <div class="filter-row" role="group" aria-label="Event filter">
-          <button class="chip active-chip" data-filter="all" onclick="setEventFilter('all')">All</button>
+          <button class="chip active-chip" data-filter="all" onclick="setEventFilter('all')">Tümü</button>
           <button class="chip" data-filter="fire" onclick="setEventFilter('fire')">Alarm</button>
-          <button class="chip" data-filter="warning" onclick="setEventFilter('warning')">Warning</button>
-          <button class="chip" data-filter="resolved" onclick="setEventFilter('resolved')">Resolved</button>
+          <button class="chip" data-filter="warning" onclick="setEventFilter('warning')">Uyarı</button>
+          <button class="chip" data-filter="resolved" onclick="setEventFilter('resolved')">Çözüldü</button>
         </div>
       </div>
 
       <div class="evt-grid">
         <div class="panel-card">
           <div class="panel-header">
-            <h3>Timeline</h3>
+            <h3>Zaman Çizelgesi</h3>
           </div>
           <div class="event-list-sec" id="eventList" role="list"></div>
-          <div class="panel-note" id="evtEmpty">No events received in this session yet — events will appear here while
-            the live connection is active.</div>
+          <div class="panel-note" id="evtEmpty">Henüz olay yok — canlı bağlantı açıkken olaylar burada görünür.
+            </div>
         </div>
 
         <div class="panel-card">
           <div class="panel-header">
-            <h3>Event Details</h3>
+            <h3>Olay Detayı</h3>
           </div>
           <div id="eventDetail">
-            <div class="detail-empty">Select an event.</div>
+            <div class="detail-empty">Bir olay seçin.</div>
           </div>
         </div>
       </div>
@@ -1593,19 +1593,19 @@
 
         <div class="panel-card">
           <div class="panel-header">
-            <h3>Detection Thresholds</h3>
+            <h3>Algılama Eşikleri</h3>
             <span class="last-updated" id="configUpdatedAt">—</span>
           </div>
 
           <div class="config-field">
-            <label for="inputSmoke"><span>Smoke Threshold (MQ-2 ADC)</span><span class="val"
+            <label for="inputSmoke"><span>Duman Eşiği (MQ-2 ADC)</span><span class="val"
                 id="valSmoke">1500</span></label>
             <input type="number" id="inputSmoke" min="300" max="3000" step="25" value="1500">
-            <span class="hint">Moving averages above this value trigger the smoke flag.</span>
+            <span class="hint">Bu değerin üzerindeki hareketli ortalama duman bayrağını tetikler.</span>
           </div>
 
           <div class="config-field">
-            <label><span>Per-Node Smoke Threshold Override (MQ-2 ADC)</span></label>
+            <label><span>Node Bazlı Duman Eşiği (MQ-2 ADC)</span></label>
             <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
               <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--text-muted);">Node 1
                 <input type="number" id="inputSmokeNode1" min="1" max="4095" step="25" placeholder="1500">
@@ -1614,70 +1614,70 @@
                 <input type="number" id="inputSmokeNode2" min="1" max="4095" step="25" placeholder="2000">
               </label>
             </div>
-            <span class="hint">Each node is judged against its own MQ-2 clean-air baseline (Node 1 ≈1500, Node 2 ≈2000). Leave blank to use the shared threshold above. This changes the backend decision only; a battery-powered node's local buzzer still uses its firmware threshold.</span>
+            <span class="hint">Her node kendi MQ-2 temiz hava tabanına göre değerlendirilir (Node 1 ≈1500, Node 2 ≈2000). Boş bırakılırsa yukarıdaki ortak eşik kullanılır. Bu yalnızca backend kararını değiştirir; pille çalışan node'un yerel buzzer'ı kendi firmware eşiğini kullanır.</span>
           </div>
 
           <div class="config-field">
-            <label for="inputHeat"><span>Temperature Rise Rate (ΔT/Δt, °C/s)</span><span class="val"
+            <label for="inputHeat"><span>Sıcaklık Artış Hızı (ΔT/Δt, °C/s)</span><span class="val"
                 id="valHeat">0,15</span></label>
             <input type="number" id="inputHeat" min="0.05" max="1.5" step="0.05" value="0.15">
-            <span class="hint">Rate of sudden temperature rise within the window.</span>
+            <span class="hint">Pencere içindeki ani sıcaklık artış hızı.</span>
           </div>
 
           <div class="config-field">
-            <label for="inputHumidity"><span>Humidity Drop Threshold (Δ%)</span><span class="val"
+            <label for="inputHumidity"><span>Nem Düşüş Eşiği (Δ%)</span><span class="val"
                 id="valHumidity">5</span></label>
             <input type="number" id="inputHumidity" min="1" max="25" step="1" value="5">
-            <span class="hint">Expected sudden humidity drop during a fire or heat wave.</span>
+            <span class="hint">Yangın/ısı dalgasında beklenen ani nem düşüşü.</span>
           </div>
 
           <div class="config-field">
-            <label for="inputMinNodes"><span>Minimum Nodes for Consensus</span><span class="val"
+            <label for="inputMinNodes"><span>Konsensüs İçin En Az Node</span><span class="val"
                 id="valMinNodes">2</span></label>
             <input type="number" id="inputMinNodes" min="1" max="5" step="1" value="2">
-            <span class="hint">Number of nodes that must report WARNING simultaneously to trigger a FIRE alarm.</span>
+            <span class="hint">Yangın alarmı için aynı anda UYARI vermesi gereken node sayısı.</span>
           </div>
 
           <div class="config-field">
-            <label for="inputCooldown"><span>Fire Cooldown (s)</span><span class="val"
+            <label for="inputCooldown"><span>Yangın Bekleme Süresi (sn)</span><span class="val"
                 id="valCooldown">180</span></label>
             <input type="number" id="inputCooldown" min="30" max="600" step="30" value="180">
-            <span class="hint">Time to wait after an alarm before another FIRE can be triggered.</span>
+            <span class="hint">Bir alarmdan sonra yeni yangın alarmı için beklenecek süre.</span>
           </div>
 
           <div class="form-actions">
             <button class="btn btn-secondary" onclick="syncConfigInputs()">Geri Al</button>
-            <button class="btn btn-primary" onclick="saveThresholdConfig()">Save and Apply</button>
+            <button class="btn btn-primary" onclick="saveThresholdConfig()">Kaydet ve Uygula</button>
           </div>
         </div>
 
         <div class="panel-card">
           <div class="panel-header">
-            <h3>Test Scenarios</h3>
-            <span class="panel-note">Runs on the live system</span>
+            <h3>Test Senaryoları</h3>
+            <span class="panel-note">Geçici demo — kalıcı veri değiştirmez</span>
           </div>
           <div class="sim-actions">
             <div class="sim-item">
               <div>
                 <div class="t">Temiz hava</div>
-                <div class="d">All nodes return to normal and any active alarm is resolved.</div>
+                <div class="d">Tüm node'lar normale döner, aktif alarm kapanır.</div>
               </div>
-              <button class="btn btn-secondary" onclick="triggerScenario('normal')">Run</button>
+              <button class="btn btn-secondary" onclick="triggerScenario('normal')">Çalıştır</button>
             </div>
             <div class="sim-item">
               <div>
-                <div class="t">Single Warning</div>
-                <div class="d">One node reports WARNING; consensus is not reached and the drone does not take off.</div>
+                <div class="t">Tekli Uyarı</div>
+                <div class="d">Bir node UYARI verir; konsensüs oluşmaz.</div>
               </div>
-              <button class="btn btn-secondary" onclick="triggerScenario('single_warning')">Run</button>
+              <button class="btn btn-secondary" onclick="triggerScenario('single_warning')">Çalıştır</button>
             </div>
             <div class="sim-item">
               <div>
-                <div class="t" style="color: var(--c-danger);">Consensus Fire</div>
-                <div class="d">Two or more nodes report FIRE: alarm + simulated drone takeoff. This is a live scenario
-                  test.</div>
+                <div class="t" style="color: var(--c-danger);">Konsensüs Yangın</div>
+                <div class="d">İki node UYARI verir → yangın alarmı (demo).
+                  </div>
               </div>
-              <button class="btn btn-danger" onclick="triggerScenario('consensus_fire')">Run</button>
+              <button class="btn btn-danger" onclick="triggerScenario('consensus_fire')">Çalıştır</button>
             </div>
           </div>
           <div class="sim-result-row" id="simResult"></div>
@@ -1685,49 +1685,49 @@
 
         <div class="panel-card">
           <div class="panel-header">
-            <h3>Node Location &amp; Zone</h3>
+            <h3>Node Konumu ve Zon</h3>
             <span class="panel-note">Drag a node to set its bearing from the base; distance is estimated from RSSI</span>
           </div>
           <div class="tool-rows">
             <div class="tool-actions">
-              <input type="text" class="key-input" id="posDeviceId" placeholder="ID (e.g. 1)" style="flex: 1 1 90px; min-width: 80px;">
-              <input type="text" class="key-input" id="posZoneId" placeholder="Zone (e.g. zone-alpha)" style="flex: 2 1 150px; min-width: 130px;">
-              <input type="number" step="any" class="key-input" id="posLat" placeholder="Lat (39.9208)" style="flex: 1 1 120px; min-width: 110px;">
-              <input type="number" step="any" class="key-input" id="posLng" placeholder="Lng (32.8541)" style="flex: 1 1 120px; min-width: 110px;">
+              <input type="text" class="key-input" id="posDeviceId" placeholder="ID (örn. 1)" style="flex: 1 1 90px; min-width: 80px;">
+              <input type="text" class="key-input" id="posZoneId" placeholder="Zon (örn. zone-alpha)" style="flex: 2 1 150px; min-width: 130px;">
+              <input type="number" step="any" class="key-input" id="posLat" placeholder="Enlem" style="flex: 1 1 120px; min-width: 110px;">
+              <input type="number" step="any" class="key-input" id="posLng" placeholder="Boylam" style="flex: 1 1 120px; min-width: 110px;">
             </div>
             <div class="form-actions">
-              <button class="btn btn-secondary" onclick="clearNodePositionInput()">Clear Coords</button>
-              <button class="btn btn-primary" onclick="saveNodePosition()">Save Location</button>
+              <button class="btn btn-secondary" onclick="clearNodePositionInput()">Konumu Temizle</button>
+              <button class="btn btn-primary" onclick="saveNodePosition()">Konumu Kaydet</button>
             </div>
           </div>
         </div>
 
         <div class="panel-card">
           <div class="panel-header">
-            <h3>Technical Tools</h3>
-            <span class="panel-note">Automatically refreshes every 3 seconds in this view</span>
+            <h3>Teknik Araçlar</h3>
+            <span class="panel-note">Bu görünümde 3 saniyede bir yenilenir</span>
           </div>
           <div class="tool-rows">
             <div>
-              <div class="tool-line" id="healthInfo">Loading…</div>
+              <div class="tool-line" id="healthInfo">Yükleniyor…</div>
               <div class="tool-actions" style="margin-top: 6px;">
-                <button class="btn btn-secondary" onclick="runHealthCheck()">Health Check</button>
-                <button class="btn btn-secondary" onclick="showSysInfo()">System Info</button>
+                <button class="btn btn-secondary" onclick="runHealthCheck()">Sağlık Kontrolü</button>
+                <button class="btn btn-secondary" onclick="showSysInfo()">Sistem Bilgisi</button>
               </div>
             </div>
-            <div class="tool-line" id="sysInfo">System information loads automatically with the key; use "System Info"
-              to fetch it manually.</div>
+            <div class="tool-line" id="sysInfo">Sistem bilgisi anahtarla birlikte otomatik yüklenir; elle getirmek için "Sistem Bilgisi"
+              kullanın.</div>
 
             <div style="border-top: 1px solid var(--border-subtle); padding-top: 10px;">
-              <div class="tool-line" id="keyState">ADMIN key: not stored in this session.</div>
+              <div class="tool-line" id="keyState">ADMIN anahtarı: bu oturumda kayıtlı değil.</div>
               <div class="tool-actions" style="margin-top: 8px;">
-                <input type="password" class="key-input" id="keyInput" placeholder="Enter ADMIN_API_KEY"
+                <input type="password" class="key-input" id="keyInput" placeholder="ADMIN_API_KEY girin"
                   autocomplete="off" aria-label="ADMIN API key">
-                <button class="btn btn-primary" onclick="saveKeyFromField()">Save</button>
-                <button class="btn btn-quiet" onclick="clearKey()">Clear</button>
+                <button class="btn btn-primary" onclick="saveKeyFromField()">Kaydet</button>
+                <button class="btn btn-quiet" onclick="clearKey()">Temizle</button>
               </div>
-              <div class="panel-note" style="margin-top: 6px;">The key is kept only in this tab session (sessionStorage)
-                and is never displayed.</div>
+              <div class="panel-note" style="margin-top: 6px;">Anahtar yalnızca bu sekmede (sessionStorage) tutulur
+                ve hiçbir zaman gösterilmez.</div>
             </div>
           </div>
         </div>
@@ -1739,19 +1739,18 @@
   <!-- ── KEY GATE (no cancel; server-side validation; active from first paint) ── -->
   <div class="modal-overlay open" id="keyModal" role="dialog" aria-modal="true" aria-labelledby="keyModalTitle">
     <div class="modal-card">
-      <h2 id="keyModalTitle">ADMIN key required to access the dashboard</h2>
+      <h2 id="keyModalTitle">Panele erişmek için ADMIN anahtarı gerekli</h2>
       <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.5;">
-        The dashboard remains locked until the ADMIN_API_KEY is verified by the server. The key
-        <b>is kept only in this session (sessionStorage)</b> and is never written to a URL, log, or error message.
+        Panel, ADMIN_API_KEY sunucu tarafından doğrulanana kadar kilitli kalır. Anahtar
+        <b>yalnızca bu oturumda (sessionStorage) tutulur</b> ve hiçbir zaman URL'e, loga veya hata mesajına yazılmaz.
       </p>
       <input type="password" class="key-input" id="keyModalInput" placeholder="ADMIN_API_KEY" autocomplete="off"
         autofocus aria-label="ADMIN API key">
       <div class="tool-line" id="keyModalError" aria-live="assertive" style="color: var(--c-danger); display: none;">
       </div>
       <div class="form-actions">
-        <button class="btn btn-quiet" type="button" onclick="goHome()">Return to Home</button>
-        <button class="btn btn-primary" type="button" id="keyModalSubmit" onclick="submitKeyModal()">Verify and
-          Enter</button>
+        <button class="btn btn-quiet" type="button" onclick="goHome()">Ana Sayfaya Dön</button>
+        <button class="btn btn-primary" type="button" id="keyModalSubmit" onclick="submitKeyModal()">Doğrula ve Gir</button>
       </div>
     </div>
   </div>
@@ -1990,17 +1989,17 @@
       const rssiText = rssiVal !== null && rssiVal !== undefined ? `${rssiVal} dBm` : '—';
       const distText = typeof node.estimatedDistanceM === 'number' ? `≈ ${node.estimatedDistanceM} m` : '—';
       const batText = node.batteryPct !== null && node.batteryPct !== undefined ? `~%${node.batteryPct}` : '—';
-      const degradedLine = node.sensorDegraded ? '<br><b style="color:#a86612;">DHT SENSOR FAULT (DEGRADED)</b>' : '';
+      const degradedLine = node.sensorDegraded ? '<br><b style="color:#a86612;">DHT SENSÖR ARIZASI</b>' : '';
 
       nodeMarkers[deviceId].bindPopup(`
         <div style="font-family: 'JetBrains Mono'; font-size: 12px;">
           <b>${escapeHtml(node.name || 'Node #' + deviceId)}</b><br>
-          Zone: ${escapeHtml(node.zoneId || 'unassigned')}<br>
-          Status: <b>${escapeHtml(status.toUpperCase())}</b>${degradedLine}<br>
-          Signal (RSSI): ${escapeHtml(rssiText)}<br>
-          Distance: ${escapeHtml(distText)}<br>
-          Battery: ${escapeHtml(batText)}<br>
-          Updated: ${escapeHtml(formatAge(node.lastSeen))}
+          Zon: ${escapeHtml(node.zoneId || 'atanmamış')}<br>
+          Durum: <b>${escapeHtml(status.toUpperCase())}</b>${degradedLine}<br>
+          Sinyal (RSSI): ${escapeHtml(rssiText)}<br>
+          Mesafe: ${escapeHtml(distText)}<br>
+          Batarya: ${escapeHtml(batText)}<br>
+          Güncellendi: ${escapeHtml(formatAge(node.lastSeen))}
         </div>`);
     }
 
@@ -2045,8 +2044,8 @@
     }
 
     function useMyLocation() {
-      if (!navigator.geolocation) { toast('error', 'This browser does not support Geolocation.'); return; }
-      toast('info', 'Requesting your location…');
+      if (!navigator.geolocation) { toast('error', 'Bu tarayıcı konum (Geolocation) desteklemiyor.'); return; }
+      toast('info', 'Konumunuz isteniyor…');
       navigator.geolocation.getCurrentPosition(async (pos) => {
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
@@ -2060,22 +2059,22 @@
             siteConfig = { ...siteConfig, baseCoordinates: { lat, lng } };
             renderBaseMarker();
             if (map) map.setView([lat, lng], Math.max(map.getZoom(), 17));
-            toast('success', `Hub base set from your PC: ${lat.toFixed(5)}, ${lng.toFixed(5)} (±${Math.round(pos.coords.accuracy || 0)} m)`);
+            toast('success', `Hub baz konumu PC'den alındı: ${lat.toFixed(5)}, ${lng.toFixed(5)} (±${Math.round(pos.coords.accuracy || 0)} m)`);
           } else {
-            toast('error', 'Could not save the base location.');
+            toast('error', 'Baz konumu kaydedilemedi.');
           }
         } catch (err) {
-          toast('error', 'Could not save the base location: ' + err.message);
+          toast('error', 'Baz konumu kaydedilemedi: ' + err.message);
         }
       }, (err) => {
-        toast('error', 'Location unavailable: ' + (err.message || 'permission denied'));
+        toast('error', 'Konum alınamadı: ' + (err.message || 'izin verilmedi'));
       }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
     }
 
     async function setNodeBearingFromLatLng(deviceId, latlng) {
       const c = siteConfig.baseCoordinates || {};
       if (typeof c.lat !== 'number' || typeof c.lng !== 'number') {
-        toast('error', 'Set the hub base location first (Use my location).');
+        toast('error', 'Önce hub baz konumunu ayarlayın.');
         return;
       }
       const bearingDeg = bearingDegBetween(c, { lat: latlng.lat, lng: latlng.lng });
@@ -2086,12 +2085,12 @@
           body: JSON.stringify({ mode: 'rssi', bearingDeg }),
         });
         if (res && res.ok) {
-          toast('success', `Node #${deviceId} bearing set to ${bearingDeg.toFixed(0)}°.`);
+          toast('success', `Node #${deviceId} açısı ${bearingDeg.toFixed(0)}° olarak ayarlandı.`);
         } else {
-          toast('error', 'Could not set the node bearing.');
+          toast('error', 'Node açısı ayarlanamadı.');
         }
       } catch (err) {
-        toast('error', 'Could not set the node bearing: ' + err.message);
+        toast('error', 'Node açısı ayarlanamadı: ' + err.message);
       }
     }
 
@@ -2232,7 +2231,7 @@
       const btn = $('themeToggle');
       if (!btn) return;
       const t = currentTheme();
-      btn.innerText = t === 'dark' ? '🌙 Dark' : '☀️ Light';
+      btn.innerText = t === 'dark' ? '🌙 Koyu' : '☀️ Açık';
       btn.setAttribute('aria-label', 'Theme: ' + (t === 'dark' ? 'dark' : 'light') + '. Click to toggle');
     }
 
@@ -2245,7 +2244,7 @@
       applyChartTheme();
       applyMapTheme(next);
       updateThemeToggleLabel();
-      toast('info', 'Theme: ' + (next === 'dark' ? 'dark' : 'light') + '.');
+      toast('info', 'Tema: ' + (next === 'dark' ? 'koyu' : 'açık') + '.');
     }
 
     // ── 3c. Map theme — the vector basemap style changes live with the theme ──
@@ -2286,10 +2285,10 @@
       if (!gl) return;
       let styleObj;
       try { styleObj = await fetchMapStyle(styleUrl); }
-      catch (_) { toast('error', 'Could not load map style — the current map is preserved.'); return; }
+      catch (_) { toast('error', 'Harita stili yüklenemedi — mevcut harita korunuyor.'); return; }
       if (seq !== mapThemeSeq) return; // the theme changed again in the meantime
       try { gl.setStyle(styleObj); } // camera/markers/popups/routes/drone are preserved; invalidateSize is not needed
-      catch (_) { toast('error', 'Could not apply map style — the current map is preserved.'); }
+      catch (_) { toast('error', 'Harita stili uygulanamadı — mevcut harita korunuyor.'); }
     }
 
     // ── 4. Simulated Drone (state and cleanup) ──
@@ -2588,7 +2587,7 @@
       if (keyVerifying) { return; } // double click/Enter -> one verification request
       const val = $('keyModalInput').value.trim();
       if (!val) {
-        showKeyModalError('Key cannot be empty. Enter ADMIN_API_KEY.');
+        showKeyModalError('Anahtar boş olamaz. ADMIN_API_KEY girin.');
         $('keyModalInput').focus();
         return;
       }
@@ -2607,7 +2606,7 @@
           setAdminKeyStore(val);
           updateKeyStateLabel();
           resolveKeyModal(val);
-          toast('success', 'Key verified — dashboard unlocked.');
+          toast('success', 'Anahtar doğrulandı — panel açıldı.');
           return;
         }
         // An invalid/empty key is not stored and the dashboard stays locked.
@@ -2648,14 +2647,14 @@
         // Key is invalid or was removed: clear it and request one newly verified key.
         clearAdminKeyStore();
         updateKeyStateLabel();
-        toast('error', 'ADMIN key is invalid (401).');
+        toast('error', 'ADMIN anahtarı geçersiz (401).');
         const key2 = await acquireValidKey();
         res = await fetch(url, { ...options, headers: { ...(options.headers || {}), 'x-admin-key': key2 } });
       } else if (res.status === 503 && !alerted503) {
         alerted503 = true;
         clearAdminKeyStore();
         updateKeyStateLabel();
-        toast('error', 'Server configuration error: ADMIN_API_KEY is not set (HTTP 503). Protected endpoints are unavailable.', 9000);
+        toast('error', 'Sunucu yapılandırma hatası: ADMIN_API_KEY tanımlı değil (HTTP 503). Korumalı uçlar kullanılamıyor.', 9000);
       }
       return res;
     }
@@ -2663,12 +2662,12 @@
     function updateKeyStateLabel() {
       $('keyState').innerText = getAdminKeyStore()
         ? 'ADMIN key: stored for this session (hidden).'
-        : 'ADMIN key: not stored in this session.';
+        : 'ADMIN anahtarı: bu oturumda kayıtlı değil.';
     }
 
     async function saveKeyFromField() {
       const val = $('keyInput').value.trim();
-      if (!val) { toast('error', 'An empty key is not accepted.'); return; }
+      if (!val) { toast('error', 'Boş anahtar kabul edilmez.'); return; }
 
       // Do not store an invalid key: verify it with the server first.
       const v = await verifyKeyOnServer(val);
@@ -2676,16 +2675,16 @@
       if (v.ok) {
         setAdminKeyStore(val);
         updateKeyStateLabel();
-        toast('success', 'Key verified and saved for this session.');
+        toast('success', 'Anahtar doğrulandı ve bu oturum için kaydedildi.');
       } else {
-        toast('error', 'Key verification failed — not saved. (Enter again through the gate.)');
+        toast('error', 'Anahtar doğrulanamadı — kaydedilmedi. (Kapıdan tekrar girin.)');
       }
     }
 
     function clearKey() {
       clearAdminKeyStore();
       updateKeyStateLabel();
-      toast('info', 'Session key cleared. Verify again through the gate.');
+      toast('info', 'Oturum anahtarı temizlendi. Kapıdan tekrar doğrulayın.');
     }
 
     function openKeyManager() {
@@ -2695,7 +2694,7 @@
     }
 
     // ── 7. Initial Load ──
-    async function fetchInitialOverview() {
+    async function fetchInitialOverview(silent = false) {
       try {
         const res = await adminFetch('/api/sensors/nodes-overview');
         if (!res) return;
@@ -2797,7 +2796,7 @@
           triggerAlertUi(lastActiveAlerts[0]);
         }
       } catch (err) {
-        toast('error', 'Could not load data: the backend is not responding.');
+        if (!silent) toast('error', 'Veri yüklenemedi: backend yanıt vermiyor.');
       }
     }
 
@@ -2853,7 +2852,7 @@
       const zoneId = ($('posZoneId').value || '').trim();
       const latRaw = ($('posLat').value || '').trim();
       const lngRaw = ($('posLng').value || '').trim();
-      if (!id) { toast('error', 'Device ID is required.'); return; }
+      if (!id) { toast('error', 'Cihaz ID gerekli.'); return; }
       const body = {
         zoneId: zoneId || undefined,
         lat: latRaw === '' ? null : Number(latRaw),
@@ -2867,13 +2866,13 @@
         });
         const d = await res.json();
         if (!res.ok || !d.success) {
-          toast('error', d.message || 'Could not update node position.');
+          toast('error', d.message || 'Node konumu güncellenemedi.');
           return;
         }
-        toast('success', `Node #${id} position updated.`);
+        toast('success', `Node #${id} konumu güncellendi.`);
         fetchInitialOverview();
       } catch (_) {
-        toast('error', 'Failed to save node position.');
+        toast('error', 'Node konumu kaydedilemedi.');
       }
     }
 
@@ -2908,7 +2907,7 @@
     }
 
     function resetEventDetail() {
-      $('eventDetail').innerHTML = '<div class="detail-empty">Select an event.</div>';
+      $('eventDetail').innerHTML = '<div class="detail-empty">Bir olay seçin.</div>';
     }
 
     function renderEvents() {
@@ -2961,22 +2960,22 @@
       renderEvents();
 
       const rows = [
-        ['Time', e.t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })],
-        ['Type', e.type === 'fire' ? 'Fire alarm' : e.type === 'warning' ? 'Node warning' : 'Alarm resolved'],
+        ['Zaman', e.t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })],
+        ['Tür', e.type === 'fire' ? 'Yangın alarmı' : e.type === 'warning' ? 'Node uyarısı' : 'Alarm çözüldü'],
       ];
-      if (e.severity) rows.push(['Severity', escapeHtml(String(e.severity).toUpperCase())]);
-      if (e.zone) rows.push(['Zone', escapeHtml(String(e.zone).toUpperCase())]);
-      if (e.deviceIds && e.deviceIds.length > 0) rows.push(['Node(s)', escapeHtml(e.deviceIds.join(', '))]);
-      if (e.message) rows.push(['Message', escapeHtml(e.message)]);
+      if (e.severity) rows.push(['Önem', escapeHtml(String(e.severity).toUpperCase())]);
+      if (e.zone) rows.push(['Zon', escapeHtml(String(e.zone).toUpperCase())]);
+      if (e.deviceIds && e.deviceIds.length > 0) rows.push(['Node(lar)', escapeHtml(e.deviceIds.join(', '))]);
+      if (e.message) rows.push(['Mesaj', escapeHtml(e.message)]);
       if (e.coords && typeof e.coords.lat === 'number') {
-        rows.push(['Location', `${e.coords.lat.toFixed(4)}° N, ${e.coords.lng.toFixed(4)}° E`]);
+        rows.push(['Konum', `${e.coords.lat.toFixed(4)}° N, ${e.coords.lng.toFixed(4)}° E`]);
       }
 
       const html = rows.map(([k, v]) => `<div class="detail-row"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('');
       const canShowOnMap = e.coords && typeof e.coords.lat === 'number' && typeof e.coords.lng === 'number';
       $('eventDetail').innerHTML =
         `<div class="detail-rows">${html}</div>` +
-        (canShowOnMap ? `<div class="form-actions"><button class="btn btn-secondary" id="evtShowOnMap">Show on Map</button></div>` : '');
+        (canShowOnMap ? `<div class="form-actions"><button class="btn btn-secondary" id="evtShowOnMap">Haritada Göster</button></div>` : '');
 
       if (canShowOnMap) {
         const lat = e.coords.lat, lng = e.coords.lng;
@@ -3070,7 +3069,7 @@
       };
 
       const invalid = Object.entries(payload).find(([, v]) => !Number.isFinite(v));
-      if (invalid) { toast('error', `Invalid value: ${invalid[0]}`); return; }
+      if (invalid) { toast('error', `Geçersiz değer: ${invalid[0]}`); return; }
 
       const perNode = {};
       let perNodeBad = false;
@@ -3083,7 +3082,7 @@
         if (!Number.isInteger(n) || n < 1 || n > 4095) { perNodeBad = true; return; }
         perNode[id] = n;
       });
-      if (perNodeBad) { toast('error', 'Per-node thresholds must be integers between 1 and 4095.'); return; }
+      if (perNodeBad) { toast('error', 'Node bazlı eşikler 1–4095 arası tamsayı olmalı.'); return; }
       payload.nodeSmokeThresholds = perNode;
 
       try {
@@ -3098,16 +3097,16 @@
           currentConfig = data.data;
           const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
           $('configUpdatedAt').innerText = `Last updated: ${stamp}`;
-          toast('success', 'Thresholds updated and broadcast to all connected clients.');
+          toast('success', 'Eşikler güncellendi ve tüm istemcilere yayınlandı.');
         } else {
-          toast('error', 'Could not save thresholds (HTTP ' + res.status + ').');
+          toast('error', 'Eşikler kaydedilemedi (HTTP ' + res.status + ').');
         }
       } catch (err) {
         toast('error', 'Could not save thresholds: ' + err.message);
       }
     }
 
-    // ── 12. Technical Tools (using actual /api/health + /api/sysinfo fields) ──
+    // ── 12. Teknik Araçlar (using actual /api/health + /api/sysinfo fields) ──
     // /api/health  → { success, status, service, timestamp, uptime, database, redis }
     // /api/sysinfo → { uptime, memoryUsage:{rss,...}, requests:[{time, method, url, ...}] }
     let toolTimerId = null;
@@ -3135,7 +3134,7 @@
       const key = getAdminKeyStore();
       if (!key) {
         // Polling does not open the key modal; it only displays guidance.
-        $('sysInfo').innerHTML = 'System info requires an ADMIN key — save the key or enter it once using "System Info".';
+        $('sysInfo').innerHTML = 'Sistem bilgisi için ADMIN anahtarı gerekli — anahtarı kaydedin veya "Sistem Bilgisi" ile girin.';
         return;
       }
       try {
@@ -3144,7 +3143,7 @@
           const d = await res.json();
           updateSysInfoDisplay(d);
         } else if (res.status === 401) {
-          $('sysInfo').innerHTML = 'System info: the session key appears invalid — refresh it using "System Info".';
+          $('sysInfo').innerHTML = 'Sistem bilgisi: oturum anahtarı geçersiz görünüyor — "Sistem Bilgisi" ile yenileyin.';
         } else {
           $('sysInfo').innerHTML = 'Could not retrieve system info (HTTP ' + res.status + ').';
         }
@@ -3243,13 +3242,13 @@
       });
 
       socket.on('connect', () => {
-        setSocketStatus(true, 'CONNECTED');
+        setSocketStatus(true, 'BAĞLI');
       });
 
       socket.on('connect_error', (err) => {
         const msg = (err && err.message) || '';
         if (msg.indexOf(SOCKET_ERR_INVALID_KEY) !== -1) {
-          setSocketStatus(false, 'REJECTED');
+          setSocketStatus(false, 'REDDEDİLDİ');
           if (!socketKeyRecoveryActive) {
             clearAdminKeyStore(); // the rejected entry can no longer be used
             updateKeyStateLabel();
@@ -3257,19 +3256,19 @@
             recoverSocketKey();
           }
         } else if (msg.indexOf(SOCKET_ERR_CONFIG) !== -1) {
-          setSocketStatus(false, 'SERVER CONFIGURATION ERROR');
+          setSocketStatus(false, 'SUNUCU YAPILANDIRMA HATASI');
           if (!alerted503) {
             alerted503 = true;
             toast('error', 'Socket rejected: ADMIN_API_KEY is not configured (authorized socket access is disabled).', 9000);
           }
           try { socket.disconnect(); } catch (_) { } // retry is pointless until configuration is fixed
         } else {
-          setSocketStatus(false, 'CONNECTION FAILED'); // transient network error: retry with the default backoff
+          setSocketStatus(false, 'BAĞLANTI HATASI'); // transient network error: retry with the default backoff
         }
       });
 
       socket.on('disconnect', () => {
-        setSocketStatus(false, 'DISCONNECTED');
+        setSocketStatus(false, 'BAĞLANTI KESİLDİ');
         // Set the current key BEFORE automatic reconnection; if no current
         // stored key exists, open the gate instead of making an unauthenticated handshake.
         if (getAdminKeyStore()) {
@@ -3438,6 +3437,9 @@
       fetchInitialOverview();
       updateAverages();
       setInterval(updateAverages, 2000);
+      // Keep the panel fresh even if a socket event is missed (real data cadence
+      // is still driven by the node beacon rate).
+      setInterval(() => { if (document.body.classList.contains('gate-mode')) return; fetchInitialOverview(true); }, 3000);
       autoLocate();
       connectAdminSocket(); // connect the protected socket with the verified key only after the gate opens
       setInterval(() => { updateFreshnessLabel(); }, 1000);
