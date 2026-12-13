@@ -43,7 +43,7 @@
 #define DHT_TYPE DHT11
 #define ALARM_PIN D1           // Active-LOW: LOW = LED yanar + buzzer çalar
 
-#define BLE_BEACON_INTERVAL_MS   5000 // 5 saniyede bir BLE/Serial yayın
+#define BLE_BEACON_INTERVAL_MS   2000 // 2 saniyede bir BLE/Serial yayın (demo: daha sık veri)
 #define SMOKE_SAMPLE_INTERVAL_MS 500  // 500 ms'de bir MQ-2 örnekleme ve lokal alarm kontrolü
 
 // ── Ölçüm / filtre ayarları ──
