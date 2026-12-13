@@ -7,63 +7,15 @@ const RedisService = require("../services/redisService");
 const logger = require("../utils/logger");
 const { NODE_POSITIONS, HANGAR, getNodePosition, hasValidCoordinates, getDisplayCoordinates } = require("../config/nodePositions");
 const { emitAdmin } = require("../socket/broadcast");
+const { parseAssetPacketHex, BLE_SCHEMA_V3 } = require("../utils/packetCodec");
+
+function isStrictProtocolMode() {
+  return process.env.NODE_ENV === "production" || process.env.STRICT_PROTOCOL === "true";
+}
 
 if (!process.env.INGEST_API_KEY) {
   logger.error("INGEST_API_KEY is not set; check your environment configuration.");
   process.exit(1);
-}
-
-// ── CRC-8 (Dallas/Maxim) helper ──────────────────
-function calculateCrc8(buffer) {
-  let crc = 0x00;
-  for (let i = 0; i < buffer.length; i++) {
-    crc ^= buffer[i];
-    for (let j = 0; j < 8; j++) {
-      if (crc & 0x80) {
-        crc = ((crc << 1) ^ 0x07) & 0xff;
-      } else {
-        crc = (crc << 1) & 0xff;
-      }
-    }
-  }
-  return crc;
-}
-
-// ── Binary AssetPacket Parser (13 Bayt) ───────────────
-function parseAssetPacketHex(hexString) {
-  const cleanHex = hexString.replace(/\s+/g, "");
-  const buf = Buffer.from(cleanHex, "hex");
-  if (buf.length < 13) {
-    throw new Error(`Invalid packet length: ${buf.length} bytes (at least 13 bytes expected)`);
-  }
-
-  const payloadBuf = buf.subarray(0, 12);
-  const receivedCrc = buf[12];
-  const computedCrc = calculateCrc8(payloadBuf);
-
-  if (receivedCrc !== computedCrc) {
-    logger.warn(`⚠️ CRC-8 mismatch! Received: 0x${receivedCrc.toString(16)}, calculated: 0x${computedCrc.toString(16)}`);
-  }
-
-  const schemaVersion = buf.readUInt8(0);
-  const deviceId = buf.readUInt8(1);
-  const tempCx10 = buf.readUInt16LE(2);
-  const tempC = parseFloat((tempCx10 / 10.0).toFixed(1));
-  const humidityPct = buf.readUInt8(4);
-  const smokeRaw = buf.readUInt16LE(5);
-  const seqNo = buf.readUInt32LE(7);
-  const batteryPct = buf.readUInt8(11);
-
-  return {
-    schemaVersion,
-    deviceId: String(deviceId),
-    tempC,
-    humidityPct,
-    smokeRaw,
-    seqNo,
-    batteryPct,
-    crcOk: receivedCrc === computedCrc,
-  };
 }
 
 // ── Middleware: IoT & bridge API key validation ──
@@ -139,17 +91,79 @@ exports.heartbeat = async (req, res, next) => {
 exports.ingestPacket = async (req, res, next) => {
   try {
     const io = req.app.get("io");
+    const strict = isStrictProtocolMode();
+    const allowLegacyV1 = !strict && process.env.ALLOW_LEGACY_V1 === "true";
+    const incomingSource = req.body.source || "hardware";
     let packet = req.body;
 
     // Parse the payload if binary hex was provided
     if (req.body.rawHex) {
       packet = parseAssetPacketHex(req.body.rawHex);
+      packet.source = incomingSource;
     }
 
-    // Reject packets with a calculated but invalid CRC.
-    // The condition must be === false: crcOk is produced only on the binary path
-    // (rawHex or the bridge binary JSON); JSON without CRC data,
-    // simulation and text-fallback flows (crcOk === undefined) are unaffected.
+    // Production / strict protocol downgrade protection:
+    // Reject unauthenticated v1, legacy v2, or unsigned JSON payloads (except non-prod sim/mock).
+    const isSimulated = incomingSource === "sim" || incomingSource === "mock";
+    if (strict && isSimulated) {
+      return res.status(403).json({
+        success: false,
+        message: "Simulated/mock packets are forbidden in production.",
+      });
+    }
+
+    if (packet.schemaVersion === 1 && !allowLegacyV1) {
+      return res.status(401).json({
+        success: false,
+        message: "Unauthenticated v1 protocol rejected (downgrade blocked).",
+      });
+    }
+
+    if (strict) {
+      const hasValidV3 =
+        packet.schemaVersion === BLE_SCHEMA_V3 &&
+        packet.authenticated === true &&
+        packet.authOk === true &&
+        packet.rangeOk === true &&
+        Number(packet.bootCounter) >= 1 &&
+        Number(packet.seqNo) >= 1;
+      if (!hasValidV3) {
+        logger.warn(
+          `🚫 [Ingest Downgrade/Auth Rejected] deviceId=${packet.deviceId} schema=${packet.schemaVersion} authOk=${packet.authOk}`
+        );
+        return res.status(401).json({
+          success: false,
+          message: "Authenticated Schema v3 packet is required in production.",
+        });
+      }
+    } else if (incomingSource === "hardware" && !isSimulated && !req.body.rawHex) {
+      // Even in dev: if rawHex is omitted on hardware JSON, reject explicit v1 downgrade if flagged
+      if (packet.schemaVersion === 1 && !allowLegacyV1) {
+        return res.status(401).json({
+          success: false,
+          message: "Unauthenticated v1 protocol rejected (downgrade blocked).",
+        });
+      }
+    }
+
+    if (packet.authOk === false) {
+      logger.warn(
+        `🚫 [Ingest Auth Rejected] deviceId=${packet.deviceId} seq=${packet.seqNo} — HMAC validation failed.`
+      );
+      return res.status(401).json({
+        success: false,
+        message: "HMAC authentication failed: packet rejected.",
+      });
+    }
+
+    if (packet.rangeOk === false) {
+      return res.status(400).json({
+        success: false,
+        message: "Sensor packet field out of valid range.",
+      });
+    }
+
+    // Reject packets with a calculated but invalid CRC (legacy v1 path when allowed).
     if (packet.crcOk === false) {
       logger.warn(
         `🚫 [Ingest CRC Rejected] deviceId=${packet.deviceId} seq=${packet.seqNo} — CRC-8 mismatch; packet was not passed to fusion.`
@@ -164,42 +178,64 @@ exports.ingestPacket = async (req, res, next) => {
       return res.status(400).json({ success: false, message: "deviceId is required." });
     }
 
-    // Send to the fusion and consensus engines
+    // Send to the fusion and consensus engines (preserve explicit null for invalid DHT readings)
+    const tempVal = packet.tempC !== undefined ? packet.tempC : (packet.temperature ?? 24.0);
+    const humVal = packet.humidityPct !== undefined ? packet.humidityPct : (packet.humidity ?? 50.0);
+    const smokeVal = packet.smokeRaw ?? packet.mq2Value ?? 350;
+    const seqVal = packet.seqNo ?? 0;
+    const batVal = packet.batteryPct ?? packet.batteryLevel ?? 100;
+    const bootVal = packet.bootCounter !== undefined && packet.bootCounter !== null ? Number(packet.bootCounter) : null;
+    const rssiVal = req.body.rssi !== undefined && req.body.rssi !== null ? Number(req.body.rssi) : null;
+
     const result = await fusionEngine.processPacket({
       deviceId: String(packet.deviceId),
-      tempC: packet.tempC !== undefined ? Number(packet.tempC) : (packet.temperature || 24.0),
-      humidityPct: packet.humidityPct !== undefined ? Number(packet.humidityPct) : (packet.humidity || 50.0),
-      smokeRaw: packet.smokeRaw !== undefined ? Number(packet.smokeRaw) : (packet.mq2Value || 350),
-      seqNo: packet.seqNo !== undefined ? Number(packet.seqNo) : 0,
-      batteryPct: packet.batteryPct !== undefined ? Number(packet.batteryPct) : (packet.batteryLevel || 100),
+      tempC: tempVal === null ? null : Number(tempVal),
+      humidityPct: humVal === null ? null : Number(humVal),
+      smokeRaw: Number(smokeVal),
+      bootCounter: bootVal,
+      seqNo: Number(seqVal),
+      batteryPct: Number(batVal),
+      rssi: Number.isFinite(rssiVal) ? rssiVal : null,
       // Preserve the data source: bridge --mock and simulation packets specify a source
-      source: packet.source || "hardware",
+      source: incomingSource,
     }, io);
 
     res.json(result);
   } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ success: false, message: error.message });
+    }
     logger.error("Ingest packet error:", error);
     next(error);
   }
 };
 
-// ── POST /api/sensors/data (backward compatibility) ─────
+// ── POST /api/sensors/data (backward compatibility; disabled in production) ─────
 exports.uploadSensorData = async (req, res, next) => {
   try {
+    if (isStrictProtocolMode()) {
+      return res.status(403).json({
+        success: false,
+        message: "Legacy unauthenticated /api/sensors/data endpoint is disabled in production.",
+      });
+    }
     const io = req.app.get("io");
     const { deviceId = "1", mq2Value, temperature, humidity, batteryLevel, seqNo } = req.body;
 
     const result = await fusionEngine.processPacket({
       deviceId: String(deviceId),
-      tempC: temperature || 24.5,
-      humidityPct: humidity || 50.0,
-      smokeRaw: mq2Value || 350,
-      seqNo: seqNo || 0,
-      batteryPct: batteryLevel || 100,
+      tempC: Number(temperature ?? 24.5),
+      humidityPct: Number(humidity ?? 50.0),
+      smokeRaw: Number(mq2Value ?? 350),
+      seqNo: Number(seqNo ?? 0),
+      batteryPct: Number(batteryLevel ?? 100),
     }, io);
 
     res.json(result);
   } catch (error) {
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ success: false, message: error.message });
+    }
     next(error);
   }
 };
@@ -219,6 +255,7 @@ exports.updateThresholds = async (req, res, next) => {
   try {
     const {
       smokeThreshold,
+      nodeSmokeThresholds,
       heatRateThresholdCPerSec,
       humidityDropThresholdPct,
       windowSeconds,
@@ -227,14 +264,80 @@ exports.updateThresholds = async (req, res, next) => {
       movingAverageSize,
     } = req.body;
 
+    const errors = [];
+    const inRange = (val, min, max, intOnly = false) => {
+      const n = Number(val);
+      if (typeof val === "boolean" || val === null || val === "" || !Number.isFinite(n)) return false;
+      if (intOnly && !Number.isInteger(n)) return false;
+      return n >= min && n <= max;
+    };
+
+    if (smokeThreshold !== undefined && !inRange(smokeThreshold, 1, 4095, true)) {
+      errors.push("smokeThreshold must be an integer between 1 and 4095.");
+    }
+    if (heatRateThresholdCPerSec !== undefined && !inRange(heatRateThresholdCPerSec, 0.01, 20)) {
+      errors.push("heatRateThresholdCPerSec must be between 0.01 and 20.");
+    }
+    if (humidityDropThresholdPct !== undefined && !inRange(humidityDropThresholdPct, 0.1, 100)) {
+      errors.push("humidityDropThresholdPct must be between 0.1 and 100.");
+    }
+    if (windowSeconds !== undefined && !inRange(windowSeconds, 1, 3600, true)) {
+      errors.push("windowSeconds must be an integer between 1 and 3600.");
+    }
+    if (minNodesForFire !== undefined && !inRange(minNodesForFire, 1, 50, true)) {
+      errors.push("minNodesForFire must be an integer between 1 and 50.");
+    }
+    if (cooldownSeconds !== undefined && !inRange(cooldownSeconds, 0, 86400, true)) {
+      errors.push("cooldownSeconds must be an integer between 0 and 86400.");
+    }
+    if (movingAverageSize !== undefined && !inRange(movingAverageSize, 1, 10, true)) {
+      errors.push("movingAverageSize must be an integer between 1 and 10.");
+    }
+    if (nodeSmokeThresholds !== undefined) {
+      if (
+        typeof nodeSmokeThresholds !== "object" ||
+        nodeSmokeThresholds === null ||
+        Array.isArray(nodeSmokeThresholds)
+      ) {
+        errors.push("nodeSmokeThresholds must be an object mapping a device ID to an integer threshold.");
+      } else {
+        for (const [key, value] of Object.entries(nodeSmokeThresholds)) {
+          if (!/^\d+$/.test(key) || Number(key) < 1 || Number(key) > 250) {
+            errors.push(`nodeSmokeThresholds key '${key}' must be a device ID between 1 and 250.`);
+            continue;
+          }
+          if (value === null) continue; // null clears the per-node override
+          if (!inRange(value, 1, 4095, true)) {
+            errors.push(`nodeSmokeThresholds['${key}'] must be an integer between 1 and 4095.`);
+          }
+        }
+      }
+    }
+
+    if (errors.length > 0) {
+      return res.status(400).json({ success: false, message: errors.join(" ") });
+    }
+
     const config = await ThresholdConfig.getActiveConfig();
-    if (smokeThreshold !== undefined) config.smokeThreshold = smokeThreshold;
-    if (heatRateThresholdCPerSec !== undefined) config.heatRateThresholdCPerSec = heatRateThresholdCPerSec;
-    if (humidityDropThresholdPct !== undefined) config.humidityDropThresholdPct = humidityDropThresholdPct;
-    if (windowSeconds !== undefined) config.windowSeconds = windowSeconds;
-    if (minNodesForFire !== undefined) config.minNodesForFire = minNodesForFire;
-    if (cooldownSeconds !== undefined) config.cooldownSeconds = cooldownSeconds;
-    if (movingAverageSize !== undefined) config.movingAverageSize = movingAverageSize;
+    if (smokeThreshold !== undefined) config.smokeThreshold = Number(smokeThreshold);
+    if (heatRateThresholdCPerSec !== undefined) config.heatRateThresholdCPerSec = Number(heatRateThresholdCPerSec);
+    if (humidityDropThresholdPct !== undefined) config.humidityDropThresholdPct = Number(humidityDropThresholdPct);
+    if (windowSeconds !== undefined) config.windowSeconds = Number(windowSeconds);
+    if (minNodesForFire !== undefined) config.minNodesForFire = Number(minNodesForFire);
+    if (cooldownSeconds !== undefined) config.cooldownSeconds = Number(cooldownSeconds);
+    if (movingAverageSize !== undefined) config.movingAverageSize = Number(movingAverageSize);
+    if (nodeSmokeThresholds !== undefined && errors.length === 0) {
+      const merged = { ...(config.nodeSmokeThresholds || {}) };
+      for (const [key, value] of Object.entries(nodeSmokeThresholds)) {
+        if (value === null) {
+          delete merged[String(Number(key))];
+        } else {
+          merged[String(Number(key))] = Number(value);
+        }
+      }
+      config.nodeSmokeThresholds = merged;
+      config.markModified("nodeSmokeThresholds");
+    }
 
     await config.save();
 
@@ -450,3 +553,70 @@ exports.simulateScenario = async (req, res, next) => {
 
 // Backward compatibility for the legacy simulate method
 exports.simulateData = exports.simulateScenario;
+
+// ── PUT /api/sensors/nodes/:deviceId/position (editable node coordinates/zone) ──
+exports.updateNodePosition = async (req, res, next) => {
+  try {
+    const deviceId = String(req.params.deviceId || "").trim();
+    if (!deviceId) {
+      return res.status(400).json({ success: false, message: "deviceId is required." });
+    }
+
+    const { lat, lng, zoneId, name } = req.body;
+    const numLat = lat === null || lat === undefined || lat === "" ? null : Number(lat);
+    const numLng = lng === null || lng === undefined || lng === "" ? null : Number(lng);
+
+    if ((numLat !== null && (!Number.isFinite(numLat) || numLat < -90 || numLat > 90)) ||
+        (numLng !== null && (!Number.isFinite(numLng) || numLng < -180 || numLng > 180)) ||
+        ((numLat === null) !== (numLng === null))) {
+      return res.status(400).json({
+        success: false,
+        message: "Both lat (-90..90) and lng (-180..180) must be valid numbers or both null.",
+      });
+    }
+
+    let device = await Device.findOne({ deviceId });
+    if (!device) {
+      const pos = getNodePosition(deviceId);
+      device = await Device.create({
+        deviceId,
+        name: name ? String(name).trim().slice(0, 80) : pos.name,
+        zoneId: zoneId ? String(zoneId).trim() : pos.zoneId,
+        coordinates: { lat: numLat, lng: numLng },
+        coordinatesVerified: numLat !== null,
+      });
+    } else {
+      if (numLat !== null || lat === null) {
+        device.coordinates = { lat: numLat, lng: numLng };
+        device.coordinatesVerified = numLat !== null;
+      }
+      if (zoneId !== undefined && String(zoneId).trim()) {
+        device.zoneId = String(zoneId).trim();
+      }
+      if (name !== undefined && String(name).trim()) {
+        device.name = String(name).trim().slice(0, 80);
+      }
+      await device.save();
+    }
+
+    const io = req.app.get("io");
+    if (io) {
+      emitAdmin(io, "device_status", {
+        deviceId: device.deviceId,
+        name: device.name,
+        zoneId: device.zoneId,
+        coordinates: getDisplayCoordinates(device),
+        isOnline: device.isOnline,
+        status: device.status,
+        lastSeen: device.lastSeen,
+        batteryPct: device.batteryPct,
+        rssi: device.lastRssi,
+        sensorDegraded: device.sensorDegraded,
+      });
+    }
+
+    res.json({ success: true, data: device });
+  } catch (error) {
+    next(error);
+  }
+};

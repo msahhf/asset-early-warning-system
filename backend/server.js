@@ -42,6 +42,7 @@ io.use(adminSocketAuth);
 app.set("io", io);
 
 const { initFirebase } = require("./src/config/firebase");
+const { validateNodeKeysForStartup } = require("./src/config/nodeKeys");
 
 // ── Startup ──────────────────────────────────────────
 const REHYDRATE_ATTEMPTS = 3;
@@ -75,6 +76,7 @@ async function rehydrateWithRetry() {
 
 const start = async () => {
   try {
+    validateNodeKeysForStartup();
     initFirebase();
     await connectDB();
 
@@ -85,6 +87,14 @@ const start = async () => {
     await connectRedis();
 
     initSocket(io);
+
+    // Periodically mark silent nodes offline (every 30s, threshold 60s)
+    const offlineTimer = setInterval(() => {
+      fusionEngine.checkOfflineNodes(io, 60000).catch((err) => {
+        logger.error("Offline check error:", err.message);
+      });
+    }, 30000);
+    if (typeof offlineTimer.unref === "function") offlineTimer.unref();
 
     server.listen(PORT, () => {
       logger.info(`🚀 ASSET Backend API is running: http://localhost:${PORT}`);

@@ -9,6 +9,7 @@ const {
   getThresholds,
   updateThresholds,
   getNodesOverview,
+  updateNodePosition,
   simulateScenario,
 } = require("../controllers/sensorController");
 
@@ -21,6 +22,7 @@ router.post("/ingest", verifyApiKey, ingestPacket);
 router.get("/thresholds", requireAdminKey, getThresholds);
 router.put("/thresholds", requireAdminKey, updateThresholds);
 router.get("/nodes-overview", requireAdminKey, getNodesOverview);
+router.put("/nodes/:deviceId/position", requireAdminKey, updateNodePosition);
 
 // ── Simulation routes (admin key + production lock) ──
 router.post("/simulate-scenario", requireAdminKey, simulateGuard, simulateScenario);

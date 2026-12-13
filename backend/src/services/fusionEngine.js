@@ -2,6 +2,8 @@ const Device = require("../models/Device");
 const SensorLog = require("../models/SensorLog");
 const Alert = require("../models/Alert");
 const ThresholdConfig = require("../models/ThresholdConfig");
+const RedisService = require("./redisService");
+const NotificationService = require("./notificationService");
 const logger = require("../utils/logger");
 const { getNodePosition, hasValidCoordinates, getDisplayCoordinates } = require("../config/nodePositions");
 const { emitAdmin, emitPublicFire } = require("../socket/broadcast");
@@ -106,7 +108,7 @@ class FusionEngine {
     }
 
     // 1. Moving average smoke (last movingAverageSize samples)
-    const windowSize = Math.min(n, config.movingAverageSize || 3);
+    const windowSize = Math.max(1, Math.min(n, config.movingAverageSize || 3));
     const recentSamples = buffer.slice(-windowSize);
     const sumSmoke = recentSamples.reduce((acc, s) => acc + s.smokeRaw, 0);
     const movingAvgSmoke = Math.round(sumSmoke / windowSize);
@@ -114,12 +116,13 @@ class FusionEngine {
     // Smoke flag: was the threshold exceeded in recent samples?
     const smokeFlag = movingAvgSmoke >= config.smokeThreshold;
 
-    // 2. Heat rise rate (Delta T / Delta t - °C / second)
+    // 2. Heat rise rate (Delta T / Delta t - °C / second) over valid temp samples in active window
     let heatRateFlag = false;
     let heatRateVal = 0;
-    if (n >= 2) {
-      const oldest = buffer[0];
-      const newest = buffer[n - 1];
+    const validTempSamples = recentSamples.filter((s) => s.tempC !== null && s.tempC !== undefined);
+    if (validTempSamples.length >= 2) {
+      const oldest = validTempSamples[0];
+      const newest = validTempSamples[validTempSamples.length - 1];
       const deltaTSeconds = (newest.timestamp - oldest.timestamp) / 1000;
       if (deltaTSeconds > 0) {
         const deltaTemp = newest.tempC - oldest.tempC;
@@ -130,20 +133,33 @@ class FusionEngine {
       }
     }
 
-    // 3. Sudden humidity drop (% Delta H)
+    // 3. Sudden humidity drop (% Delta H) over valid humidity samples in active window
     let humidityDropFlag = false;
-    if (n >= 2) {
-      const oldest = buffer[0];
-      const newest = buffer[n - 1];
+    const validHumSamples = recentSamples.filter((s) => s.humidityPct !== null && s.humidityPct !== undefined);
+    if (validHumSamples.length >= 2) {
+      const oldest = validHumSamples[0];
+      const newest = validHumSamples[validHumSamples.length - 1];
       const deltaHum = oldest.humidityPct - newest.humidityPct;
       if (deltaHum >= config.humidityDropThresholdPct) {
         humidityDropFlag = true;
       }
     }
 
+    // Sensor-degraded mode: true when no valid DHT samples exist, or >=2 window samples have <2 valid temp & hum
+    const sensorDegraded =
+      (validTempSamples.length === 0 && validHumSamples.length === 0) ||
+      (recentSamples.length >= 2 && validTempSamples.length < 2 && validHumSamples.length < 2);
+    // Independent high-smoke override (1.5x threshold) even if heat/humidity haven't shifted yet
+    const highSmokeOverride = movingAvgSmoke >= Math.round(config.smokeThreshold * 1.5);
+
     // Node-level WARNING rule:
-    // smoke_flag == true VE (heat_rate_flag VEYA humidity_drop_flag)
-    const isWarning = smokeFlag && (heatRateFlag || humidityDropFlag);
+    // Normal: smoke_flag && (heat_rate_flag || humidity_drop_flag)
+    // Degraded (DHT failed): smoke_flag alone triggers WARNING
+    // High-smoke override: >= 1.5x smokeThreshold triggers WARNING
+    const isWarning =
+      (smokeFlag && (heatRateFlag || humidityDropFlag)) ||
+      (sensorDegraded && smokeFlag) ||
+      highSmokeOverride;
 
     return {
       movingAvgSmoke,
@@ -151,6 +167,8 @@ class FusionEngine {
       heatRateFlag,
       humidityDropFlag,
       heatRateVal,
+      sensorDegraded,
+      highSmokeOverride,
       isWarning,
     };
   }
@@ -191,10 +209,10 @@ class FusionEngine {
         this.zoneCooldowns.set(zoneId, now);
 
         // Calculate the zone center coordinates from nodePositions
-        const zoneDevices = await Device.find({ zoneId });
+        const zoneDevices = await Device.find({ zoneId }).populate("owner contacts", "fcmToken");
         const locatedDevices = zoneDevices
           .map((device) => getDisplayCoordinates(device))
-          .filter((item) => hasValidCoordinates(item));
+          .filter((coordinates) => hasValidCoordinates(coordinates));
         let coordinates = null;
         if (locatedDevices.length > 0) {
           coordinates = {
@@ -213,14 +231,57 @@ class FusionEngine {
           { $set: { resolved: true, resolvedAt: new Date() } }
         );
 
+        // Collect unique FCM tokens for owners/contacts in the zone
+        const fcmTokens = new Set();
+        const notifiedUserIds = new Set();
+        for (const dev of zoneDevices) {
+          if (dev.owner?.fcmToken) {
+            fcmTokens.add(dev.owner.fcmToken);
+            if (dev.owner._id) notifiedUserIds.add(dev.owner._id);
+          }
+          for (const contact of dev.contacts || []) {
+            if (contact?.fcmToken) {
+              fcmTokens.add(contact.fcmToken);
+              if (contact._id) notifiedUserIds.add(contact._id);
+            }
+          }
+        }
+
+        let notificationStatus = "skipped";
+        if (fcmTokens.size > 0) {
+          const results = await Promise.all(
+            Array.from(fcmTokens).map((token) =>
+              NotificationService.sendPushNotification(token, "ASSET FIRE ALERT", alertMessage, {
+                zoneId,
+                severity: "fire",
+              })
+            )
+          );
+          const sentCount = results.filter((r) => r && r.sent).length;
+          const failCount = results.filter((r) => r && !r.sent && !r.skipped).length;
+          if (sentCount > 0 && failCount === 0) {
+            notificationStatus = "sent";
+          } else if (sentCount > 0 && failCount > 0) {
+            notificationStatus = "partial";
+            logger.warn(`⚠️ FCM partial delivery for ${zoneId}: ${sentCount} sent, ${failCount} failed.`);
+          } else if (results.every((r) => r && r.skipped)) {
+            notificationStatus = "skipped";
+          } else {
+            notificationStatus = "failed";
+          }
+        }
+
+        const primaryDevice = zoneDevices.find((d) => triggeringDeviceIds.includes(d.deviceId));
         const alertDoc = await Alert.create({
           zoneId,
+          device: primaryDevice?._id,
           severity: "fire",
           type: "fire",
           message: alertMessage,
           triggeringDeviceIds,
+          notifiedUsers: Array.from(notifiedUserIds),
           coordinates,
-          notificationStatus: "sent",
+          notificationStatus,
           resolved: false,
         });
 
@@ -276,7 +337,16 @@ class FusionEngine {
 
         this.activeZoneFireAlerts.delete(zoneId);
 
-        await Device.updateMany({ zoneId }, { status: "online", hasActiveAlert: false });
+        await Device.updateMany(
+          { zoneId, deviceId: { $nin: triggeringDeviceIds } },
+          { status: "online", hasActiveAlert: false }
+        );
+        if (triggeringDeviceIds.length > 0) {
+          await Device.updateMany(
+            { zoneId, deviceId: { $in: triggeringDeviceIds } },
+            { status: "warning", hasActiveAlert: false }
+          );
+        }
 
         if (io) {
           emitAdmin(io, "alert:resolved", {
@@ -307,53 +377,194 @@ class FusionEngine {
       tempC,
       humidityPct,
       smokeRaw,
+      bootCounter = null,
       seqNo = 0,
       batteryPct = 100,
+      rssi = null,
       source = "hardware",
     } = packetData;
 
-    const timestamp = new Date();
-    const config = await ThresholdConfig.getActiveConfig();
+    const numTemp = tempC === null || tempC === undefined ? null : Number(tempC);
+    const numHum = humidityPct === null || humidityPct === undefined ? null : Number(humidityPct);
+    const numSmoke = Number(smokeRaw);
+    const numSeq = Number(seqNo);
+    const numBoot = bootCounter !== null && bootCounter !== undefined ? Number(bootCounter) : null;
+    const numBat = Number(batteryPct);
+    const numRssi = rssi !== null && rssi !== undefined ? Number(rssi) : null;
 
-    // 1. Find or automatically create the device (self-register)
-    let device = await Device.findOne({ deviceId });
-    if (!device) {
-      // Konumu merkezi nodePositions.js'den al
-      const pos = getNodePosition(deviceId);
-
-      device = await Device.create({
-        deviceId: String(deviceId),
-        name: pos.name,
-        zoneId: pos.zoneId,
-        coordinates: { lat: pos.lat, lng: pos.lng },
-        isOnline: true,
-        status: "online",
-        batteryPct,
-        batteryLevel: batteryPct,
-        lastSeen: timestamp,
-        lastHeartbeat: timestamp,
-        lastSeq: seqNo,
-        totalPacketsReceived: 1,
-        totalPacketsLost: 0,
-      });
+    if (
+      !deviceId ||
+      (numTemp !== null && (!Number.isFinite(numTemp) || numTemp < -50 || numTemp > 150)) ||
+      (numHum !== null && (!Number.isFinite(numHum) || numHum < 0 || numHum > 100)) ||
+      !Number.isFinite(numSmoke) ||
+      numSmoke < 0 ||
+      numSmoke > 4095 ||
+      (numBoot !== null && (!Number.isInteger(numBoot) || numBoot < 0)) ||
+      !Number.isFinite(numSeq) ||
+      numSeq < 0 ||
+      !Number.isFinite(numBat) ||
+      numBat < 0 ||
+      numBat > 100
+    ) {
+      const err = new Error("Invalid sensor packet values (out of range or NaN).");
+      err.statusCode = 400;
+      throw err;
     }
 
-    // Packet loss calculation (using seqNo)
+    const timestamp = new Date();
+    const config = await ThresholdConfig.getActiveConfig();
+    const devIdStr = String(deviceId);
+
+    // Resolve the smoke threshold for this specific node. Nodes are delivered
+    // with different MQ-2 clean-air baselines, so a per-node override wins and
+    // anything without an override falls back to the shared smokeThreshold.
+    const perNodeThresholds = config.nodeSmokeThresholds || {};
+    const nodeThreshold = perNodeThresholds[devIdStr];
+    let evalConfig = config;
+    if (Number.isInteger(nodeThreshold) && nodeThreshold >= 1 && nodeThreshold <= 4095) {
+      evalConfig =
+        typeof config.toObject === "function"
+          ? { ...config.toObject(), smokeThreshold: nodeThreshold }
+          : { ...config, smokeThreshold: nodeThreshold };
+    }
+
+    // 1. Atomic device lookup / self-registration / monotonic (bootCounter, seqNo) claim
+    let device = null;
+    let prevBoot = 0;
+    let prevSeq = 0;
+    let isNewDevice = false;
+
+    if (source === "hardware" && numSeq > 0) {
+      const effectiveBoot = numBoot !== null ? numBoot : 0;
+      // Single-document atomic compare-and-advance prevents concurrent replay races
+      const atomicFilter = {
+        deviceId: devIdStr,
+        $or: [
+          { lastBootCounter: { $exists: false } },
+          { lastBootCounter: null },
+          { lastBootCounter: { $lt: effectiveBoot } },
+          { lastBootCounter: effectiveBoot, lastSeq: { $lt: numSeq } },
+        ],
+      };
+      const atomicUpdate = {
+        $set: {
+          lastBootCounter: effectiveBoot,
+          lastSeq: numSeq,
+          isOnline: true,
+          batteryPct: numBat,
+          batteryLevel: numBat,
+          lastSeen: timestamp,
+          lastHeartbeat: timestamp,
+        },
+        $inc: { totalPacketsReceived: 1 },
+      };
+
+      const prevDoc = await Device.findOneAndUpdate(atomicFilter, atomicUpdate, { new: false });
+      if (prevDoc) {
+        device = prevDoc;
+        prevBoot = prevDoc.lastBootCounter || 0;
+        prevSeq = prevDoc.lastSeq || 0;
+      } else {
+        const existing = await Device.findOne({ deviceId: devIdStr });
+        if (existing) {
+          const isDup = (existing.lastBootCounter || 0) === effectiveBoot && existing.lastSeq === numSeq;
+          return {
+            success: true,
+            stale: true,
+            duplicate: isDup,
+            deviceId: devIdStr,
+            nodeStatus: existing.status,
+          };
+        }
+
+        // Device does not exist yet: create it (handle concurrent 11000 create race)
+        const pos = getNodePosition(devIdStr);
+        try {
+          device = await Device.create({
+            deviceId: devIdStr,
+            name: pos.name,
+            zoneId: pos.zoneId,
+            coordinates: { lat: pos.lat, lng: pos.lng },
+            coordinatesVerified: hasValidCoordinates(pos),
+            isOnline: true,
+            status: "online",
+            batteryPct: numBat,
+            batteryLevel: numBat,
+            lastSeen: timestamp,
+            lastHeartbeat: timestamp,
+            lastBootCounter: effectiveBoot,
+            lastSeq: numSeq,
+            totalPacketsReceived: 1,
+            totalPacketsLost: 0,
+          });
+          isNewDevice = true;
+        } catch (err) {
+          if (err && err.code === 11000) {
+            const retryPrev = await Device.findOneAndUpdate(atomicFilter, atomicUpdate, { new: false });
+            if (!retryPrev) {
+              const raced = await Device.findOne({ deviceId: devIdStr });
+              return {
+                success: true,
+                stale: true,
+                duplicate: true,
+                deviceId: devIdStr,
+                nodeStatus: raced?.status || "online",
+              };
+            }
+            device = retryPrev;
+            prevBoot = retryPrev.lastBootCounter || 0;
+            prevSeq = retryPrev.lastSeq || 0;
+          } else {
+            throw err;
+          }
+        }
+      }
+    } else {
+      // Non-hardware (sim / mock) or seq=0 path
+      device = await Device.findOne({ deviceId: devIdStr });
+      if (!device) {
+        const pos = getNodePosition(devIdStr);
+        device = await Device.create({
+          deviceId: devIdStr,
+          name: pos.name,
+          zoneId: pos.zoneId,
+          coordinates: { lat: pos.lat, lng: pos.lng },
+          coordinatesVerified: hasValidCoordinates(pos),
+          isOnline: true,
+          status: "online",
+          batteryPct: numBat,
+          batteryLevel: numBat,
+          lastSeen: timestamp,
+          lastHeartbeat: timestamp,
+          lastBootCounter: numBoot || 0,
+          lastSeq: numSeq,
+          totalPacketsReceived: 1,
+          totalPacketsLost: 0,
+        });
+        isNewDevice = true;
+      } else {
+        prevBoot = device.lastBootCounter || 0;
+        prevSeq = device.lastSeq || 0;
+      }
+    }
+
+    // Packet loss calculation (only within same bootCounter)
     let packetsLostIncrement = 0;
-    if (device.lastSeq > 0 && seqNo > device.lastSeq + 1) {
-      packetsLostIncrement = seqNo - device.lastSeq - 1;
+    const sameBoot = numBoot === null || prevBoot === (numBoot || 0);
+    if (!isNewDevice && sameBoot && prevSeq > 0 && numSeq > prevSeq + 1) {
+      packetsLostIncrement = numSeq - prevSeq - 1;
     }
 
     // 2. Update the moving window and run node fusion analysis
     const buffer = this._updateDeviceBuffer(String(deviceId), {
       timestamp: timestamp.getTime(),
-      tempC: Number(tempC),
-      humidityPct: Number(humidityPct),
-      smokeRaw: Number(smokeRaw),
-      seqNo: Number(seqNo),
+      tempC: numTemp,
+      humidityPct: numHum,
+      smokeRaw: numSmoke,
+      seqNo: numSeq,
     });
 
-    const fusion = this._analyzeNodeFusion(buffer, config);
+    const fusion = this._analyzeNodeFusion(buffer, evalConfig);
 
     // 3. Update node status
     let nodeStatus = "online";
@@ -382,6 +593,7 @@ class FusionEngine {
             smokeFlag: fusion.smokeFlag,
             heatRateFlag: fusion.heatRateFlag,
             humidityDropFlag: fusion.humidityDropFlag,
+            sensorDegraded: fusion.sensorDegraded,
           },
           timestamp,
           source,
@@ -397,34 +609,69 @@ class FusionEngine {
       nodeStatus = "fire";
     }
 
-    // 5. Update the device document
-    device.isOnline = true;
-    device.status = nodeStatus;
-    device.batteryPct = batteryPct;
-    device.batteryLevel = batteryPct;
-    device.lastSeen = timestamp;
-    device.lastHeartbeat = timestamp;
-    device.lastSeq = seqNo;
-    device.totalPacketsReceived = (device.totalPacketsReceived || 0) + 1;
-    device.totalPacketsLost = (device.totalPacketsLost || 0) + packetsLostIncrement;
-    await device.save();
+    // 5. Update status, RSSI, sensorDegraded & packet loss without overwriting newer atomic lastBootCounter/lastSeq
+    if (!isNewDevice) {
+      if (source === "hardware" && numSeq > 0) {
+        const setFields = {
+          status: nodeStatus,
+          sensorDegraded: Boolean(fusion.sensorDegraded),
+        };
+        if (Number.isFinite(numRssi)) setFields.lastRssi = numRssi;
+        await Device.updateOne(
+          { _id: device._id },
+          {
+            $set: setFields,
+            $inc: { totalPacketsLost: packetsLostIncrement },
+          }
+        );
+      } else {
+        device.isOnline = true;
+        device.status = nodeStatus;
+        device.sensorDegraded = Boolean(fusion.sensorDegraded);
+        if (Number.isFinite(numRssi)) device.lastRssi = numRssi;
+        device.batteryPct = numBat;
+        device.batteryLevel = numBat;
+        device.lastSeen = timestamp;
+        device.lastHeartbeat = timestamp;
+        if (numBoot !== null) device.lastBootCounter = numBoot;
+        device.lastSeq = numSeq;
+        device.totalPacketsReceived = (device.totalPacketsReceived || 0) + 1;
+        device.totalPacketsLost = (device.totalPacketsLost || 0) + packetsLostIncrement;
+        await device.save();
+      }
+    } else {
+      const initUpdate = {
+        status: nodeStatus,
+        sensorDegraded: Boolean(fusion.sensorDegraded),
+      };
+      if (Number.isFinite(numRssi)) initUpdate.lastRssi = numRssi;
+      await Device.updateOne({ _id: device._id }, { $set: initUpdate });
+    }
+
+    await RedisService.updateDeviceStatus(String(deviceId), {
+      status: nodeStatus,
+      tempC: numTemp,
+      humidityPct: numHum,
+      smokeRaw: numSmoke,
+      batteryPct: numBat,
+    });
 
     // 6. Create SensorLog
     const gasStatus = nodeStatus === "fire" ? "fire" : (nodeStatus === "warning" ? "warning" : "safe");
     const log = await SensorLog.create({
       device: device._id,
       deviceId: String(deviceId),
-      tempC: Number(tempC),
-      temperature: Number(tempC),
-      humidityPct: Number(humidityPct),
-      humidity: Number(humidityPct),
-      smokeRaw: Number(smokeRaw),
-      mq2Value: Number(smokeRaw),
+      tempC: numTemp,
+      temperature: numTemp,
+      humidityPct: numHum,
+      humidity: numHum,
+      smokeRaw: numSmoke,
+      mq2Value: numSmoke,
       movingAvgSmoke: fusion.movingAvgSmoke,
       smokeFlag: fusion.smokeFlag,
       heatRateFlag: fusion.heatRateFlag,
       humidityDropFlag: fusion.humidityDropFlag,
-      rawSeqNo: seqNo,
+      rawSeqNo: numSeq,
       gasStatus,
       source,
       timestamp,
@@ -445,11 +692,15 @@ class FusionEngine {
           smokeFlag: fusion.smokeFlag,
           heatRateFlag: fusion.heatRateFlag,
           humidityDropFlag: fusion.humidityDropFlag,
+          sensorDegraded: fusion.sensorDegraded,
         },
         status: nodeStatus,
-        batteryPct,
-        seqNo,
-        packetsLost: device.totalPacketsLost,
+        batteryPct: numBat,
+        rssi: Number.isFinite(numRssi) ? numRssi : null,
+        bootCounter: numBoot,
+        seqNo: numSeq,
+        packetsLost: (device.totalPacketsLost || 0) + packetsLostIncrement,
+        sensorDegraded: fusion.sensorDegraded,
         source,
         timestamp,
       });
@@ -463,6 +714,38 @@ class FusionEngine {
       consensusResult,
       logId: log._id,
     };
+  }
+
+  /**
+   * Marks devices that have not reported within offlineThresholdMs as offline
+   * and clears stale warnings from memory.
+   */
+  async checkOfflineNodes(io, offlineThresholdMs = 60000) {
+    const cutoff = new Date(Date.now() - offlineThresholdMs);
+    const staleDevices = await Device.find({
+      isOnline: true,
+      lastSeen: { $lt: cutoff },
+    });
+
+    for (const dev of staleDevices) {
+      dev.isOnline = false;
+      dev.status = "offline";
+      await dev.save();
+      this.activeNodeWarnings.delete(String(dev.deviceId));
+
+      if (io) {
+        emitAdmin(io, "device_status", {
+          deviceId: dev.deviceId,
+          isOnline: false,
+          status: "offline",
+          lastSeen: dev.lastSeen,
+          batteryPct: dev.batteryPct,
+        });
+      }
+      logger.warn(`📴 Node #${dev.deviceId} marked offline (lastSeen=${dev.lastSeen?.toISOString()})`);
+    }
+
+    return staleDevices.length;
   }
 }
 
