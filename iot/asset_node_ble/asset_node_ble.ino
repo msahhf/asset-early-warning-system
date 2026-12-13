@@ -1,9 +1,24 @@
 /**
  * ASSET 2.0 — Sensör Düğümü Firmware (Node Firmware)
- * Donanım: Deneyap Kart 1A v2 (ESP32-S3 / ESP32)
- * Sensörler: MQ-2 (Analog A0), DHT22 (D4)
+ * Donanım: Deneyap Kart 1A (ESP32-D0WD-V3) · MOSFET'SİZ kurgu
+ * Sensörler: MQ-2 (Analog A0, 10k:10k bölücü) · DHT11 (D4)
+ * Uyarı: kırmızı LED + aktif buzzer (D1, active-LOW)
  * İletişim: BLE Advertising (Manufacturer Specific Data - GATT bağlantısı yok)
  * Yayın Sıklığı: 5 Saniyede Bir
+ *
+ * ── UYARI DEVRESİ (IRF5210 YOK) ──
+ *  3.3V ── 220–330Ω ── LED anot · LED katot ── D1
+ *  3.3V ── buzzer (+)  · buzzer (−) ── D1
+ *  D1 (1A v1: GPIO22 · 1A v2: GPIO2), active-LOW: LOW = LED yanar + buzzer çalar.
+ *  Pin ~25 mA çeker (ESP32 sınırı 40 mA). Kart reset atarken kısa bir
+ *  bip normaldir; boot'ta D1 önce HIGH'a çekilir, sonra OUTPUT yapılır.
+ *
+ * ── GÜRÜLTÜ / KARAR ──
+ *  MQ-2 hattında ölçülen gürültü ~340 mV tepe-tepe (ham ADC'de ~380 sayı).
+ *  Tek örnekle karar vermek sürekli alarm demektir. Bu yüzden:
+ *   · her çevrimde 200 örnek ortalanır (oversampling),
+ *   · çevrimler arası üstel ortalama (EMA) uygulanır,
+ *   · alarm eşiğinde %10 histerezis + en az 1 s kalma süresi vardır.
  *
  * Eşik Senkronizasyonu:
  *   Bridge servisi bağlantı kurulduğunda ve backend'den eşik değiştiğinde
@@ -18,57 +33,117 @@
 #include <BLEUtils.h>
 #include <BLEAdvertising.h>
 #include <DHT.h>
+#include <Preferences.h>
+#include <mbedtls/md.h>
 
 // ── Yapılandırma ──
 #define NODE_DEVICE_ID 1       // 1 - 5 arasında her karta özel ayarlanır!
 #define MQ2_ANALOG_PIN A0
 #define DHT_PIN D4
 #define DHT_TYPE DHT11
-#define ALARM_PIN D1           // IRF5210 MOSFET Gate pini (Active-LOW: LOW=ON, HIGH=OFF)
+#define ALARM_PIN D1           // Active-LOW: LOW = LED yanar + buzzer çalar
 
-#define BLE_BEACON_INTERVAL_MS 5000 // 5 saniyede bir yayın
+#define BLE_BEACON_INTERVAL_MS   5000 // 5 saniyede bir BLE/Serial yayın
+#define SMOKE_SAMPLE_INTERVAL_MS 500  // 500 ms'de bir MQ-2 örnekleme ve lokal alarm kontrolü
+
+// ── Ölçüm / filtre ayarları ──
+#define SMOKE_OVERSAMPLE   200   // çevrim başına ADC örneği (ortalama alınır)
+#define SMOKE_EMA_ALPHA    0.30f // yeni ölçümün ağırlığı (0.3 = yumuşak takip)
+#define ALARM_HYST_PCT     10    // kapanma eşiği = eşik × 0.90
+#define ALARM_MIN_DWELL_MS 1000  // durum değişimi arasındaki en kısa süre
 
 // ── Eşik Değeri (Runtime'da bridge üzerinden güncellenebilir) ──
-// Başlangıç değeri 1000'dir (x2 gerilim bölücü telafisi sonrası).
-// Backend ThresholdConfig.smokeThreshold default=850; bridge başlangıçta
-// "THRESHOLD:850\n" göndererek bu değeri senkronize eder.
-// Bu iki değerin ayrı çalışmasını önlemek için lütfen burayı elle değiştirme;
-// eşik değişikliklerini yalnızca backend/dashboard üzerinden yap.
-volatile int smokeThresholdLocal = 1000;
+// Node 2'nin temiz ortam 10 dakika ölçümü sonrası varsayılanı 2000 seçildi;
+// diğer düğümlerin varsayılanı 1500 olarak kalır. Değer x2 bölücü telafili ADC.
+// Bridge bağlantısında backend'in ortak smokeThreshold değeri bu varsayılanı
+// runtime'da değiştirebilir; kalıcı per-node eşik backend'de henüz yoktur.
+#if NODE_DEVICE_ID == 2
+volatile int smokeThresholdLocal = 2000;
+#else
+volatile int smokeThresholdLocal = 1500;
+#endif
 
-// ── Seri Port Komut Tamponu ──
-String serialCmdBuffer = "";
+// ── Seri Port Komut Tamponu (sabit boyutlu, heap parçalanması yok) ──
+#define SERIAL_MAX_CHARS_PER_POLL 64
+#define SERIAL_CMD_MAX_LEN        48
+char   serialCmdBuf[SERIAL_CMD_MAX_LEN + 1];
+size_t serialCmdLen = 0;
 
-// ── 13 Baytlık Paketlenmiş Struct ──
-struct __attribute__((packed)) AssetPacket {
-  uint8_t  schema_version;   // 0x01
-  uint8_t  device_id;        // 1 - 5
-  uint16_t temp_c_x10;       // Sıcaklık * 10 (örn. 245 = 24.5°C)
-  uint8_t  humidity_pct;     // %0 - 100
-  uint16_t smoke_raw;        // MQ-2 0 - 4095
-  uint32_t seq_no;           // Paket sıra numarası
-  uint8_t  battery_pct;      // %0 - 100
-  uint8_t  crc8;             // Bütünlük denetimi
+// ── Filtre / alarm durumu ──
+float    smokeFiltered    = NAN;   // EMA çıkışı (ham ADC, bölücü öncesi ölçek)
+int      latestRawA0      = 0;
+int      latestSmokeComp  = 0;
+bool     alarmOn          = false;
+uint32_t lastAlarmChange  = 0;
+uint32_t lastSmokeSampleMs = 0;
+uint32_t lastBeaconMs     = 0;
+
+// ── 24 Baytlık Kimlik Doğrulamalı Paketlenmiş Struct (Schema v3, 80-bit HMAC) ──
+#define INVALID_TEMP_X10    0x7FFF
+#define INVALID_HUM_PCT     0xFF
+#define BLE_SCHEMA_V3       0x03
+#define BLE_AUTH_TAG_BYTES  10
+#define MAX_SEQ_24BIT       0xFFFFFFUL
+
+// Production derlemelerinde -DASSET_PRODUCTION_BUILD -DPROD_NODE_PSK="\"...\"" zorunludur.
+#ifdef PROD_NODE_PSK
+static const char *NODE_PSK = PROD_NODE_PSK;
+#elif defined(ASSET_PRODUCTION_BUILD)
+#error "ASSET_PRODUCTION_BUILD requires -DPROD_NODE_PSK unique per node!"
+#else
+static const char *NODE_PSK = "a7f3c91e4b2d8056f1a2c3d4e5f60718";
+#endif
+
+struct __attribute__((packed)) AssetPacketV3 {
+  uint8_t  schema_version;               // [0]     0x03
+  uint8_t  device_id;                    // [1]     1 - 250
+  int16_t  temp_c_x10;                   // [2..3]  Sıcaklık * 10 (LE, 0x7FFF = geçersiz)
+  uint8_t  humidity_pct;                 // [4]     %0 - 100 (0xFF = geçersiz)
+  uint16_t smoke_and_bat;                // [5..6]  0..11: smoke_raw (0..4095), 12..15: bat_nibble (0..15)
+  uint32_t boot_counter;                 // [7..10] Kalıcı NVS monoton boot sayacı (LE)
+  uint8_t  seq_no_le[3];                 // [11..13] 24-bit oturum içi sıra numarası (LE)
+  uint8_t  auth_tag[BLE_AUTH_TAG_BYTES]; // [14..23] İlk 14 baytın 80-bit HMAC-SHA256 özeti
 };
 
 DHT dht(DHT_PIN, DHT_TYPE);
 BLEAdvertising *pAdvertising;
+Preferences nvsPrefs;
+uint32_t bootCounter = 1;
 uint32_t packetSeqNo = 0;
 
-// ── CRC-8 (Dallas/Maxim) Hesaplayıcı ──
-uint8_t calculateCRC8(const uint8_t *data, size_t len) {
-  uint8_t crc = 0x00;
-  for (size_t i = 0; i < len; i++) {
-    crc ^= data[i];
-    for (uint8_t j = 0; j < 8; j++) {
-      if (crc & 0x80) {
-        crc = (crc << 1) ^ 0x07;
-      } else {
-        crc <<= 1;
-      }
-    }
-  }
-  return crc;
+// Son geçerli DHT değerleri (bit hatası gelirse bunlar kullanılır)
+float lastTemp  = 23.5f;
+float lastHum   = 50.0f;
+bool  tempValid = false;  // ilk gerçek sıcaklık okuması alındı mı?
+bool  humValid  = false;  // ilk gerçek nem okuması alındı mı?
+
+// DHT11 klonlarında tek çerçevede 5-8 °C sıçrama görülebiliyor (checksum
+// tutsa bile). Hava sıcaklığı 5 s'de 1 °C'den fazla değişemez; bu yüzden
+// yayınlanan değer çevrim başına en fazla bu kadar adım atar.
+#define DHT_MAX_TEMP_STEP 1.0f    // °C / çevrim
+#define DHT_MAX_HUM_STEP  5.0f    // % / çevrim
+
+// ── 80-bit (10 bayt) HMAC-SHA256 Hesaplayıcı ──
+void computeAuthTag(const uint8_t *data, size_t len, const char *psk, uint8_t *outTag, size_t tagLen) {
+  uint8_t hmac[32];
+  mbedtls_md_context_t ctx;
+  mbedtls_md_init(&ctx);
+  mbedtls_md_setup(&ctx, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), 1);
+  mbedtls_md_hmac_starts(&ctx, (const unsigned char *)psk, strlen(psk));
+  mbedtls_md_hmac_update(&ctx, data, len);
+  mbedtls_md_hmac_finish(&ctx, hmac);
+  mbedtls_md_free(&ctx);
+
+  memcpy(outTag, hmac, tagLen);
+}
+
+uint32_t incrementPersistentBootCounter() {
+  nvsPrefs.begin("asset_sec", false);
+  uint32_t prev = nvsPrefs.getUInt("boot_cnt", 0);
+  uint32_t next = (prev == 0xFFFFFFFFUL) ? 1 : (prev + 1);
+  nvsPrefs.putUInt("boot_cnt", next);
+  nvsPrefs.end();
+  return next;
 }
 
 uint8_t readBatteryPct() {
@@ -77,43 +152,114 @@ uint8_t readBatteryPct() {
 }
 
 /**
+ * Alarm çıkışını sürer (active-LOW). Sadece durum değiştiğinde yazar,
+ * böylece hem gereksiz anahtarlama hem de hat gürültüsü önlenir.
+ */
+void setAlarm(bool on) {
+  if (on == alarmOn) return;
+  alarmOn = on;
+  lastAlarmChange = millis();
+  digitalWrite(ALARM_PIN, on ? LOW : HIGH);
+}
+
+/**
+ * MQ-2 okuması: 200 örnek ortalaması + EMA.
+ * Tek örnek gürültüsü ~±380 sayı olduğu için ham analogRead doğrudan
+ * kullanılmaz; aksi hâlde eşik sürekli tetiklenir.
+ */
+int readSmokeRaw() {
+  uint32_t sum = 0;
+  for (int i = 0; i < SMOKE_OVERSAMPLE; i++) {
+    sum += analogRead(MQ2_ANALOG_PIN);
+    delayMicroseconds(200);
+  }
+  float raw = (float)sum / SMOKE_OVERSAMPLE;
+  if (isnan(smokeFiltered)) smokeFiltered = raw;
+  else smokeFiltered = smokeFiltered * (1.0f - SMOKE_EMA_ALPHA) + raw * SMOKE_EMA_ALPHA;
+  return (int)(smokeFiltered + 0.5f);
+}
+
+/**
  * Seri porttan gelen komutları işler.
  * Desteklenen komutlar:
  *   THRESHOLD:<N>  — smokeThresholdLocal değerini N olarak günceller.
  *                    Bridge tarafından backend ThresholdConfig ile senkronize edilir.
+ *
+ * ÖNEMLİ: Döngü sınırlıdır. RX hattında parazit olduğunda
+ * `while (Serial.available())` sonsuza kadar dönebilir ve ana döngüyü
+ * kilitler (cihaz "ölü" görünür). Bu yüzden en fazla 64 karakter
+ * okunur ve tampon 48 karakterle sınırlanır.
  */
-void processSerialCommand(const String &cmd) {
-  String trimmed = cmd;
-  trimmed.trim();
+void processSerialCommand(const char *cmd);   // ileri bildirim
 
-  if (trimmed.startsWith("THRESHOLD:")) {
-    String valStr = trimmed.substring(10); // "THRESHOLD:" = 10 karakter
-    int newVal = valStr.toInt();
+void pollSerialCommands() {
+  int processed = 0;
+  while (Serial.available() > 0 && processed < SERIAL_MAX_CHARS_PER_POLL) {
+    char c = (char)Serial.read();
+    processed++;
+    if (c == '\n' || c == '\r') {
+      if (serialCmdLen > 0) {
+        serialCmdBuf[serialCmdLen] = '\0';
+        processSerialCommand(serialCmdBuf);
+        serialCmdLen = 0;
+      }
+    } else if (serialCmdLen < SERIAL_CMD_MAX_LEN) {
+      serialCmdBuf[serialCmdLen++] = c;
+    } else {
+      serialCmdLen = 0;   // taşma: bozuk satırı at
+    }
+  }
+}
+
+void processSerialCommand(const char *cmd) {
+  while (*cmd == ' ' || *cmd == '\t') cmd++;
+
+  if (strncmp(cmd, "THRESHOLD:", 10) == 0) {
+    const char *valStr = cmd + 10;
+    int newVal = atoi(valStr);
     if (newVal > 0 && newVal <= 4095) {
       smokeThresholdLocal = newVal;
       Serial.printf("[CONFIG] smokeThresholdLocal güncellendi: %d\n", smokeThresholdLocal);
-      // Bridge'e onay gönder
       Serial.printf("THRESHOLD_ACK:%d\n", smokeThresholdLocal);
     } else {
-      Serial.printf("[CONFIG] Geçersiz THRESHOLD değeri: %s\n", valStr.c_str());
+      Serial.printf("[CONFIG] Geçersiz THRESHOLD değeri: %s\n", valStr);
     }
   }
-  // Buraya ileride başka komutlar eklenebilir (örn. REBOOT, STATUS)
 }
 
 void setup() {
   Serial.begin(115200);
+
+  // Active-LOW yük: önce HIGH seviyesini yaz, sonra OUTPUT yap.
+  // Böylece boot sırasında LED/buzzer kazara sürülmez.
+  pinMode(ALARM_PIN, INPUT_PULLUP);
+  digitalWrite(ALARM_PIN, HIGH);
+  pinMode(ALARM_PIN, OUTPUT);
+  digitalWrite(ALARM_PIN, HIGH);
+
   delay(1000);
   Serial.printf("\n🌲 ASSET 2.0 Node #%d Başlatılıyor...\n", NODE_DEVICE_ID);
   Serial.printf("[CONFIG] Başlangıç smokeThresholdLocal: %d (bridge senkronizasyonu bekleniyor)\n", smokeThresholdLocal);
+  Serial.printf("[DONANIM] D1=%d active-LOW · MOSFET yok · LED+buzzer 3.3V'tan\n", ALARM_PIN);
 
+  // Açılışta bir kez LED + buzzer kendini sınama (active-LOW: LOW = açık)
+  // Yalnızca setup() içinde çalışır; alarmOn durumunu değiştirmez.
+  Serial.println("[TEST] Açılış LED + buzzer testi...");
+  for (int i = 0; i < 2; i++) {
+    digitalWrite(ALARM_PIN, LOW);
+    delay(120);
+    digitalWrite(ALARM_PIN, HIGH);
+    delay(120);
+  }
+
+  analogSetAttenuation(ADC_11db);   // 0..~3.1 V ölçüm aralığı
   pinMode(MQ2_ANALOG_PIN, INPUT);
 
-  // D1 boot glitch önleme: Önce HIGH seviyesine çek, ardından OUTPUT yap (Active-LOW MOSFET: HIGH=OFF)
-  digitalWrite(ALARM_PIN, HIGH);
-  pinMode(ALARM_PIN, OUTPUT);
-
   dht.begin();
+
+  // Kalıcı NVS monoton boot sayacını artır
+  bootCounter = incrementPersistentBootCounter();
+  Serial.printf("[SEC] NVS bootCounter=%u | Schema v3 (24B, 80-bit HMAC)\n", bootCounter);
 
   // BLE Başlat
   char deviceName[32];
@@ -129,75 +275,127 @@ void setup() {
   Serial.println("✅ BLE Advertising Hazır. 5 saniyede bir veri güncellenecek.");
 }
 
+void updateSmokeAndAlarm() {
+  latestRawA0 = readSmokeRaw();
+  latestSmokeComp = constrain(latestRawA0 * 2, 0, 4095);
+
+  int offThreshold = smokeThresholdLocal * (100 - ALARM_HYST_PCT) / 100;
+  bool want = alarmOn ? (latestSmokeComp > offThreshold)
+                      : (latestSmokeComp > smokeThresholdLocal);
+  if (want != alarmOn && (millis() - lastAlarmChange) >= ALARM_MIN_DWELL_MS) {
+    setAlarm(want);
+  }
+}
+
 void loop() {
-  // ── Seri Port Komut Okuma (Non-blocking) ──
-  // Bridge'den gelen THRESHOLD:<N> gibi komutları satır satır işle.
-  while (Serial.available() > 0) {
-    char c = (char)Serial.read();
-    if (c == '\n' || c == '\r') {
-      if (serialCmdBuffer.length() > 0) {
-        processSerialCommand(serialCmdBuffer);
-        serialCmdBuffer = "";
-      }
-    } else {
-      serialCmdBuffer += c;
-    }
+  static bool initialized = false;
+  uint32_t now = millis();
+
+  // ── Seri Port Komut Okuma (her çevrimde anında tepki) ──
+  pollSerialCommands();
+
+  // ── Hızlı MQ-2 Örnekleme ve Lokal Alarm (500 ms periyot) ──
+  if (!initialized || (now - lastSmokeSampleMs) >= SMOKE_SAMPLE_INTERVAL_MS) {
+    lastSmokeSampleMs = now;
+    updateSmokeAndAlarm();
   }
 
-  packetSeqNo++;
+  // ── BLE & Seri Port Telemetri Yayını (5000 ms periyot) ──
+  if (initialized && (now - lastBeaconMs) < BLE_BEACON_INTERVAL_MS) {
+    delay(20);
+    return;
+  }
+  initialized = true;
+  lastBeaconMs = now;
 
-  // Sensörleri Oku
-  // NOT: MQ-2 çıkışı 10k:10k gerilim bölücüsünden geçmektedir (A0 gerilimi MQ-2'nin yaklaşık yarısıdır).
-  // x2 katsayısı ppm veya gerçek fiziksel gaz konsantrasyonu DEĞİLDİR; gerilim bölücüyü telafi eden bağıl ADC ölçeklemesidir.
-  int rawA0 = analogRead(MQ2_ANALOG_PIN);
-  int smokeCompensated = constrain(rawA0 * 2, 0, 4095);
+  if (packetSeqNo >= MAX_SEQ_24BIT) {
+    bootCounter = incrementPersistentBootCounter();
+    packetSeqNo = 1;
+  } else {
+    packetSeqNo++;
+  }
 
   float temp = dht.readTemperature();
   float hum = dht.readHumidity();
 
-  if (isnan(temp)) temp = 23.5;
-  if (isnan(hum)) hum = 50.0;
+  // DHT11 bit hatası verebiliyor: kanal bazlı geçerlilik ve adım sınırlaması
+  if (!isnan(temp) && temp > -10.0f && temp < 60.0f) {
+    if (!tempValid) {
+      lastTemp = temp;
+      tempValid = true;
+    } else {
+      if (temp > lastTemp + DHT_MAX_TEMP_STEP)      temp = lastTemp + DHT_MAX_TEMP_STEP;
+      else if (temp < lastTemp - DHT_MAX_TEMP_STEP) temp = lastTemp - DHT_MAX_TEMP_STEP;
+      lastTemp = temp;
+    }
+  }
+  if (!isnan(hum) && hum >= 0.0f && hum <= 100.0f) {
+    if (!humValid) {
+      lastHum = hum;
+      humValid = true;
+    } else {
+      if (hum > lastHum + DHT_MAX_HUM_STEP)      hum = lastHum + DHT_MAX_HUM_STEP;
+      else if (hum < lastHum - DHT_MAX_HUM_STEP) hum = lastHum - DHT_MAX_HUM_STEP;
+      lastHum = hum;
+    }
+  }
+  temp = lastTemp;
+  hum  = lastHum;
 
-  AssetPacket packet;
-  packet.schema_version = 0x01;
+  // Negatif sıcaklıklar int16_t ile taşınır; DHT henüz geçerli okuma vermediyse sentinel gönderilir.
+  float clampedTemp = constrain(temp, -40.0f, 100.0f);
+  int16_t encodedTemp = tempValid ? (int16_t)roundf(clampedTemp * 10.0f) : INVALID_TEMP_X10;
+  uint8_t encodedHum  = humValid ? (uint8_t)constrain((int)hum, 0, 100) : INVALID_HUM_PCT;
+
+  uint8_t batPct = readBatteryPct();
+  uint8_t batNibble = (uint8_t)constrain((batPct * 15 + 50) / 100, 0, 15);
+  uint16_t smokeVal = (uint16_t)constrain(latestSmokeComp, 0, 4095);
+
+  AssetPacketV3 packet;
+  packet.schema_version = BLE_SCHEMA_V3;
   packet.device_id = NODE_DEVICE_ID;
-  packet.temp_c_x10 = (uint16_t)(temp * 10.0f);
-  packet.humidity_pct = (uint8_t)constrain((int)hum, 0, 100);
-  packet.smoke_raw = (uint16_t)smokeCompensated;
-  packet.seq_no = packetSeqNo;
-  packet.battery_pct = readBatteryPct();
+  packet.temp_c_x10 = encodedTemp;
+  packet.humidity_pct = encodedHum;
+  packet.smoke_and_bat = (smokeVal & 0x0FFF) | ((uint16_t)batNibble << 12);
+  packet.boot_counter = bootCounter;
+  packet.seq_no_le[0] = (uint8_t)(packetSeqNo & 0xFF);
+  packet.seq_no_le[1] = (uint8_t)((packetSeqNo >> 8) & 0xFF);
+  packet.seq_no_le[2] = (uint8_t)((packetSeqNo >> 16) & 0xFF);
 
-  // CRC-8 Hesapla (İlk 12 bayt)
-  packet.crc8 = calculateCRC8((const uint8_t *)&packet, sizeof(AssetPacket) - 1);
+  // 80-bit HMAC-SHA256 Auth Tag Hesapla (İlk 14 bayt)
+  computeAuthTag((const uint8_t *)&packet, sizeof(AssetPacketV3) - BLE_AUTH_TAG_BYTES, NODE_PSK, packet.auth_tag, BLE_AUTH_TAG_BYTES);
 
-  // Manufacturer Specific Data formatına paketle (0xFFFF test Company ID)
-  std::string mfgData = "";
-  mfgData += (char)0xFF;
-  mfgData += (char)0xFF;
-  mfgData.append((const char *)&packet, sizeof(AssetPacket));
+  // Manufacturer Specific Data formatına paketle (0xFFFF Company ID + 24 bayt = 26 bayt; Adv PDU = 28 bayt <= 31 bayt)
+  uint8_t mfgBytes[2 + sizeof(AssetPacketV3)];
+  mfgBytes[0] = 0xFF;
+  mfgBytes[1] = 0xFF;
+  memcpy(mfgBytes + 2, &packet, sizeof(AssetPacketV3));
 
   BLEAdvertisementData advData;
-  advData.setManufacturerData(String(mfgData.data(), mfgData.length()));
+  advData.setManufacturerData(std::string((const char *)mfgBytes, sizeof(mfgBytes)));
 
   // Reklam verisini güncelle (Radyo arka planda kesintisiz yayına devam eder)
   pAdvertising->setAdvertisementData(advData);
 
-  Serial.printf("[Seq #%u] A0 Ham: %d | Telafili Duman: %d | Sıcaklık: %.1f°C | Nem: %.0f%% | CRC: 0x%02X | Eşik: %d\n",
-                packet.seq_no, rawA0, packet.smoke_raw, temp, hum, packet.crc8, smokeThresholdLocal);
-  // Seri port köprüsü (bridge) için doğrudan JSON çıktısı:
-  Serial.printf("{\"deviceId\":%d,\"tempC\":%.1f,\"humidityPct\":%d,\"smokeRaw\":%d,\"seqNo\":%u,\"batteryPct\":%d}\n",
-                packet.device_id, temp, packet.humidity_pct, packet.smoke_raw, packet.seq_no, packet.battery_pct);
-
-  // ── Lokal Tehlike Uyarısı ──
-  // smokeThresholdLocal değeri bridge üzerinden backend ThresholdConfig ile senkronize edilir.
-  // Başlangıç değeri 1000'dir; bridge bağlandıktan sonra backend değerine güncellenir.
-  // Bu eşiği elle düzenleme — dashboard'daki Eşik Kalibrasyonu modalını kullan.
-  if (smokeCompensated > smokeThresholdLocal) {
-    digitalWrite(ALARM_PIN, LOW);   // IRF5210 ON -> LED Yanar, Buzzer Çalar
-  } else {
-    digitalWrite(ALARM_PIN, HIGH);  // IRF5210 OFF -> Sessiz ve Sönük
+  char hexBuf[sizeof(AssetPacketV3) * 2 + 1];
+  const uint8_t *pktBytes = (const uint8_t *)&packet;
+  for (size_t i = 0; i < sizeof(AssetPacketV3); i++) {
+    snprintf(hexBuf + i * 2, 3, "%02x", pktBytes[i]);
   }
 
-  // 5 saniyelik periyot beklemesi
-  delay(BLE_BEACON_INTERVAL_MS);
+  Serial.printf("[Boot #%u Seq #%u] A0 Ham: %d | Telafili Duman: %d | Sıcaklık: %.1f°C (%s) | Nem: %.0f%% (%s) | Eşik: %d | Alarm: %s\n",
+                packet.boot_counter, packetSeqNo, latestRawA0, smokeVal, temp, tempValid ? "OK" : "YOK",
+                hum, humValid ? "OK" : "YOK",
+                smokeThresholdLocal, alarmOn ? "ACIK" : "kapali");
+  // Seri port köprüsü (bridge) için doğrulanabilir v3 rawHex + JSON çıktısı:
+  if (tempValid && humValid) {
+    Serial.printf("{\"schemaVersion\":3,\"deviceId\":%d,\"tempC\":%.1f,\"humidityPct\":%d,\"smokeRaw\":%d,\"bootCounter\":%u,\"seqNo\":%u,\"batteryPct\":%d,\"rawHex\":\"%s\"}\n",
+                  packet.device_id, clampedTemp, encodedHum, smokeVal, packet.boot_counter, packetSeqNo, batPct, hexBuf);
+  } else {
+    Serial.printf("{\"schemaVersion\":3,\"deviceId\":%d,\"tempC\":%s,\"humidityPct\":%s,\"smokeRaw\":%d,\"bootCounter\":%u,\"seqNo\":%u,\"batteryPct\":%d,\"rawHex\":\"%s\"}\n",
+                  packet.device_id,
+                  tempValid ? String(clampedTemp, 1).c_str() : "null",
+                  humValid ? String((int)encodedHum).c_str() : "null",
+                  smokeVal, packet.boot_counter, packetSeqNo, batPct, hexBuf);
+  }
 }
