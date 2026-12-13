@@ -429,6 +429,9 @@ exports.getNodesOverview = async (req, res, next) => {
       lat: site.baseCoordinates?.lat ?? null,
       lng: site.baseCoordinates?.lng ?? null,
     };
+    // Default bearing (degrees) used until the operator drags a node. A single
+    // hub only yields distance, so nodes are spread around the base by default.
+    const DEFAULT_BEARING = { "1": 120, "2": 240 };
 
     for (const sId of nodeIds) {
       let d = await Device.findOne({ deviceId: sId });
@@ -461,13 +464,14 @@ exports.getNodesOverview = async (req, res, next) => {
         site.rssiPathLossExponent
       );
       deviceData.estimatedDistanceM = estimatedDistanceM;
-      if (
-        deviceData.positionMode === "rssi" &&
-        Number.isFinite(deviceData.bearingDeg) &&
-        estimatedDistanceM !== null
-      ) {
+      const hasBase = Number.isFinite(base.lat) && Number.isFinite(base.lng);
+      const manualVerified = deviceData.positionMode === "manual" && deviceData.coordinatesVerified === true;
+      if (!manualVerified && hasBase && estimatedDistanceM !== null) {
+        const bearing = Number.isFinite(deviceData.bearingDeg)
+          ? deviceData.bearingDeg
+          : (DEFAULT_BEARING[String(deviceData.deviceId)] ?? 90);
         deviceData.coordinates =
-          destinationPoint(base, deviceData.bearingDeg, estimatedDistanceM) || { lat: null, lng: null };
+          destinationPoint(base, bearing, estimatedDistanceM) || { lat: null, lng: null };
         deviceData.coordinatesVerified = false;
         deviceData.coordinatesDerived = true;
       } else {
@@ -484,6 +488,10 @@ exports.getNodesOverview = async (req, res, next) => {
     const activeAlerts = await Alert.find({ resolved: false })
       .sort({ createdAt: -1 })
       .limit(5);
+    // Recent alert history (fire/warning) for the Events view
+    const recentAlerts = await Alert.find({})
+      .sort({ createdAt: -1 })
+      .limit(20);
 
     const config = await ThresholdConfig.getActiveConfig();
 
@@ -492,6 +500,7 @@ exports.getNodesOverview = async (req, res, next) => {
       success: true,
       nodes,
       activeAlerts,
+      recentAlerts,
       config,
       site: {
         baseLabel: site.baseLabel,
