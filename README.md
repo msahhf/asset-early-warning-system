@@ -32,7 +32,7 @@ flowchart LR
 | Deneyap Kart 1A v2 (ESP32-S3) | One board per node and one for the hub |
 | MQ-2 smoke sensor | Analog smoke reading at A0 |
 | DHT11 sensor | Temperature and humidity at D4 |
-| IRF5210 MOSFET | Buzzer/LED alarm output; 3.3 V gate drive requires validation |
+| Red LED + active buzzer | Alarm output on D1, direct active-LOW drive (MOSFET removed) |
 | 18650 or equivalent cell | Node power; real battery measurement is not implemented yet |
 | PC | Runs the Node.js backend and bridge; MongoDB is required, Redis is optional |
 
@@ -117,17 +117,17 @@ Never place real keys or credentials in source files, documentation, URLs, or pu
 
 ## Known limitations
 
-1. **Wireless threshold synchronization:** Battery-powered nodes do not yet receive threshold updates wirelessly.
+1. **Per-node thresholds:** The backend stores per-node MQ-2 thresholds (`ThresholdConfig.nodeSmokeThresholds`, e.g. Node #1 `1500`, Node #2 `2000`) and the fusion engine judges each node against its own baseline. Values are editable over the admin API/dashboard. However, a battery-powered node still cannot receive a new threshold wirelessly: its local buzzer/LED threshold is firmware-local and only changes over a USB serial connection (`THRESHOLD:<N>`).
 2. **Battery measurement:** `readBatteryPct()` currently returns a fixed value; voltage measurement and battery-curve calibration remain to be implemented.
 3. **Notifications:** Email, SMS, and voice-call notifications are not implemented.
 4. **MQ-2 calibration:** Smoke thresholds require field calibration under real outdoor conditions.
-5. **MOSFET validation:** The IRF5210 may not fully switch at a 3.3 V gate drive; validate it under the actual buzzer/LED load.
-6. **3D enclosure fit:** The v2 enclosure drawings include assumptions that must be checked against measured hardware before fabrication.
+5. **Alarm load:** The LED and buzzer are driven directly from `D1` (~25 mA). The IRF5210 was removed because it did not fully switch at a 3.3 V gate drive.
+6. **3D enclosure fit:** The Node v1 CAD includes clearly marked assumptions for unverified sensor, buzzer, and breadboard variants; check them against the actual hardware before the second print.
 
 ## 3D files
 
-- `3d_files/asset-aydem-v1/` contains the earlier capsule model and reference STL.
-- `3d_files/asset-aydem-v2/` contains the v2 node enclosure sources and exported STL files, plus a hub enclosure draft. Review the folder README and verify all marked assumptions against the physical hardware before fabrication.
+- `3d_files/node-v1/` contains the parametric Node #1/Node #2 enclosure source, base/lid STL, assembly STEP, renders, and fit/print notes. It targets Deneyap Kart 1A v1 and must be checked against the exact sensor/buzzer/breadboard variants before printing.
+- Superseded v1/v2 models are retained under `3d_files/archive/`; no Hub enclosure is part of the current Node enclosure design.
 
 ## Repository structure
 

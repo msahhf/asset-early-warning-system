@@ -1,0 +1,124 @@
+# PROJECT_STATUS — ASSET 2.1
+
+**Tarih:** 23 Kasım 2026
+**Kapsam:** Depo analizi + sensör düğümü devre tasarımı ve breadboard kurulum paketi
+**Kod durumu:** Değiştirilmedi (firmware / backend'e dokunulmadı)
+
+---
+
+## 1. Özet
+
+ASSET 2.1, orman yangını erken uyarı prototipidir. Sahadaki düğümler MQ-2 (duman), DHT11 (sıcaklık/nem) okur; BLE ile hub'a, hub USB seri ile PC'deki köprüye, köprü HTTP ile Express backend'e gönderir. Backend sensör füzyonu yapar, admin paneline ve halka açık portala Socket.IO ile yayınlar.
+
+**Bu çalışmada yapılan:** düğüm devresinin elektriksel olarak doğrulanması, KiCad şeması, breadboard yerleşimi, kablolama kılavuzu, malzeme listesi ve güç öncesi kontrol listesi. Donanım **henüz fiziksel olarak kurulmadı**; aşağıdaki belirsizlikler ölçümle kapatılmalı.
+
+**Genel değerlendirme:** Devre kurulabilir ve firmware ile uyumlu. Üç önemli açık var: MQ-2 modülünün yük direnci (R_L) bilinmiyor, 5 V boost regülatörünün parça numarası/akım limiti doğrulanmadı, ve eşik değeri (1500 vs ~3000) çelişkili.
+
+---
+
+## 2. Sistem mimarisi (koddan doğrulanmış)
+
+```
+ Düğüm #1 ─┐
+ Düğüm #2 ─┼─ BLE ─▶ Hub (asset_hub_ble) ── USB seri ──▶ bridge.js ── HTTP ──▶ Express
+           │             (central, GPIO yok)   115200       CRC-8 doğrular      │
+           │                                                                     ├─ MongoDB
+           └─ MQ-2/A0, DHT11/D4, alarm/D1                                         ├─ Redis (ops.)
+                                                                                  ├─ Socket.IO → admin
+                                                                                  └─ public portal
+```
+
+**Paket yapısı (doğrulandı):** 13 bayt packed `AssetPacket`; BLE manufacturer data içinde `0xFFFF` öneki ile 15 bayt; CRC-8 (poly `0x07`, init `0x00`) ilk 12 bayt üzerinde.
+
+**Yapılandırma kanalı:** USB seri `THRESHOLD:<N>` → düğüm `THRESHOLD_ACK:<N>` döner; köprü ACK'i yalnızca loglar, backend'e yazmaz.
+
+---
+
+## 3. Doğrulanmış pin haritası
+
+Kaynak: `~/.arduino15/packages/deneyap/hardware/esp32/2.0.1/variants/deneyapkart1Av2/pins_arduino.h`
+
+| Firmware sabiti | Etiket | GPIO | Not |
+|-----------------|--------|------|-----|
+| `MQ2_ANALOG_PIN` | A0 | **GPIO4** | ADC1_CH3 (Wi-Fi ile çakışmaz) |
+| `DHT_PIN` | D4 | **GPIO42** | MTMS/JTAG; dokümanda `SS` olarak da geçiyor |
+| `ALARM_PIN` | D1 | **GPIO2** | Active-LOW |
+
+Detay: [`PIN_HARITASI.md`](PIN_HARITASI.md)
+
+---
+
+## 4. Donanım tasarımı
+
+| Belge | İçerik |
+|-------|--------|
+| [`CIRCUIT_DESIGN.md`](CIRCUIT_DESIGN.md) | Blok yapısı, net listesi, hesaplar, tasarım kararları |
+| [`sema/`](sema/) | KiCad şeması (`.kicad_sch`), PDF, PNG |
+| [`BREADBOARD_LAYOUT.md`](BREADBOARD_LAYOUT.md) | Yerleşim, sütun haritası, gerekçeler |
+| [`breadboard/`](breadboard/) | Yerleşim görseli (PNG + SVG) |
+| [`WIRING_GUIDE.md`](WIRING_GUIDE.md) | Bağlantı tablosu, montaj sırası, ilk testler |
+| [`HARDWARE_INVENTORY.md`](HARDWARE_INVENTORY.md) | BOM, ölçülmesi gerekenler |
+| [`PRE_POWER_CHECKLIST.md`](PRE_POWER_CHECKLIST.md) | 35 maddelik güç öncesi kontrol |
+
+**Devre özeti:** MQ-2 (5 V) → 10k:10k bölücü → A0. DHT11 (3.3 V) → 10 kΩ pull-up → D4. 3.3 V → 330 Ω → LED → D1; 3.3 V → buzzer(+) , buzzer(−) → D1. MOSFET yok.
+
+---
+
+## 5. Bilinen sorunlar ve düzeltilen hatalar
+
+| # | Konu | Durum |
+|---|------|-------|
+| 1 | `ASSET_2.0_PINOUT.md` "D1 = GPIO22" yazıyor | **Yanlış.** 1A v2'de D1 = GPIO2; ESP32-S3'te GPIO22 yok. Düzeltildi (bu pakette). |
+| 2 | IRF5210 MOSFET referansları | Kaldırıldı; `PROJECT_HANDOVER.md` ve `3d_files/.../asset_node_enclosure_v2.scad` içinde **hâlâ eski referans var**. |
+| 3 | Eski SVG/şemalarda bölücü yok | Bu paketteki şema bölücüyü içeriyor; eski görseller geçersiz. |
+| 4 | `readBatteryPct()` sabit 95 | Donanımda batarya ölçümü yok; kabul edilebilir, ama yanıltıcı. |
+| 5 | MQ-2 ısınma beklemesi yok | Firmware'de yok; ilk 30–90 dk yanlış alarm riski. |
+| 6 | 100 nF A0 kapasitörü projede yok | Ölçümler bu kapasitörle alınmış; BOM'a eklendi (C1). |
+| 7 | "40 mA/pin" varsayımı | Geçerli sınır **sink 28 mA**, varsayılan sürüş 20 mA. D1 yükü ≤ 20 mA tutulmalı. |
+| 8 | USB-C CC1/CC2 bağlantısız | C→C kablo ile VBUS gelmeyebilir; **A→C kablo** kullanın. |
+| 9 | Buzzer aktif mi pasif mi belirsiz | Firmware pini sadece LOW yapıyor → **aktif** buzzer şart. |
+
+---
+
+## 6. Açık belirsizlikler (ölçülmeden kapatılamaz)
+
+| # | Belirsizlik | Neden önemli | Nasıl kapatılır |
+|---|-------------|--------------|------------------|
+| **B1** | MQ-2 modülünün onboard **R_L** değeri | Tüm bölücü/ölçek hesabı buna bağlı; ×2 telafisi %75–92 arasında değişiyor | Multimetre: AOUT–GND, modül sıcakken |
+| **B2** | 5 V boost IC'sinin parça no ve akım limiti | 161 mA sürekli ısıtıcı yükünü kaldırabilir mi? | Kartın üst yüzü fotoğrafı + ısınma testi |
+| **B3** | Eşik: 1500 (backend varsayılanı) vs ~3000 (saha notu) | Yanlış eşik = yanlış alarm veya sessiz kalma | Temiz hava + gaz ölçümü, `THRESHOLD:` ile ayar |
+| **B4** | Buzzer çalışma akımı | D1 toplamı 20 mA'yı aşabilir | Seri multimetre ile ölç |
+| **B5** | A0 okunabilir üst sınır (~3.1 V) | Yoğun gazda ADC doyar | Gaz testinde tepe değeri izle |
+| **B6** | Kart gerçekten **1A v2** mi? | Pin haritası tamamen değişir | Kart baskısı + `esptool chip_id` |
+
+---
+
+## 7. Güç bütçesi
+
+| Ray | Nominal | En kötü |
+|-----|---------|---------|
+| +5 V | 161 mA | 161 mA |
+| +3.3 V | ~33 mA | ~190 mA |
+| USB girişi | ~226 mA | **~472 mA (500 mA portun %94'ü)** |
+
+**Sonuç:** uzun süreli kullanımda harici 5 V / ≥1 A adaptör önerilir. 18650 ile sistem ~5.5 saat dayanır — saha için pratik değil.
+
+---
+
+## 8. Sıradaki adımlar
+
+1. `HARDWARE_INVENTORY.md`'deki listeyi satın al; **6 × WAGO 221-415** dahil.
+2. `PRE_POWER_CHECKLIST.md` A–B bölümlerini uygula (güç vermeden).
+3. `WIRING_GUIDE.md` sırasıyla kur; C–D bölümlerini uygula.
+4. B1, B4, B6'yı ölç ve bu dosyaya işle.
+5. Kalibrasyon yap; `smokeThreshold` değerini backend ile eşitle.
+6. `PROJECT_HANDOVER.md` ve SCAD dosyasındaki eski MOSFET referanslarını temizle.
+7. Kart üst yüzü fotoğrafını `docs/fotolar/` altına ekle.
+
+---
+
+## 9. Değiştirilmeyenler
+
+- Hiçbir `.ino` dosyası, backend kaynağı, `package.json` veya yapılandırma değiştirilmedi.
+- `backend/.env` okunmadı.
+- Mevcut `docs/ASSET_2.0_PINOUT*.md` ve `PROJECT_HANDOVER.md` dosyaları **silinmedi/yeniden yazılmadı**; çelişkiler bu pakette raporlandı.

@@ -23,7 +23,7 @@ The codebase and documentation show that the project has two generations:
    * **Central collector (hub):** The Deneyap Kart-based BLE Central Hub (`asset_hub_ble.ino`) captures packets over the air, validates CRC8, and streams JSON over the USB serial port.
    * **Bridge:** `backend/bridge/bridge.js` runs on a PC, listens to the serial port, deduplicates packets (`seqNo`), and forwards them to the backend Ingest API (`/api/sensors/ingest`).
    * **Decision engine:** `backend/src/services/fusionEngine.js` performs multi-sensor fusion (smoke + $\Delta T/\Delta t$ + $\Delta H$) and zone consensus (simultaneous warnings from at least two nodes).
-   * **Physical actuators:** Relays have been removed. A local LED and buzzer are driven by an IRF5210 P-channel power MOSFET connected to node pin `D1` (active-low trigger).
+   * **Physical actuators:** Relays have been removed. A red LED and an active buzzer sit between 3.3 V and node pin `D1`, driven directly in active-LOW sink mode (~25 mA). The IRF5210 MOSFET was removed because it never fully enhanced at a 3.3 V gate drive.
    * **Clients:** Web-based Tactical NOC Map Panel (`public/admin.html`) and Public Portal (`public/index.html`). The Flutter app is not used in this architecture.
    * **Related files:** `iot/asset_node_ble/`, `iot/asset_node2_ble/`, `iot/asset_hub_ble/`, `backend/bridge/bridge.js`, `backend/src/services/fusionEngine.js`, `docs/ASSET_2.0_PINOUT.md`, `docs/ASSET_2.0_PINOUT_V2.md`.
 
@@ -230,17 +230,22 @@ archive/asset-v1-eski-nesil/
 | :--- | :--- | :--- | :--- |
 | **Gas / Smoke Sensor** | MQ-2 analog output $\rightarrow$ **A0** | MQ-2 analog output $\rightarrow$ **A0** | Both generations use `A0`. |
 | **Temperature and Humidity** | None (or hardcoded in code) | DHT11 data $\rightarrow$ **D4** (10k pull-up) | DHT was not connected in v1. |
-| **Alarm / Response Output** | **D1** (water relay — active HIGH) | **D1** (IRF5210 gate — active LOW) | ⚠️ **CRITICAL CONFLICT:** v1 sets `D1` HIGH to activate the relay; v2 sets `D1` LOW to turn on the MOSFET. Uploading the old code to the new board will keep the buzzer sounding! |
-| **Secondary Siren Output** | **D0** (siren relay) | *Unused* | In v2, the siren and LED are driven together through one MOSFET on `D1`. |
+| **Alarm / Response Output** | **D1** (water relay — active HIGH) | **D1** (LED + buzzer sink — active LOW) | ⚠️ **CRITICAL CONFLICT:** v1 sets `D1` HIGH to activate the relay; v2 sets `D1` LOW to sink current through the LED/buzzer. Uploading the old code to the new board will keep the buzzer sounding! |
+| **Secondary Siren Output** | **D0** (siren relay) | *Unused* | In v2, the buzzer and LED are driven together from `D1`. |
 | **Test Button** | **D2** (input pull-up) | *Unused* | v2 has no hardware button; tests use API simulation. |
 | **Mute Button** | **D3** (input pull-up) | *Unused* | v2 has no button. |
 | **Battery Voltage Reading** | **A1** (voltage divider) | *Hardcoded as 95% in code* | In v2 firmware, `readBatteryPct()` does not perform an analog reading; it returns a fixed 95. |
 
-### 4.3. Current Generation (ASSET 2.0) P-Channel MOSFET (IRF5210) Drive Logic
-The IRF5210 is a P-channel power MOSFET that switches the positive 3.3 V line as a **high-side switch**:
-* **Gate = HIGH (3.3 V):** $V_{GS} = V_{Gate} - V_{Source} = 3.3V - 3.3V = 0V$. The MOSFET is cut off (**OFF**). The LED is off and the buzzer is silent.
-* **Gate = LOW (0 V — GND):** $V_{GS} = 0V - 3.3V = -3.3V$. The MOSFET conducts (**ON**). 3.3 V flows through the Drain to the LED and buzzer.
-* **Startup glitch protection:** In `setup()`, first call `digitalWrite(ALARM_PIN, HIGH)` on the pin, then set it to `pinMode(ALARM_PIN, OUTPUT)`. A 10k$\Omega$ pull-up resistor is also connected between Gate and Source (3.3 V).
+### 4.3. Current Generation (ASSET 2.0) Direct Active-LOW Alarm Drive (No MOSFET)
+As of 08.11.2026 the IRF5210 has been removed: at 3.3 V gate drive it never fully enhanced
+(datasheet requires $V_{GS} \approx -10V$), so the LED was dim and the buzzer weak. The load is
+now driven directly by `D1` as a **sink**:
+* **3.3 V → 220–330Ω → LED anode; LED cathode → D1.**
+* **3.3 V → buzzer(+); buzzer(−) → D1.**
+* **D1 = HIGH:** both load terminals at 3.3 V → no current → LED off, buzzer silent.
+* **D1 = LOW:** 3.3 V across the load → ~25 mA flows → LED lights, buzzer sounds.
+* **Startup glitch protection:** `pinMode(ALARM_PIN, INPUT_PULLUP)` → `digitalWrite(ALARM_PIN, HIGH)` → `pinMode(ALARM_PIN, OUTPUT)` → `digitalWrite(ALARM_PIN, HIGH)`. No gate pull-up is needed. A short beep during reset is normal.
+* **MQ-2 input:** AOUT passes through a 10k : 10k divider; the firmware doubles the ADC value (`raw * 2`) to undo it.
 
 ### 4.4. 13-Byte Packed Struct and CRC-8 Validation
 
@@ -264,15 +269,16 @@ struct __attribute__((packed)) AssetPacket {
 * **Calculation:** Computed over the first 12 bytes using bitwise XOR and shifts, then compared with the received CRC in byte 13. If they do not match, the packet is discarded at both the Hub and Bridge layers.
 
 ### 4.5. Threshold Synchronization Status (IMPORTANT ANALYSIS)
-In the firmware (`asset_node_ble.ino:37`):
+In the firmware (`iot/asset_node_ble/asset_node_ble.ino`):
 ```cpp
-volatile int smokeThresholdLocal = 1000;
+volatile int smokeThresholdLocal = 1500;
 ```
-* **Synchronization over USB:** When `THRESHOLD:<value>\n` is sent to the board over the serial port, `processSerialCommand()` catches the command, updates `smokeThresholdLocal`, and returns `THRESHOLD_ACK:<value>`. `bridge.js` is designed to read the backend's `ThresholdConfig.smokeThreshold` value (default 850) and write it to the serial port.
+* **Synchronization over USB:** When `THRESHOLD:<value>\n` is sent to the board over the serial port, `processSerialCommand()` catches the command, updates `smokeThresholdLocal`, and returns `THRESHOLD_ACK:<value>`. `bridge.js` reads the backend's `ThresholdConfig.smokeThreshold` (default now **1500**) and writes it to the serial port.
+* **Calibration basis (Node #1, 08.11.2026, after ~90 min burn-in):** clean-air raw A0 ≈ 546 → compensated ≈ 1092, σ ≈ 11 → threshold = baseline × 1.37 ≈ **1500** (hysteresis release 1350). The first 30 min read ≈455/910 while the heater was still settling. The previous 850 default produced a permanent alarm; 1275 left only ~5 % margin.
 * **Synchronization while deployed / battery-powered [UNCERTAIN / RISK]:**
   - Sensor nodes are **not** connected to a USB port while operating on batteries in the field.
   - Nodes only broadcast one-way over BLE; there is no GATT connection or feedback channel from the Hub to a node.
-  - **Result:** While battery-powered, a node **CANNOT** receive threshold changes made in the backend or dashboard over the air. It uses its local startup threshold of `1000` to control its alarm (buzzer/LED). The backend, meanwhile, makes consensus decisions using the database threshold of `850`.
+  - **Result:** While battery-powered, a node **CANNOT** receive threshold changes made in the backend or dashboard over the air. It uses its local startup threshold of `1500` to control its alarm (buzzer/LED). The backend makes consensus decisions using the database threshold, which is also `1500` — so both sides now agree at boot.
 
 ---
 
@@ -308,7 +314,8 @@ volatile int smokeThresholdLocal = 1000;
    * Alanlar: `deviceId`, `tempC`, `humidityPct`, `smokeRaw`, `movingAvgSmoke`, `smokeFlag`, `heatRateFlag`, `humidityDropFlag`, `gasStatus`, `source` (`hardware`, `mock`, `sim`), `rawSeqNo`, `timestamp`.
    * **Archiving / automatic cleanup:** The collection has a 30-day MongoDB TTL index (`expireAfterSeconds: 30 * 24 * 60 * 60`). Logs older than 30 days are automatically deleted by the database engine.
 4. **`ThresholdConfig` (`backend/src/models/ThresholdConfig.js`):**
-   * `smokeThreshold` (default: 850)
+   * `smokeThreshold` (default: 1500 — shared fallback calibrated for the 10k:10k divider + direct LED/buzzer load)
+   * `nodeSmokeThresholds` (default: `{}` — per-node MQ-2 overrides keyed by device ID, e.g. `{"1":1500,"2":2000}`; a node without an entry falls back to `smokeThreshold`). The fusion engine resolves the node's own threshold for `smokeFlag` and the 1.5× high-smoke override. It changes the backend decision only; a battery-powered node's local buzzer still uses its firmware-local threshold until it is connected over USB.
    * `heatRateThresholdCPerSec` (default: 0.15 °C/s)
    * `humidityDropThresholdPct` (default: 5.0%)
    * `windowSeconds` (default: 45 sec)
@@ -491,7 +498,7 @@ curl http://localhost:5000/api/health
 
 ### 9.1. Code and Documentation Inconsistencies
 1. **Microcontroller chip:** `docs/KURULUM_REHBERI.md` identifies the board as *ESP32-WROOM-32*. The actual hardware and firmware are based on **Deneyap Kart 1A v2 (ESP32-S3)**.
-2. **D1 pin logic conflict:** The legacy guide and firmware define `D1` as a *water relay (active HIGH)*, while the current ASSET 2.0 diagram uses `D1` as the *IRF5210 P-channel MOSFET gate (active LOW)* to drive the buzzer/LED.
+2. **D1 pin logic conflict:** The legacy guide and firmware define `D1` as a *water relay (active HIGH)*, while the current ASSET 2.0 design drives the LED/buzzer *directly from `D1` (active LOW, sink)*. The IRF5210 MOSFET has been removed from the design.
 3. **Architecture change:** `docs/KURULUM_REHBERI.md` and `docs/AR-GE_Raporu.md` describe a Wi-Fi + relay-based home detector. The codebase has since evolved into a BLE beacon + Hub + Bridge + web NOC map.
 
 ### 9.2. In-Code Risks and Open Items
