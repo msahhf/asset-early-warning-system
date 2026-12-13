@@ -205,6 +205,16 @@
     .foot-col a:hover{color:#fff}
     .foot-bottom{max-width:1200px;margin:0 auto;padding:18px 24px;border-top:1px solid rgba(255,255,255,.06);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
 
+    /* right-side section dot navigation */
+    .dotnav{position:fixed;right:22px;top:50%;transform:translateY(-50%);z-index:40;display:flex;flex-direction:column;gap:14px}
+    .dotnav a{width:14px;height:14px;display:flex;align-items:center;justify-content:center;position:relative}
+    .dotnav a span{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.3);transition:.25s;display:block}
+    .dotnav a:hover span{background:rgba(255,255,255,.6)}
+    .dotnav a.active span{width:12px;height:12px;background:var(--primary);border-color:var(--primary);box-shadow:0 0 12px rgba(0,229,255,.8)}
+    .dotnav a::after{content:attr(aria-label);position:absolute;right:24px;top:50%;transform:translateY(-50%);white-space:nowrap;font-size:11px;color:var(--muted);background:rgba(0,0,0,.7);border:1px solid rgba(255,255,255,.08);padding:4px 8px;border-radius:6px;opacity:0;pointer-events:none;transition:.2s}
+    .dotnav a:hover::after{opacity:1}
+    @media(max-width:860px){.dotnav{display:none}}
+
     /* reveal */
     .reveal{opacity:0;transform:translateY(26px);transition:opacity .7s cubic-bezier(.22,1,.36,1),transform .7s cubic-bezier(.22,1,.36,1)}
     .reveal.in{opacity:1;transform:none}
@@ -239,7 +249,7 @@
   </header>
 
   <main>
-    <section class="hero">
+    <section id="hero" class="hero">
       <div class="wrap hero-grid2">
         <div class="reveal">
           <span class="eyebrow"><i></i>Orman Erken Uyarı Sistemi</span>
@@ -417,7 +427,7 @@
       </div>
     </section>
 
-    <section class="cta-sec">
+    <section id="cta" class="cta-sec">
       <div class="wrap">
         <div class="cta-box reveal">
           <span class="eyebrow"><i></i>Deneyap Mezuniyet Projesi · 2026</span>
@@ -429,6 +439,15 @@
       </div>
     </section>
   </main>
+
+  <nav class="dotnav" aria-label="Bölümler">
+    <a href="#hero" data-dot="hero" aria-label="Giriş"><span></span></a>
+    <a href="#problem" data-dot="problem" aria-label="Sorun"><span></span></a>
+    <a href="#solution" data-dot="solution" aria-label="Çözüm"><span></span></a>
+    <a href="#features" data-dot="features" aria-label="Özellikler"><span></span></a>
+    <a href="#system" data-dot="system" aria-label="Sistem"><span></span></a>
+    <a href="#cta" data-dot="cta" aria-label="Panel"><span></span></a>
+  </nav>
 
   <footer>
     <div class="foot-in">
@@ -480,6 +499,22 @@
           document.getElementById('liveNodes').textContent = d.nodesOnline;
         }
       }).catch(function () { });
+
+      // Right-side section dot navigation (scrollspy)
+      var dots = Array.prototype.slice.call(document.querySelectorAll('.dotnav a'));
+      var dotSections = dots.map(function (a) { return document.getElementById(a.getAttribute('data-dot')); }).filter(Boolean);
+      if (dotSections.length && 'IntersectionObserver' in window) {
+        var dotObs = new IntersectionObserver(function (entries) {
+          entries.forEach(function (e) {
+            if (e.isIntersecting) {
+              dots.forEach(function (a) { a.classList.toggle('active', a.getAttribute('data-dot') === e.target.id); });
+            }
+          });
+        }, { threshold: 0.35, rootMargin: '-10% 0px -40% 0px' });
+        dotSections.forEach(function (s) { dotObs.observe(s); });
+      } else if (dots.length) {
+        dots[0].classList.add('active');
+      }
     })();
   </script>
 </body>
