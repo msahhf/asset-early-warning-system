@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend tests and syntax
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        working-directory: backend
+        run: npm install --no-audit --no-fund
+
+      - name: JavaScript syntax check
+        run: |
+          find backend -name '*.js' -not -path '*/node_modules/*' -print0 \
+            | xargs -0 -n1 node --check
+
+      - name: Admin dashboard inline scripts parse
+        run: |
+          node -e "const fs=require('fs');const html=fs.readFileSync('backend/public/admin.html','utf8');const s=[...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];s.forEach((m,i)=>{new Function(m[1])});console.log('admin.html inline scripts OK:',s.length)"
+
+      - name: Unit tests
+        working-directory: backend
+        run: npm test
+        env:
+          NODE_ENV: test
+
+  docs:
+    name: Documentation links
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify required community files exist
+        run: |
+          for f in README.md LICENSE SECURITY.md CONTRIBUTING.md CHANGELOG.md NOTICE; do
+            test -s "$f" || { echo "::error::missing required file: $f"; exit 1; }
+          done
+          echo "community files present"
