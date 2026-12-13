@@ -19,9 +19,16 @@ exports.protect = async (req, res, next) => {
     });
   }
 
+  if (!process.env.JWT_SECRET) {
+    return res.status(503).json({
+      success: false,
+      message: "Server configuration error: JWT_SECRET is not set.",
+    });
+  }
+
   try {
     // Verify the token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || "default_secret");
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
     // Find the user
     const user = await User.findById(decoded.id);

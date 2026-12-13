@@ -16,26 +16,28 @@ class NotificationService {
     try {
       if (!token) {
         logger.warn("⚠️ FCM token is empty. Push notification was not sent.");
-        return false;
+        return { sent: false, skipped: true };
       }
 
       const messaging = getMessaging();
       if (!messaging) {
         logger.warn("⚠️ Notification skipped because FCM is not configured.");
-        // Returning true may be useful during development.
-        return true;
+        return { sent: false, skipped: true };
+      }
+
+      const stringData = { click_action: "FLUTTER_NOTIFICATION_CLICK" };
+      for (const [k, v] of Object.entries(data || {})) {
+        if (v !== undefined && v !== null) {
+          stringData[k] = String(v);
+        }
       }
 
       const message = {
         notification: {
-          title,
-          body,
+          title: String(title),
+          body: String(body),
         },
-        data: {
-          ...data,
-          // Values must be strings
-          click_action: "FLUTTER_NOTIFICATION_CLICK"
-        },
+        data: stringData,
         token,
         android: {
           priority: "high",
@@ -49,11 +51,11 @@ class NotificationService {
 
       const response = await messaging.send(message);
       logger.info(`✅ FCM notification sent: ${response}`);
-      return true;
+      return { sent: true, skipped: false };
 
     } catch (error) {
       logger.error(`❌ FCM send error: ${error.message}`);
-      return false;
+      return { sent: false, skipped: false, error: error.message };
     }
   }
 }

@@ -58,16 +58,16 @@ if (process.env.NODE_POSITIONS_JSON) {
 }
 
 /**
- * Returns location data for the given deviceId.
- * Returns a fallback near the zone-alpha center for unknown nodes.
+ * Returns configured identity/zone data and coordinates when they are known.
+ * Unknown nodes receive null coordinates and an unassigned zone.
  * @param {string} deviceId
  * @returns {NodePosition}
  */
 function getNodePosition(deviceId) {
   return NODE_POSITIONS[String(deviceId)] || {
-    lat: DEFAULT_HANGAR.lat - 0.002,
-    lng: DEFAULT_HANGAR.lng + 0.003,
-    zoneId: "zone-alpha",
+    lat: null,
+    lng: null,
+    zoneId: "unassigned",
     name: `ASSET Node #${deviceId}`,
   };
 }

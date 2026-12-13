@@ -1,8 +1,18 @@
 const User = require("../models/User");
 const jwt = require("jsonwebtoken");
 
+const getJwtSecret = () => {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    const err = new Error("Server configuration error: JWT_SECRET is not set.");
+    err.statusCode = 503;
+    throw err;
+  }
+  return secret;
+};
+
 const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET || "default_secret", {
+  return jwt.sign({ id }, getJwtSecret(), {
     expiresIn: "30d",
   });
 };
@@ -10,6 +20,9 @@ const generateToken = (id) => {
 exports.register = async (req, res) => {
   try {
     const { name, email, password, phone } = req.body;
+    if (!password || typeof password !== "string" || password.length < 6) {
+      return res.status(400).json({ success: false, message: "Password must be at least 6 characters." });
+    }
 
     const userExists = await User.findOne({ email });
     if (userExists) {
@@ -31,7 +44,7 @@ exports.register = async (req, res) => {
       user: user.toSafeObject(),
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error.statusCode || 500).json({ success: false, message: error.message });
   }
 };
 
@@ -50,7 +63,7 @@ exports.login = async (req, res) => {
       user: user.toSafeObject(),
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    res.status(error.statusCode || 500).json({ success: false, message: error.message });
   }
 };
 

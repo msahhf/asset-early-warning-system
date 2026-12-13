@@ -7,11 +7,19 @@ const Device = require("../models/Device");
 exports.getMyAlerts = async (req, res) => {
   try {
     // Find the user's devices first
-    const devices = await Device.find({ owner: req.user.id }).select("_id");
-    const deviceIds = devices.map((d) => d._id);
+    const devices = await Device.find({ owner: req.user.id }).select("_id deviceId zoneId");
+    const objectIds = devices.map((d) => d._id);
+    const stringIds = devices.map((d) => d.deviceId).filter(Boolean);
+    const zoneIds = [...new Set(devices.map((d) => d.zoneId).filter(Boolean))];
 
-    // Get alerts for these devices
-    const alerts = await Alert.find({ device: { $in: deviceIds } })
+    // Match direct device alerts as well as zone consensus fire alerts
+    const alerts = await Alert.find({
+      $or: [
+        { device: { $in: objectIds } },
+        { triggeringDeviceIds: { $in: stringIds } },
+        { zoneId: { $in: zoneIds } },
+      ],
+    })
       .sort({ createdAt: -1 })
       .populate("device", "name location");
 

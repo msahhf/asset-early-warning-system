@@ -12,7 +12,8 @@ const mockRedisClient = {
   async set(key, value, options) {
     memoryStore.set(key, value);
     if (options && options.EX) {
-      setTimeout(() => memoryStore.delete(key), options.EX * 1000);
+      const timer = setTimeout(() => memoryStore.delete(key), options.EX * 1000);
+      if (typeof timer.unref === "function") timer.unref();
     }
     return "OK";
   },
