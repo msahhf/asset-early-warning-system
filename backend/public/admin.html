@@ -1598,7 +1598,7 @@
         <div class="panel-card">
           <div class="panel-header">
             <h3>Node Location &amp; Zone</h3>
-            <span class="panel-note">Assign real coordinates (RSSI is not used for positioning)</span>
+            <span class="panel-note">Drag a node to set its bearing from the base; distance is estimated from RSSI</span>
           </div>
           <div class="tool-rows">
             <div class="tool-actions">
@@ -1679,6 +1679,13 @@
     let map, telemetryChart;
     let vectorBaseLayer = null; // vector basemap layer (global reference for theme changes)
     let nodeMarkers = {};
+    let baseMarker = null;
+    let siteConfig = {
+      baseLabel: 'Hub / Base Station',
+      baseCoordinates: { lat: null, lng: null },
+      rssiTxPowerAt1m: -59,
+      rssiPathLossExponent: 2.0,
+    };
     let zoneHighlightLayer = null;
     let lastPacketAtMs = null;
     let droneMarker = null;
@@ -1778,6 +1785,24 @@
       });
       L.marker(HANGAR_POS, { icon: hangarIcon }).addTo(map).bindPopup("<b>ASSET DRONE HANGAR</b><br>Status: Standby");
 
+      // Hub base control: the base location comes from the PC (Geolocation) or manual entry.
+      const BaseControl = L.Control.extend({
+        options: { position: 'topleft' },
+        onAdd() {
+          const div = L.DomUtil.create('div', 'leaflet-bar base-control');
+          div.style.cssText = "padding:6px 8px;background:rgba(20,26,23,.86);color:#e8efe9;font-family:'JetBrains Mono',monospace;font-size:11px;border-radius:6px;";
+          div.innerHTML = '<div id="baseInfo">Base: not set</div>';
+          const btn = L.DomUtil.create('button', '', div);
+          btn.type = 'button';
+          btn.textContent = '📍 Use my location';
+          btn.style.cssText = 'margin-top:4px;cursor:pointer;font:inherit;padding:2px 6px;';
+          L.DomEvent.disableClickPropagation(div);
+          L.DomEvent.on(btn, 'click', (e) => { L.DomEvent.stop(e); useMyLocation(); });
+          return div;
+        },
+      });
+      map.addControl(new BaseControl());
+
       // Safety check: refresh in case the container size changed during initialization.
       setTimeout(() => { try { map.invalidateSize({ pan: false }); } catch (_) { } }, 80);
       // Preload the alternate theme style in the background for an instant first switch.
@@ -1861,15 +1886,18 @@
       });
 
       if (!nodeMarkers[deviceId]) {
-        nodeMarkers[deviceId] = L.marker([lat, lng], { icon }).addTo(map);
+        nodeMarkers[deviceId] = L.marker([lat, lng], { icon, draggable: true }).addTo(map);
         nodeMarkers[deviceId].on('click', () => selectNode(deviceId));
+        nodeMarkers[deviceId].on('dragend', (e) => setNodeBearingFromLatLng(deviceId, e.target.getLatLng()));
       } else {
         nodeMarkers[deviceId].setIcon(icon);
-        nodeMarkers[deviceId].setLatLng([lat, lng]);
+        const dragging = nodeMarkers[deviceId].dragging && nodeMarkers[deviceId].dragging.moving();
+        if (!dragging) nodeMarkers[deviceId].setLatLng([lat, lng]);
       }
 
       const rssiVal = node.rssi ?? node.lastRssi;
       const rssiText = rssiVal !== null && rssiVal !== undefined ? `${rssiVal} dBm` : '—';
+      const distText = typeof node.estimatedDistanceM === 'number' ? `≈ ${node.estimatedDistanceM} m` : '—';
       const batText = node.batteryPct !== null && node.batteryPct !== undefined ? `~%${node.batteryPct}` : '—';
       const degradedLine = node.sensorDegraded ? '<br><b style="color:#a86612;">DHT SENSOR FAULT (DEGRADED)</b>' : '';
 
@@ -1879,9 +1907,101 @@
           Zone: ${escapeHtml(node.zoneId || 'unassigned')}<br>
           Status: <b>${escapeHtml(status.toUpperCase())}</b>${degradedLine}<br>
           Signal (RSSI): ${escapeHtml(rssiText)}<br>
+          Distance: ${escapeHtml(distText)}<br>
           Battery: ${escapeHtml(batText)}<br>
           Updated: ${escapeHtml(formatAge(node.lastSeen))}
         </div>`);
+    }
+
+    function bearingDegBetween(a, b) {
+      const toRad = (d) => (d * Math.PI) / 180;
+      const toDeg = (r) => (r * 180) / Math.PI;
+      const p1 = toRad(a.lat);
+      const p2 = toRad(b.lat);
+      const dl = toRad(b.lng - a.lng);
+      const y = Math.sin(dl) * Math.cos(p2);
+      const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl);
+      return (toDeg(Math.atan2(y, x)) + 360) % 360;
+    }
+
+    function renderBaseMarker() {
+      if (!map) return;
+      const c = siteConfig.baseCoordinates || {};
+      if (typeof c.lat === 'number' && typeof c.lng === 'number') {
+        const icon = L.divIcon({
+          className: 'base-map-icon',
+          html: '<div style="font-size:20px;line-height:20px;">📡</div>',
+          iconSize: [22, 22],
+          iconAnchor: [11, 11],
+        });
+        if (!baseMarker) {
+          baseMarker = L.marker([c.lat, c.lng], { icon }).addTo(map);
+        } else {
+          baseMarker.setLatLng([c.lat, c.lng]);
+          baseMarker.setIcon(icon);
+        }
+        baseMarker.bindPopup(`<b>${escapeHtml(siteConfig.baseLabel || 'Hub / Base Station')}</b><br>${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`);
+      } else if (baseMarker) {
+        try { map.removeLayer(baseMarker); } catch (_) { }
+        baseMarker = null;
+      }
+      const info = document.getElementById('baseInfo');
+      if (info) {
+        info.innerText = (typeof c.lat === 'number' && typeof c.lng === 'number')
+          ? `Base: ${c.lat.toFixed(4)}, ${c.lng.toFixed(4)}`
+          : 'Base: not set';
+      }
+    }
+
+    function useMyLocation() {
+      if (!navigator.geolocation) { toast('error', 'This browser does not support Geolocation.'); return; }
+      toast('info', 'Requesting your location…');
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        try {
+          const res = await adminFetch('/api/config/site', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ baseCoordinates: { lat, lng } }),
+          });
+          if (res && res.ok) {
+            siteConfig = { ...siteConfig, baseCoordinates: { lat, lng } };
+            renderBaseMarker();
+            if (map) map.setView([lat, lng], Math.max(map.getZoom(), 17));
+            toast('success', `Hub base set from your PC: ${lat.toFixed(5)}, ${lng.toFixed(5)} (±${Math.round(pos.coords.accuracy || 0)} m)`);
+          } else {
+            toast('error', 'Could not save the base location.');
+          }
+        } catch (err) {
+          toast('error', 'Could not save the base location: ' + err.message);
+        }
+      }, (err) => {
+        toast('error', 'Location unavailable: ' + (err.message || 'permission denied'));
+      }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+    }
+
+    async function setNodeBearingFromLatLng(deviceId, latlng) {
+      const c = siteConfig.baseCoordinates || {};
+      if (typeof c.lat !== 'number' || typeof c.lng !== 'number') {
+        toast('error', 'Set the hub base location first (Use my location).');
+        return;
+      }
+      const bearingDeg = bearingDegBetween(c, { lat: latlng.lat, lng: latlng.lng });
+      try {
+        const res = await adminFetch('/api/sensors/nodes/' + encodeURIComponent(deviceId) + '/position', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'rssi', bearingDeg }),
+        });
+        if (res && res.ok) {
+          toast('success', `Node #${deviceId} bearing set to ${bearingDeg.toFixed(0)}°.`);
+        } else {
+          toast('error', 'Could not set the node bearing.');
+        }
+      } catch (err) {
+        toast('error', 'Could not set the node bearing: ' + err.message);
+      }
     }
 
     // ── 3. Grafik ──
@@ -2425,6 +2545,11 @@
         if (data.config) {
           currentConfig = data.config;
           syncConfigInputs();
+        }
+
+        if (data.site) {
+          siteConfig = { ...siteConfig, ...data.site };
+          renderBaseMarker();
         }
 
         totalNodes = data.nodes?.length || 2;
