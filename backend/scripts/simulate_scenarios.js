@@ -99,7 +99,7 @@ async function tick() {
     else if (activeScenario === "single_warning") {
       // ONLY Node 1 has an anomaly (no consensus)
       if (node.deviceId === "1") {
-        node.smokeRaw = Math.min(3200, node.smokeRaw + 350); // Threshold (850) exceeded
+        node.smokeRaw = Math.min(3200, node.smokeRaw + 350); // Threshold (1500) exceeded
         node.tempC = parseFloat((node.tempC + 1.2).toFixed(1)); // Rapid temperature increase
         node.humidityPct = Math.max(15, node.humidityPct - 4); // Rapid humidity decrease
       } else {
