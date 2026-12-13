@@ -1,774 +1,486 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AIRDUS Remote • Tactical Forest Fire Early Warning and Response System</title>
-  <meta name="description" content="An early-warning ecosystem that detects forest fires within 45 seconds using a Deneyap Kart 1A v2 IoT sensor network, multi-sensor fusion, and autonomous drone routing.">
-  
-  <!-- Google Fonts: Outfit, Inter, JetBrains Mono -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Outfit:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  
-  <!-- Socket.io for Live Health Ping -->
-  <script src="/socket.io/socket.io.js"></script>
-
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASSET 2.1 — Orman Erken Uyarı Sistemi</title>
+  <meta name="description" content="ASSET, düşük enerjili BLE sensör düğümleriyle duman, sıcaklık ve nemi izler; hub ve sensör füzyonuyla orman yangınını erken yakalar. Gerçek zamanlı izleme paneli." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="icon" href="/logo.png" />
   <style>
-    :root {
-      --bg-void: #030712;
-      --bg-surface: rgba(17, 24, 39, 0.75);
-      --bg-surface-elevated: rgba(31, 41, 55, 0.6);
-      --border-subtle: rgba(255, 255, 255, 0.08);
-      --border-bright: rgba(56, 189, 248, 0.3);
-      --border-fire: rgba(239, 68, 68, 0.4);
+    :root{
+      --bg:#000; --surface:#0a0a0f; --card:#0d0d16;
+      --primary:#00e5ff; --secondary:#7c3aed; --accent:#ff6b35; --danger:#ff0044;
+      --text:#f0f0f0; --muted:#6b7280;
+    }
+    *,*::before,*::after{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+    h1,h2,h3,.heading{font-family:'Space Grotesk',sans-serif;margin:0}
+    a{color:inherit;text-decoration:none}
+    ::selection{background:rgba(0,229,255,.25)}
+    ::-webkit-scrollbar{width:5px}
+    ::-webkit-scrollbar-track{background:#000}
+    ::-webkit-scrollbar-thumb{background:rgba(0,229,255,.3);border-radius:99px}
 
-      --c-primary: #38bdf8;
-      --c-primary-glow: rgba(56, 189, 248, 0.25);
-      --c-safe: #10b981;
-      --c-warn: #f59e0b;
-      --c-danger: #ef4444;
-      --c-fire: #f97316;
+    .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+    .glass{background:rgba(255,255,255,.03);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.07)}
+    .neon{color:var(--primary);text-shadow:0 0 22px rgba(0,229,255,.5)}
+    .grad{background:linear-gradient(135deg,#fff 0%,#00e5ff 50%,#7c3aed 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+    .lead{color:var(--muted);font-size:18px;line-height:1.7}
 
-      --text-main: #f9fafb;
-      --text-muted: #9ca3af;
-      --text-dim: #6b7280;
-    }
+    /* ambient */
+    .ambient{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+    .ambient .blob{position:absolute;border-radius:50%;filter:blur(70px)}
+    .ambient .b1{width:700px;height:700px;top:-260px;left:-260px;background:radial-gradient(circle,rgba(0,229,255,.08),transparent 70%)}
+    .ambient .b2{width:620px;height:620px;bottom:-220px;right:-220px;background:radial-gradient(circle,rgba(124,58,237,.10),transparent 70%)}
+    .ambient .grid{position:absolute;inset:0;opacity:.5;background-image:linear-gradient(rgba(0,229,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,255,.03) 1px,transparent 1px);background-size:80px 80px}
+    main,.nav,footer{position:relative;z-index:1}
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    /* nav */
+    .nav{position:fixed;top:0;left:0;right:0;z-index:50;transition:background .4s,box-shadow .4s}
+    .nav.scrolled{background:rgba(0,0,0,.6);backdrop-filter:blur(20px);border-bottom:1px solid rgba(255,255,255,.06);box-shadow:0 8px 32px rgba(0,0,0,.6)}
+    .nav-in{max-width:1200px;margin:0 auto;padding:0 24px;height:64px;display:flex;align-items:center;justify-content:space-between}
+    .brand{display:flex;align-items:center;gap:10px}
+    .brand .logo{width:38px;height:38px;border-radius:10px;background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.2);display:flex;align-items:center;justify-content:center;position:relative}
+    .brand .logo img{width:24px;height:24px;object-fit:contain}
+    .brand .dot{position:absolute;top:-2px;right:-2px;width:8px;height:8px;border-radius:50%;background:var(--primary);box-shadow:0 0 10px var(--primary)}
+    .brand b{font-family:'Space Grotesk';font-size:14px;letter-spacing:.02em}
+    .brand small{display:block;font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:rgba(0,229,255,.55)}
+    .nav-links{display:flex;gap:4px}
+    .nav-links a{padding:8px 14px;border-radius:9px;font-size:13px;font-weight:500;color:var(--muted);transition:.2s}
+    .nav-links a:hover{color:#fff;background:rgba(255,255,255,.05)}
+    .nav-cta{display:flex;align-items:center;gap:12px}
+    .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:14px;border-radius:12px;padding:12px 22px;border:0;cursor:pointer;transition:.25s;font-family:'Inter'}
+    .btn-p{background:linear-gradient(135deg,#00e5ff,#00b8cc);color:#001014;box-shadow:0 0 0 rgba(0,229,255,0)}
+    .btn-p:hover{box-shadow:0 0 28px rgba(0,229,255,.35);transform:translateY(-1px)}
+    .btn-g{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#fff}
+    .btn-g:hover{background:rgba(255,255,255,.08)}
+    .btn-sm{padding:9px 16px;font-size:13px;border-radius:9px}
+    .burger{display:none;background:none;border:0;color:var(--muted);font-size:22px;cursor:pointer}
+    @media(max-width:860px){.nav-links,.nav-cta .btn{display:none}.burger{display:block}}
+    .mobile{display:none;background:rgba(0,0,0,.92);backdrop-filter:blur(20px);border-bottom:1px solid rgba(255,255,255,.06);padding:12px 24px}
+    .mobile.open{display:block}
+    .mobile a{display:block;padding:12px 8px;color:var(--muted);font-size:14px;border-radius:8px}
+    .mobile a:hover{color:#fff;background:rgba(255,255,255,.05)}
 
-    body {
-      background-color: var(--bg-void);
-      background-image: 
-        radial-gradient(circle at 50% 0%, rgba(14, 165, 233, 0.15) 0%, transparent 50%),
-        radial-gradient(circle at 100% 100%, rgba(249, 115, 22, 0.08) 0%, transparent 40%),
-        linear-gradient(to bottom, #030712, #070d1a);
-      color: var(--text-main);
-      font-family: 'Inter', sans-serif;
-      min-height: 100vh;
-      overflow-x: hidden;
-      line-height: 1.5;
-    }
+    /* hero */
+    .hero{min-height:100vh;display:flex;align-items:center;padding:120px 0 60px}
+    .hero-grid2{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center}
+    @media(max-width:980px){.hero-grid2{grid-template-columns:1fr;gap:36px}}
+    .eyebrow{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--primary);border:1px solid rgba(0,229,255,.2);background:rgba(0,229,255,.05)}
+    .eyebrow i{width:6px;height:6px;border-radius:50%;background:var(--primary);box-shadow:0 0 10px var(--primary)}
+    .hero h1{font-size:clamp(48px,7vw,80px);line-height:1.02;font-weight:800;letter-spacing:-.02em;margin:22px 0 18px}
+    .hero h1 .grad{display:block}
+    .hero p.lead{max-width:540px}
+    .tags{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 30px}
+    .tag{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:600;color:var(--primary);background:rgba(0,229,255,.05);border:1px solid rgba(0,229,255,.18)}
+    .hero-cta{display:flex;flex-wrap:wrap;gap:12px}
+    .hero-stats{display:flex;gap:34px;margin-top:34px;padding-top:22px;border-top:1px solid rgba(255,255,255,.06)}
+    .hero-stats b{font-family:'Space Grotesk';font-size:22px;display:block;color:#fff}
+    .hero-stats span{font-size:11px;color:var(--muted)}
 
-    /* ── NAVBAR ── */
-    .nav {
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      background: rgba(3, 7, 18, 0.8);
-      border-bottom: 1px solid var(--border-subtle);
-      padding: 16px 24px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
+    /* radar */
+    .radar-wrap{position:relative;width:100%;max-width:520px;aspect-ratio:1;margin:0 auto}
+    .radar-glow{position:absolute;inset:8%;border-radius:50%;background:radial-gradient(circle,rgba(0,229,255,.12),transparent 62%);filter:blur(30px)}
+    .radar{position:absolute;inset:6%;border-radius:50%;border:1px solid rgba(0,229,255,.16);overflow:hidden}
+    .radar .ring{position:absolute;border:1px solid rgba(0,229,255,.12);border-radius:50%}
+    .ring.r1{inset:8%}.ring.r2{inset:22%}.ring.r3{inset:36%}.ring.r4{inset:50%}
+    .radar .cross{position:absolute;background:rgba(0,229,255,.1)}
+    .cross.h{left:0;right:0;top:50%;height:1px}
+    .cross.v{top:0;bottom:0;left:50%;width:1px}
+    .sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,rgba(0,229,255,.32),rgba(0,229,255,.02) 26%,transparent 40%);animation:spin 4.5s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .node-dot{position:absolute;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--primary);box-shadow:0 0 14px rgba(0,229,255,.8);transform:translate(-50%,-50%)}
+    .node-dot::after{content:'';position:absolute;inset:-7px;border-radius:50%;border:1px solid rgba(0,229,255,.4);animation:ping 2.4s ease-out infinite}
+    @keyframes ping{0%{transform:scale(.6);opacity:.9}100%{transform:scale(2.2);opacity:0}}
+    .node-dot b{position:absolute;left:16px;top:-4px;font-size:10px;color:var(--primary);font-family:'Space Grotesk';white-space:nowrap}
+    .float-card{position:absolute;padding:12px 14px;border-radius:14px;font-size:11px;animation:floaty 5s ease-in-out infinite}
+    @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+    .float-card .lbl{display:flex;align-items:center;gap:6px;font-weight:700;color:var(--primary)}
+    .float-card .lbl i{width:6px;height:6px;border-radius:50%;background:#22e07a;box-shadow:0 0 8px #22e07a}
+    .float-card .val{color:#fff;font-family:'Space Grotesk';margin-top:3px}
+    .float-card .sub{color:var(--muted);font-size:9px;margin-top:2px}
+    .fc1{left:0;bottom:8%}
+    .fc2{right:0;top:10%;animation-delay:1.2s}
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      text-decoration: none;
-      color: inherit;
-    }
+    /* sections */
+    section{padding:110px 0}
+    .sec-head{text-align:center;max-width:760px;margin:0 auto 56px}
+    .sec-label{font-size:11px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--primary)}
+    .sec-label.danger{color:var(--danger)}
+    .sec-head h2{font-size:clamp(32px,4.4vw,52px);font-weight:800;line-height:1.08;margin:14px 0 16px;letter-spacing:-.01em}
+    .sec-head p{color:var(--muted);font-size:18px;line-height:1.65}
 
-    .brand-icon {
-      width: 40px;
-      height: 40px;
-      background: linear-gradient(135deg, #0284c7, #f97316);
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: 'Outfit', sans-serif;
-      font-weight: 900;
-      font-size: 20px;
-      box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
-    }
+    /* problem */
+    .prob-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+    @media(max-width:980px){.prob-grid{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:560px){.prob-grid{grid-template-columns:1fr}}
+    .prob{padding:24px;border-radius:18px;display:flex;flex-direction:column;gap:14px}
+    .prob .ico{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:20px}
+    .prob .stat{font-family:'Space Grotesk';font-weight:800;font-size:30px;line-height:1}
+    .prob .name{font-weight:600;font-size:14px;color:#fff}
+    .prob .d{color:var(--muted);font-size:12px;line-height:1.6}
+    .bridge{text-align:center;margin-top:54px}
+    .bridge p{font-family:'Space Grotesk';font-weight:700;font-size:clamp(20px,2.6vw,28px);margin-bottom:20px}
 
-    .brand-text {
-      font-family: 'Outfit', sans-serif;
-      font-weight: 800;
-      font-size: 20px;
-      letter-spacing: -0.5px;
-    }
+    /* solution steps */
+    .steps{display:flex;flex-direction:column;gap:18px}
+    .step{position:relative;border-radius:24px;padding:30px;display:flex;gap:24px;align-items:flex-start;overflow:hidden;transition:border-color .3s}
+    .step:hover{border-color:rgba(255,255,255,.14)}
+    .step .wm{position:absolute;top:2px;right:26px;font-family:'Space Grotesk';font-weight:800;font-size:100px;line-height:1;opacity:.05;pointer-events:none}
+    .step .ico{width:60px;height:60px;border-radius:17px;display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;position:relative;z-index:1}
+    .step .body{position:relative;z-index:1;flex:1}
+    .step .meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px}
+    .chip{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;padding:4px 10px;border-radius:999px}
+    .hl{font-size:11px;font-weight:700;color:#000;padding:4px 11px;border-radius:999px}
+    .step h3{font-size:22px;font-weight:700;margin-bottom:4px}
+    .step .sub{font-size:13px;font-weight:600;margin-bottom:10px}
+    .step p{color:var(--muted);font-size:14px;line-height:1.7;max-width:620px;margin:0}
+    @media(max-width:640px){.step{flex-direction:column;gap:16px}}
 
-    .brand-text span {
-      background: linear-gradient(to right, #38bdf8, #fb923c);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
+    /* stats */
+    .stats-band{position:relative;padding:24px 0}
+    .stats-band::before,.stats-band::after{content:'';position:absolute;left:0;right:0;height:1px}
+    .stats-band::before{top:0;background:linear-gradient(90deg,transparent,rgba(0,229,255,.3),rgba(124,58,237,.2),transparent)}
+    .stats-band::after{bottom:0;background:linear-gradient(90deg,transparent,rgba(124,58,237,.2),rgba(0,229,255,.3),transparent)}
+    .stat-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:1px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.06);border-radius:18px;overflow:hidden}
+    @media(max-width:980px){.stat-grid{grid-template-columns:repeat(3,1fr)}}
+    @media(max-width:560px){.stat-grid{grid-template-columns:repeat(2,1fr)}}
+    .stat-cell{background:rgba(10,10,15,.7);padding:28px 14px;text-align:center}
+    .stat-cell b{font-family:'Space Grotesk';font-size:26px;font-weight:800;display:block;line-height:1}
+    .stat-cell span{display:block;font-size:12px;color:#fff;font-weight:600;margin-top:7px}
+    .stat-cell small{display:block;font-size:10px;color:var(--muted);margin-top:3px}
 
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
+    /* features */
+    .feat-head{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin-bottom:34px;flex-wrap:wrap}
+    .feat-head h2{font-size:clamp(28px,3.6vw,40px);font-weight:800;margin-top:8px}
+    .feat-head p{color:var(--muted);max-width:420px;font-size:15px;line-height:1.6}
+    .feat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    @media(max-width:980px){.feat-grid{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:620px){.feat-grid{grid-template-columns:1fr}}
+    .feat{position:relative;border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:14px;overflow:hidden;transition:border-color .3s}
+    .feat:hover{border-color:rgba(255,255,255,.14)}
+    .feat .top{display:flex;justify-content:space-between;align-items:flex-start}
+    .feat .ico{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px}
+    .feat .tag2{font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:4px 8px;border-radius:999px}
+    .feat h3{font-size:16px;font-weight:700}
+    .feat p{color:var(--muted);font-size:12.5px;line-height:1.6;margin:0}
+    .feat .foot{margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.06);display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:600;color:rgba(255,255,255,.5)}
 
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 9px 18px;
-      border-radius: 9px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      text-decoration: none;
-      border: 1px solid transparent;
-    }
+    /* bento */
+    .bento{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    @media(max-width:900px){.bento{grid-template-columns:1fr}}
+    .bento .cell{border-radius:22px;padding:28px;display:flex;flex-direction:column;gap:16px;position:relative;overflow:hidden}
+    .bento .wide{grid-column:span 2}
+    @media(max-width:900px){.bento .wide{grid-column:span 1}}
+    .bento h3{font-size:20px;font-weight:700}
+    .bento p{color:var(--muted);font-size:13.5px;line-height:1.7;margin:0}
+    .pills{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:16px;border-top:1px solid rgba(255,255,255,.06)}
+    .pill{font-size:10px;font-weight:600;padding:5px 10px;border-radius:999px}
+    .bento .ico{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px}
+    .signal{position:relative;height:64px;margin-top:8px}
+    .signal .dot{position:absolute;bottom:0;width:10px;height:10px;border-radius:50%;background:rgba(0,229,255,.4);border:1px solid var(--primary);animation:floaty 3s ease-in-out infinite}
 
-    .btn-secondary {
-      background: rgba(255, 255, 255, 0.05);
-      border-color: var(--border-subtle);
-      color: var(--text-main);
-    }
-    .btn-secondary:hover {
-      background: rgba(255, 255, 255, 0.1);
-      border-color: rgba(255, 255, 255, 0.2);
-    }
+    /* cta */
+    .cta-sec{position:relative;text-align:center}
+    .cta-sec::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,rgba(0,229,255,.07),transparent 62%);pointer-events:none}
+    .cta-box{max-width:760px;margin:0 auto;position:relative;z-index:1}
+    .cta-box h2{font-size:clamp(32px,4.4vw,52px);font-weight:800;line-height:1.08;margin:16px 0}
+    .cta-box p{color:var(--muted);font-size:17px;line-height:1.7;max-width:520px;margin:0 auto 28px}
+    .cta-note{font-size:11px;color:var(--muted);margin-top:18px}
 
-    .btn-primary {
-      background: linear-gradient(135deg, #0284c7, #2563eb);
-      color: #fff;
-      box-shadow: 0 4px 15px rgba(2, 132, 199, 0.35);
-    }
-    .btn-primary:hover {
-      box-shadow: 0 6px 20px rgba(2, 132, 199, 0.55);
-      transform: translateY(-1px);
-    }
+    /* footer */
+    footer{border-top:1px solid rgba(255,255,255,.06);margin-top:40px;position:relative}
+    footer::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(0,229,255,.25),transparent)}
+    .foot-in{max-width:1200px;margin:0 auto;padding:48px 24px 28px;display:flex;justify-content:space-between;gap:32px;flex-wrap:wrap}
+    .foot-brand{max-width:300px}
+    .foot-brand p{color:var(--muted);font-size:13px;line-height:1.7;margin:12px 0}
+    .foot-live{display:flex;align-items:center;gap:6px;font-size:11px;color:rgba(0,229,255,.7)}
+    .foot-live i{width:6px;height:6px;border-radius:50%;background:var(--primary);box-shadow:0 0 8px var(--primary)}
+    .foot-col h4{font-family:'Space Grotesk';font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+    .foot-col a,.foot-col span{display:block;font-size:13px;color:var(--muted);margin-bottom:8px}
+    .foot-col a:hover{color:#fff}
+    .foot-bottom{max-width:1200px;margin:0 auto;padding:18px 24px;border-top:1px solid rgba(255,255,255,.06);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
 
-    .btn-fire {
-      background: linear-gradient(135deg, #ea580c, #dc2626);
-      color: #fff;
-      box-shadow: 0 4px 15px rgba(234, 88, 12, 0.35);
-    }
-    .btn-fire:hover {
-      box-shadow: 0 6px 20px rgba(234, 88, 12, 0.55);
-      transform: translateY(-1px);
-    }
-
-    /* ── HERO SECTION ── */
-    .hero {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 70px 24px 50px;
-      text-align: center;
-    }
-
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 14px;
-      border-radius: 9999px;
-      background: rgba(16, 185, 129, 0.12);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--c-safe);
-      margin-bottom: 24px;
-    }
-    .pulse-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--c-safe);
-      box-shadow: 0 0 10px var(--c-safe);
-      animation: pulse 2s infinite;
-    }
-    @keyframes pulse {
-      0%, 100% { transform: scale(1); opacity: 1; }
-      50% { transform: scale(1.4); opacity: 0.6; }
-    }
-
-    .hero h1 {
-      font-family: 'Outfit', sans-serif;
-      font-size: clamp(34px, 5.5vw, 62px);
-      font-weight: 800;
-      letter-spacing: -1.5px;
-      line-height: 1.15;
-      margin-bottom: 20px;
-    }
-    .hero h1 span.gradient {
-      background: linear-gradient(135deg, #38bdf8 0%, #fb923c 60%, #f43f5e 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    .hero p {
-      max-width: 720px;
-      margin: 0 auto 34px;
-      font-size: clamp(15px, 2vw, 18px);
-      color: var(--text-muted);
-      font-weight: 400;
-    }
-
-    .hero-buttons {
-      display: flex;
-      justify-content: center;
-      gap: 14px;
-      flex-wrap: wrap;
-      margin-bottom: 60px;
-    }
-
-    /* ── LIVE TELEMETRY TICKER / STATS ── */
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 16px;
-      max-width: 1080px;
-      margin: 0 auto 70px;
-    }
-
-    .stat-card {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: 14px;
-      padding: 20px;
-      text-align: left;
-      backdrop-filter: blur(12px);
-      transition: all 0.2s ease;
-    }
-    .stat-card:hover {
-      border-color: var(--border-bright);
-      transform: translateY(-2px);
-    }
-    .stat-label {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text-dim);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      margin-bottom: 6px;
-    }
-    .stat-value {
-      font-family: 'Outfit', sans-serif;
-      font-size: 26px;
-      font-weight: 700;
-      color: var(--text-main);
-    }
-    .stat-sub {
-      font-size: 12px;
-      color: var(--c-primary);
-      margin-top: 4px;
-    }
-
-    /* ── ARCHITECTURE SECTION ── */
-    .section-title {
-      font-family: 'Outfit', sans-serif;
-      font-size: 28px;
-      font-weight: 700;
-      text-align: center;
-      margin-bottom: 12px;
-    }
-    .section-desc {
-      text-align: center;
-      color: var(--text-muted);
-      font-size: 15px;
-      max-width: 600px;
-      margin: 0 auto 40px;
-    }
-
-    .features-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 24px;
-      max-width: 1100px;
-      margin: 0 auto 80px;
-      padding: 0 20px;
-    }
-
-    .feature-card {
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: 16px;
-      padding: 28px;
-      backdrop-filter: blur(12px);
-      position: relative;
-      overflow: hidden;
-    }
-    .feature-card::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 2px;
-      background: linear-gradient(90deg, transparent, var(--c-primary), transparent);
-    }
-    .feature-icon {
-      font-size: 32px;
-      margin-bottom: 16px;
-    }
-    .feature-card h3 {
-      font-family: 'Outfit', sans-serif;
-      font-size: 20px;
-      margin-bottom: 10px;
-    }
-    .feature-card p {
-      color: var(--text-muted);
-      font-size: 14px;
-      line-height: 1.6;
-    }
-
-    /* ── AUTH MODAL / DRAWER ── */
-    .auth-overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.75);
-      backdrop-filter: blur(8px);
-      z-index: 200;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-    }
-    .auth-overlay.active {
-      display: flex;
-    }
-
-    .auth-box {
-      background: #0f172a;
-      border: 1px solid var(--border-bright);
-      border-radius: 18px;
-      width: 100%;
-      max-width: 440px;
-      padding: 32px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
-      position: relative;
-      animation: modalIn 0.25s ease-out;
-    }
-    @keyframes modalIn {
-      from { opacity: 0; transform: scale(0.95) translateY(10px); }
-      to { opacity: 1; transform: scale(1) translateY(0); }
-    }
-
-    .close-btn {
-      position: absolute;
-      top: 18px;
-      right: 18px;
-      background: transparent;
-      border: none;
-      color: var(--text-dim);
-      font-size: 20px;
-      cursor: pointer;
-    }
-    .close-btn:hover { color: var(--text-main); }
-
-    .auth-tabs {
-      display: flex;
-      background: rgba(255, 255, 255, 0.04);
-      border-radius: 10px;
-      padding: 4px;
-      margin-bottom: 24px;
-    }
-    .auth-tab {
-      flex: 1;
-      padding: 8px;
-      text-align: center;
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      font-weight: 600;
-      font-size: 13px;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    .auth-tab.active {
-      background: var(--c-primary);
-      color: #fff;
-      box-shadow: 0 2px 8px rgba(56, 189, 248, 0.35);
-    }
-
-    .form-group {
-      margin-bottom: 16px;
-      text-align: left;
-    }
-    .form-group label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-muted);
-      margin-bottom: 6px;
-    }
-    .form-input {
-      width: 100%;
-      background: rgba(0, 0, 0, 0.4);
-      border: 1px solid var(--border-subtle);
-      border-radius: 8px;
-      padding: 10px 14px;
-      color: #fff;
-      font-size: 14px;
-      outline: none;
-      transition: border-color 0.2s;
-    }
-    .form-input:focus {
-      border-color: var(--c-primary);
-    }
-
-    .form-alert {
-      padding: 10px 14px;
-      border-radius: 8px;
-      font-size: 12px;
-      margin-bottom: 16px;
-      display: none;
-    }
-    .form-alert.error {
-      background: rgba(239, 68, 68, 0.15);
-      border: 1px solid rgba(239, 68, 68, 0.3);
-      color: #fca5a5;
-      display: block;
-    }
-    .form-alert.success {
-      background: rgba(16, 185, 129, 0.15);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      color: #6ee7b7;
-      display: block;
-    }
-
-    /* ── FOOTER ── */
-    footer {
-      border-top: 1px solid var(--border-subtle);
-      padding: 30px 20px;
-      text-align: center;
-      color: var(--text-dim);
-      font-size: 13px;
-    }
+    /* reveal */
+    .reveal{opacity:0;transform:translateY(26px);transition:opacity .7s cubic-bezier(.22,1,.36,1),transform .7s cubic-bezier(.22,1,.36,1)}
+    .reveal.in{opacity:1;transform:none}
+    @media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none}.sweep,.node-dot::after,.float-card,.signal .dot{animation:none}}
   </style>
 </head>
 <body>
+  <div class="ambient" aria-hidden="true">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="grid"></div>
+  </div>
 
-  <!-- NAVBAR -->
-  <header class="nav">
-    <a href="/" class="brand">
-      <div class="brand-icon">A</div>
-      <div class="brand-text">AIRDUS <span>REMOTE</span></div>
-    </a>
-    <div class="nav-actions">
-      <button class="btn btn-secondary" onclick="openAuthModal('login')">
-        🔐 Log In
-      </button>
-      <button class="btn btn-secondary" onclick="openAuthModal('register')">
-        📝 Sign Up
-      </button>
-      <a href="/admin" class="btn btn-fire" id="navAdminBtn">
-        🛰️ Taktik NOC Paneli
+  <header class="nav" id="nav">
+    <div class="nav-in">
+      <a class="brand" href="/">
+        <span class="logo"><img src="/logo.png" alt="ASSET logo" /><span class="dot"></span></span>
+        <span><b>Airdus Remote</b><small>ASSET Ecosystem</small></span>
       </a>
+      <nav class="nav-links">
+        <a href="/">Ana Sayfa</a>
+        <a href="#problem">Sorun</a>
+        <a href="#solution">Çözüm</a>
+        <a href="#features">Özellikler</a>
+      </nav>
+      <div class="nav-cta">
+        <a class="btn btn-p btn-sm" href="/admin">Canlı Paneli Aç</a>
+        <button class="burger" id="burger" aria-label="Menü">☰</button>
+      </div>
+    </div>
+    <div class="mobile" id="mobile">
+      <a href="/">Ana Sayfa</a><a href="#problem">Sorun</a><a href="#solution">Çözüm</a><a href="#features">Özellikler</a><a href="/admin">Canlı Paneli Aç</a>
     </div>
   </header>
 
-  <!-- HERO -->
   <main>
     <section class="hero">
-      <div class="status-badge">
-        <span class="pulse-dot"></span>
-        <span id="systemLiveBadge">CLOUD CORE ONLINE • MONGODB ATLAS</span>
-      </div>
-
-      <h1>
-        Detecting Forest Fires Within 45 Seconds<br>
-        <span class="gradient">Autonomous Tactical Response System</span>
-      </h1>
-
-      <p>
-        A national early-warning ecosystem that monitors forests around the clock using Deneyap Kart 1A v2 IoT sensor nodes, a sensor-fusion consensus algorithm, and autonomous drone routing.
-      </p>
-
-      <div class="hero-buttons">
-        <a href="/admin" class="btn btn-fire" style="padding: 12px 26px; font-size: 15px;">
-          🛰️ Open the Live Operations Center (NOC)
-        </a>
-        <button class="btn btn-secondary" style="padding: 12px 26px; font-size: 15px;" onclick="openAuthModal('register')">
-          🚀 Register an Authorized User
-        </button>
-      </div>
-
-      <!-- LIVE STATS / METRICS -->
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-label">Field Nodes</div>
-          <div class="stat-value" id="statNodesCount">5 / 5</div>
-          <div class="stat-sub">ASSET 2.0 BLE Mesh</div>
+      <div class="wrap hero-grid2">
+        <div class="reveal">
+          <span class="eyebrow"><i></i>Orman Erken Uyarı Sistemi</span>
+          <h1>Ormanın <span class="grad">Sessiz Bekçisi</span></h1>
+          <p class="lead">
+            ASSET, düşük enerjili BLE sensör düğümleriyle dumanı, sıcaklığı ve nemi izler.
+            Hub üzerinden gerçek zamanlı panele akan veriyi sensör füzyonu ve zon konsensüsü değerlendirir.
+            Yangını insan beklemeden yakalar.
+          </p>
+          <div class="tags">
+            <span class="tag">◆ BLE Sensör Ağı</span>
+            <span class="tag">◆ HMAC-SHA256</span>
+            <span class="tag">◆ Gerçek Zamanlı Panel</span>
+          </div>
+          <div class="hero-cta">
+            <a class="btn btn-p" href="/admin">Canlı Paneli Aç →</a>
+            <a class="btn btn-g" href="#solution">Nasıl Çalışır?</a>
+          </div>
+          <div class="hero-stats">
+            <div><b>2 + 1</b><span>Node &amp; Hub</span></div>
+            <div><b>~5 sn</b><span>Telemetri</span></div>
+            <div><b>7/24</b><span>İzleme</span></div>
+          </div>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">Consensus Status</div>
-          <div class="stat-value" id="statConsensus" style="color: var(--c-safe);">SAFE</div>
-          <div class="stat-sub" id="statConsensusSub">At least 2 nodes must confirm</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Smoke Threshold (ADC)</div>
-          <div class="stat-value" id="statThreshold">1500</div>
-          <div class="stat-sub">Synchronized with hardware</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Hangar and Drone</div>
-          <div class="stat-value" style="color: var(--c-primary);">HAZIRDA</div>
-          <div class="stat-sub">Ankara / METU Forest</div>
+
+        <div class="radar-wrap reveal" aria-hidden="true">
+          <div class="radar-glow"></div>
+          <div class="radar">
+            <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="ring r4"></div>
+            <div class="cross h"></div><div class="cross v"></div>
+            <div class="sweep"></div>
+            <div class="node-dot" style="left:34%;top:62%"><b>NODE 1</b></div>
+            <div class="node-dot" style="left:64%;top:40%"><b>NODE 2</b></div>
+            <div class="node-dot" style="left:50%;top:50%;background:var(--primary);width:14px;height:14px"><b style="color:#fff">HUB</b></div>
+          </div>
+          <div class="float-card glass fc1">
+            <div class="lbl"><i></i>SİSTEM AKTİF</div>
+            <div class="val"><span id="liveNodes">2</span> node çevrimiçi</div>
+            <div class="sub">BLE · v3 HMAC · 5 sn</div>
+          </div>
+          <div class="float-card glass fc2">
+            <div class="lbl" style="color:var(--secondary)"><i style="background:var(--secondary);box-shadow:0 0 8px var(--secondary)"></i>SENSÖR FÜZYONU</div>
+            <div class="val">Duman + ΔT + ΔH</div>
+            <div class="sub">Zon konsensüsü · min 2 node</div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ARCHITECTURE & FEATURES -->
-    <section>
-      <h2 class="section-title">Technology Architecture and Security</h2>
-      <p class="section-desc">
-        An end-to-end secure, uninterrupted, and fault-tolerant architecture from field sensors to the cloud command center.
-      </p>
+    <section id="problem">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <span class="sec-label danger">Gerçek Tehdit</span>
+          <h2>Her Yıl <span style="color:var(--danger)">Binlerce Hektar</span><br />Kül Oluyor.</h2>
+          <p>Mevcut sistemler insan müdahalesini bekler. İnsan, yangının hızını asla yakalayamaz. Bu gecikme geri dönülemez sonuçlara yol açıyor.</p>
+        </div>
+        <div class="prob-grid">
+          <div class="prob glass reveal"><div class="ico" style="background:rgba(255,0,68,.1);color:var(--danger);border:1px solid rgba(255,0,68,.2)">⏱</div><div class="stat" style="color:var(--danger)">+45 dk</div><div><div class="name">Ortalama müdahale süresi</div><div class="d">İhbardan ilk müdahaleye geçen süre kritik kaybı belirler.</div></div></div>
+          <div class="prob glass reveal"><div class="ico" style="background:rgba(255,107,53,.1);color:var(--accent);border:1px solid rgba(255,107,53,.2)">🌲</div><div class="stat" style="color:var(--accent)">80.000+</div><div><div class="name">Yıllık hektar kayıp</div><div class="d">Türkiye'de her yıl on binlerce hektar orman yangınlara kurban gidiyor.</div></div></div>
+          <div class="prob glass reveal"><div class="ico" style="background:rgba(255,0,68,.1);color:var(--danger);border:1px solid rgba(255,0,68,.2)">⚠</div><div class="stat" style="color:var(--danger)">%73</div><div><div class="name">Geç tespit kaynaklı hasar</div><div class="d">Yangınların çoğu ilk dakikalar geçtikten sonra ihbar ediliyor.</div></div></div>
+          <div class="prob glass reveal"><div class="ico" style="background:rgba(255,107,53,.1);color:var(--accent);border:1px solid rgba(255,107,53,.2)">∞</div><div class="stat" style="color:var(--accent)">Telafisiz</div><div><div class="name">Ekosistem kaybı</div><div class="d">Yok olan flora ve fauna onlarca yıl içinde bile geri gelmiyor.</div></div></div>
+        </div>
+        <div class="bridge reveal">
+          <p>Peki ya sistem insan beklemiyor olsaydı?</p>
+          <a class="btn btn-p" href="#solution">Çözümü Keşfet</a>
+        </div>
+      </div>
+    </section>
 
-      <div class="features-grid">
-        <div class="feature-card">
-          <div class="feature-icon">📡</div>
-          <h3>Deneyap Kart 1A v2 IoT Nodes</h3>
-          <p>
-            Each sensor node publishes telemetry within seconds using an MQ-2 gas sensor, DHT22 temperature/humidity sensors, and the optimized 13-byte binary AssetPacket format.
-          </p>
+    <section id="solution">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <span class="sec-label">Nasıl Çalışır?</span>
+          <h2>Tespitten <span class="neon">Panele</span><br />Uçtan Uca</h2>
+          <p>Üç bağımsız katman birlikte çalışır: sahadaki düğümler, merkezi hub ve gerçek zamanlı karar motoru.</p>
         </div>
-        <div class="feature-card">
-          <div class="feature-icon">🧠</div>
-          <h3>Sensor Fusion & Consensus Engine</h3>
-          <p>
-            A single sensor spike, such as lighter gas, cannot trigger a fire alarm. The critical fire protocol starts only after at least two independent nodes in a zone confirm it.
-          </p>
+        <div class="steps">
+          <div class="step glass reveal">
+            <div class="ico" style="background:rgba(0,229,255,.1);color:var(--primary);border:1px solid rgba(0,229,255,.25)">📡</div>
+            <div class="body">
+              <div class="meta"><span class="chip" style="color:var(--primary);background:rgba(0,229,255,.1);border:1px solid rgba(0,229,255,.2)">Adım 01</span><span class="hl" style="background:var(--primary)">&lt;5 sn telemetri</span></div>
+              <h3>Düğümler Tespit Eder</h3>
+              <div class="sub" style="color:var(--primary)">MQ-2 duman + DHT11 sıcaklık/nem</div>
+              <p>Sahaya yerleştirilen ASSET düğümleri duman, sıcaklık ve nemi ölçer. Yerel buzzer/LED alarmı ve kimlik doğrulamalı BLE yayını ile veriyi hub'a ulaştırır. Pil ile, altyapı olmadan çalışır.</p>
+            </div>
+            <div class="wm">01</div>
+          </div>
+          <div class="step glass reveal">
+            <div class="ico" style="background:rgba(124,58,237,.12);color:var(--secondary);border:1px solid rgba(124,58,237,.28)">🛰</div>
+            <div class="body">
+              <div class="meta"><span class="chip" style="color:var(--secondary);background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.25)">Adım 02</span><span class="hl" style="background:var(--secondary);color:#fff">HMAC-SHA256</span></div>
+              <h3>Hub ve Backend Karar Verir</h3>
+              <div class="sub" style="color:var(--secondary)">Sensör füzyonu + zon konsensüsü</div>
+              <p>Hub, BLE paketlerini toplar ve 80-bit HMAC ile doğrular. Backend; duman, sıcaklık artış hızı (ΔT/Δt) ve nem düşüşünü (ΔH) birleştirir. Aynı bölgede en az iki düğüm uyarı verirse yangın alarmı üretilir.</p>
+            </div>
+            <div class="wm">02</div>
+          </div>
+          <div class="step glass reveal">
+            <div class="ico" style="background:rgba(255,107,53,.1);color:var(--accent);border:1px solid rgba(255,107,53,.24)">📊</div>
+            <div class="body">
+              <div class="meta"><span class="chip" style="color:var(--accent);background:rgba(255,107,53,.1);border:1px solid rgba(255,107,53,.22)">Adım 03</span><span class="hl" style="background:var(--accent)">Canlı</span></div>
+              <h3>Panel Gerçek Zamanlı Gösterir</h3>
+              <div class="sub" style="color:var(--accent)">Harita, grafik, alarm ve eşik yönetimi</div>
+              <p>Yönetici paneli düğümleri haritada, ölçümleri grafikte ve alarmları canlı gösterir. Node bazlı eşikler ayarlanır; konum, hub'ın PC konumundan alınan bazına göre RSSI mesafesiyle yerleştirilir.</p>
+            </div>
+            <div class="wm">03</div>
+          </div>
         </div>
-        <div class="feature-card">
-          <div class="feature-icon">🛡️</div>
-          <h3>Cloudflare Tunnel & Hardware API Key</h3>
-          <p>
-            The backend is exposed through an encrypted tunnel at <code>api.airdusremote.com</code>, while hardware packets are protected by the <code>X-API-KEY</code> check.
-          </p>
+      </div>
+    </section>
+
+    <section class="stats-band">
+      <div class="wrap">
+        <div class="stat-grid reveal">
+          <div class="stat-cell"><b style="color:var(--primary)">&lt;5 sn</b><span>Telemetri</span><small>Düğüm başına yayın</small></div>
+          <div class="stat-cell"><b style="color:var(--secondary)">80-bit</b><span>HMAC</span><small>Kimlik doğrulama</small></div>
+          <div class="stat-cell"><b style="color:var(--primary)">2 + 1</b><span>Node &amp; Hub</span><small>Saha kurulumu</small></div>
+          <div class="stat-cell"><b style="color:var(--accent)">30+</b><span>Otomatik test</span><small>Backend CI</small></div>
+          <div class="stat-cell"><b style="color:var(--secondary)">7/24</b><span>İzleme</span><small>Kesintisiz panel</small></div>
+          <div class="stat-cell"><b style="color:var(--primary)">BLE</b><span>Kablosuz ağ</span><small>Düşük güç</small></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="wrap">
+        <div class="feat-head reveal">
+          <div>
+            <span class="sec-label">Neden ASSET?</span>
+            <h2>Her Katmanda Güven</h2>
+          </div>
+          <p>Uçtan uca sorumluluk: sahadaki düğümden gerçek zamanlı panele kadar her katman birlikte tasarlandı.</p>
+        </div>
+        <div class="feat-grid">
+          <div class="feat glass reveal"><div class="top"><div class="ico" style="background:rgba(0,229,255,.1);color:var(--primary);border:1px solid rgba(0,229,255,.2)">📶</div><span class="tag2" style="color:var(--primary);background:rgba(0,229,255,.1);border:1px solid rgba(0,229,255,.2)">AĞ</span></div><h3>Hiyerarşik Sensör Ağı</h3><p>BLE advertising ile tek yönlü, düşük güçlü yayın. Düğümler pil ile, hub USB ile çalışır.</p><div class="foot"><span>BLE 5.0 · 5 sn</span><span style="color:var(--primary)">●</span></div></div>
+          <div class="feat glass reveal"><div class="top"><div class="ico" style="background:rgba(124,58,237,.12);color:var(--secondary);border:1px solid rgba(124,58,237,.25)">🔐</div><span class="tag2" style="color:var(--secondary);background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.22)">GÜVENLİK</span></div><h3>Kimlik Doğrulamalı Protokol</h3><p>Schema v3, 24 bayt, 80-bit HMAC-SHA256; boot sayacı ve sıra numarasıyla replay koruması.</p><div class="foot"><span>v3 · HMAC</span><span style="color:var(--secondary)">●</span></div></div>
+          <div class="feat glass reveal"><div class="top"><div class="ico" style="background:rgba(255,107,53,.1);color:var(--accent);border:1px solid rgba(255,107,53,.22)">🧠</div><span class="tag2" style="color:var(--accent);background:rgba(255,107,53,.1);border:1px solid rgba(255,107,53,.2)">FÜZYON</span></div><h3>Sensör Füzyonu</h3><p>Duman + sıcaklık artış hızı + nem düşüşü birlikte değerlendirilir; yanlış alarm azaltılır.</p><div class="foot"><span>ΔT/Δt · ΔH</span><span style="color:var(--accent)">●</span></div></div>
+          <div class="feat glass reveal"><div class="top"><div class="ico" style="background:rgba(0,229,255,.1);color:var(--primary);border:1px solid rgba(0,229,255,.2)">📊</div><span class="tag2" style="color:var(--primary);background:rgba(0,229,255,.1);border:1px solid rgba(0,229,255,.2)">PANEL</span></div><h3>Gerçek Zamanlı İzleme</h3><p>Socket.IO ile canlı düğüm durumu, grafik ve harita; alarmlar anında yönetici ekranında.</p><div class="foot"><span>Socket.IO · Leaflet</span><span style="color:var(--primary)">●</span></div></div>
+          <div class="feat glass reveal"><div class="top"><div class="ico" style="background:rgba(124,58,237,.12);color:var(--secondary);border:1px solid rgba(124,58,237,.25)">🎚</div><span class="tag2" style="color:var(--secondary);background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.22)">EŞİK</span></div><h3>Node Bazlı Eşik</h3><p>Her düğümün temiz hava tabanına göre kendi MQ-2 eşiği; panelden yönetilebilir.</p><div class="foot"><span>Per-node · MQ-2</span><span style="color:var(--secondary)">●</span></div></div>
+          <div class="feat glass reveal"><div class="top"><div class="ico" style="background:rgba(255,107,53,.1);color:var(--accent);border:1px solid rgba(255,107,53,.22)">📍</div><span class="tag2" style="color:var(--accent);background:rgba(255,107,53,.1);border:1px solid rgba(255,107,53,.2)">KONUM</span></div><h3>Konum ve İzleme</h3><p>Hub bazı PC konumundan; düğümler RSSI mesafesi ve sürüklenebilir açı ile haritada.</p><div class="foot"><span>PC + RSSI</span><span style="color:var(--accent)">●</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="system">
+      <div class="wrap">
+        <div class="feat-head reveal">
+          <div>
+            <span class="sec-label">Sistem Anatomisi</span>
+            <h2>Her Parça Bağımsız,<br />Birlikte Güçlü</h2>
+          </div>
+          <p>Tek bir bileşenin arızası sistemi durdurmaz; her modül izole çalışabilir.</p>
+        </div>
+        <div class="bento">
+          <div class="cell glass wide reveal">
+            <div class="ico" style="background:rgba(0,229,255,.1);color:var(--primary);border:1px solid rgba(0,229,255,.22)">🛰</div>
+            <h3>Sensör Ağı Anatomisi</h3>
+            <p>ASSET düğümleri ormanın içine yerleştirilmiş düşük enerjili algılayıcılardır. Yalnızca veri toplar ve en yakın hub'a BLE ile aktarır. Hub, veriyi doğrular ve USB seri hattıyla bilgisayardaki köprüye taşır. Tüm katman altyapıdan bağımsız çalışır.</p>
+            <div class="signal"><div class="dot" style="left:2%;animation-delay:0s"></div><div class="dot" style="left:20%;animation-delay:.3s"></div><div class="dot" style="left:38%;animation-delay:.6s"></div><div class="dot" style="left:56%;animation-delay:.9s"></div><div class="dot" style="left:74%;animation-delay:1.2s"></div></div>
+            <div class="pills"><span class="pill" style="color:rgba(0,229,255,.85);background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.2)">BLE 5.0</span><span class="pill" style="color:rgba(0,229,255,.85);background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.2)">Düşük Güç</span><span class="pill" style="color:rgba(0,229,255,.85);background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.2)">USB Seri</span><span class="pill" style="color:rgba(0,229,255,.85);background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.2)">5 sn Yayın</span></div>
+          </div>
+          <div class="cell glass reveal">
+            <div class="ico" style="background:rgba(124,58,237,.12);color:var(--secondary);border:1px solid rgba(124,58,237,.25)">⚙</div>
+            <h3>Bağımsız Karar</h3>
+            <p>Backend; veriyi işler, füzyon ve zon konsensüsü uygular, alarm üretir. Gerçek zamanlı panel ve veritabanı aynı süreçte çalışır.</p>
+            <div class="pills"><span class="pill" style="color:rgba(124,58,237,.9);background:rgba(124,58,237,.1);border:1px solid rgba(124,58,237,.22)">Express</span><span class="pill" style="color:rgba(124,58,237,.9);background:rgba(124,58,237,.1);border:1px solid rgba(124,58,237,.22)">MongoDB</span><span class="pill" style="color:rgba(124,58,237,.9);background:rgba(124,58,237,.1);border:1px solid rgba(124,58,237,.22)">Socket.IO</span></div>
+          </div>
+          <div class="cell glass reveal">
+            <div class="ico" style="background:rgba(255,107,53,.1);color:var(--accent);border:1px solid rgba(255,107,53,.22)">🛡</div>
+            <h3>Dayanıklılık</h3>
+            <p>Köprü seri port yeniden bağlanır ve backend kesintisinde sınırlı kuyruk tutar. Otomatik test paketi her değişikliği doğrular.</p>
+            <div class="pills"><span class="pill" style="color:rgba(255,107,53,.9);background:rgba(255,107,53,.08);border:1px solid rgba(255,107,53,.2)">Reconnect</span><span class="pill" style="color:rgba(255,107,53,.9);background:rgba(255,107,53,.08);border:1px solid rgba(255,107,53,.2)">CI</span><span class="pill" style="color:rgba(255,107,53,.9);background:rgba(255,107,53,.08);border:1px solid rgba(255,107,53,.2)">30+ Test</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-sec">
+      <div class="wrap">
+        <div class="cta-box reveal">
+          <span class="eyebrow"><i></i>Deneyap Mezuniyet Projesi · 2026</span>
+          <h2>Sistemi <span class="grad">Canlı Gör</span></h2>
+          <p>Gerçek düğümlerden gelen ölçümleri, haritayı ve alarmları yönetici panelinde gerçek zamanlı izle.</p>
+          <a class="btn btn-p" href="/admin">Canlı Paneli Aç →</a>
+          <div class="cta-note">Yönetici paneline erişim için ADMIN_API_KEY gerekir.</div>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- AUTH MODAL -->
-  <div class="auth-overlay" id="authOverlay" onclick="if(event.target===this) closeAuthModal()">
-    <div class="auth-box">
-      <button class="close-btn" onclick="closeAuthModal()">✕</button>
-      
-      <div class="auth-tabs">
-        <button class="auth-tab active" id="tabLogin" onclick="switchAuthTab('login')">Log In</button>
-        <button class="auth-tab" id="tabRegister" onclick="switchAuthTab('register')">Sign Up</button>
-      </div>
-
-      <div class="form-alert" id="authAlert"></div>
-
-      <!-- LOGIN FORM -->
-      <form id="loginForm" onsubmit="handleLogin(event)">
-        <div class="form-group">
-          <label>Email address</label>
-          <input type="email" class="form-input" id="loginEmail" required placeholder="name@example.com">
-        </div>
-        <div class="form-group">
-          <label>Password</label>
-          <input type="password" class="form-input" id="loginPassword" required placeholder="••••••••">
-        </div>
-        <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 11px;">
-          Log In and Continue
-        </button>
-      </form>
-
-      <!-- REGISTER FORM -->
-      <form id="registerForm" style="display: none;" onsubmit="handleRegister(event)">
-        <div class="form-group">
-          <label>Full name</label>
-          <input type="text" class="form-input" id="regName" required placeholder="Full name">
-        </div>
-        <div class="form-group">
-          <label>Email address</label>
-          <input type="email" class="form-input" id="regEmail" required placeholder="name@example.com">
-        </div>
-        <div class="form-group">
-          <label>Phone (for SMS Alerts)</label>
-          <input type="tel" class="form-input" id="regPhone" placeholder="+90 5XX XXX XX XX">
-        </div>
-        <div class="form-group">
-          <label>Password</label>
-          <input type="password" class="form-input" id="regPassword" required placeholder="At least 6 characters">
-        </div>
-        <button type="submit" class="btn btn-fire" style="width: 100%; justify-content: center; padding: 11px;">
-          Create Authorized Account
-        </button>
-      </form>
-    </div>
-  </div>
-
-  <!-- FOOTER -->
   <footer>
-    <p>
-      © 2026 <b>AIRDUS Remote</b> • ASSET 2.1 Tactical Fire Early Warning and Drone Coordination System.
-    </p>
-    <p style="margin-top: 6px; font-size: 11px;">
-      Built with: Deneyap Kart 1A v2 (ESP32-S3) • Node.js • MongoDB Atlas • Leaflet CARTO Dark Matter • Cloudflare Tunnel
-    </p>
+    <div class="foot-in">
+      <div class="foot-brand">
+        <a class="brand" href="/"><span class="logo"><img src="/logo.png" alt="ASSET logo" /></span><span><b>Airdus Remote</b><small>ASSET Ecosystem</small></span></a>
+        <p>Türkiye'nin ormanlarını düşük enerjili sensör ağı, sensör füzyonu ve gerçek zamanlı izleme ile koruyoruz.</p>
+        <div class="foot-live"><i></i>Sistem Aktif — 7/24 İzleme</div>
+      </div>
+      <div class="foot-col">
+        <h4>Bağlantılar</h4>
+        <a href="#problem">Sorun</a><a href="#solution">Çözüm</a><a href="#features">Özellikler</a><a href="/admin">Admin</a>
+      </div>
+      <div class="foot-col">
+        <h4>Teknoloji</h4>
+        <span>BLE 5.0</span><span>HMAC-SHA256</span><span>Sensör Füzyonu</span><span>Express · MongoDB</span>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© <span id="year">2026</span> Airdus Remote · ASSET. Tüm hakları saklıdır.</span>
+      <span>Deneyap Kart 1A · ESP32 · Prototip</span>
+    </div>
   </footer>
 
-  <!-- SCRIPT LOGIC -->
   <script>
-    // ── Live Health & Stats ──
-    // Aggregate status is served by the unauthenticated /api/public/status endpoint;
-    // it contains no coordinates, sensor readings, thresholds, or alarm details.
-    async function loadLiveStats() {
-      try {
-        const res = await fetch('/api/public/status');
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!data.success) return;
+    (function () {
+      var nav = document.getElementById('nav');
+      var burger = document.getElementById('burger');
+      var mobile = document.getElementById('mobile');
+      document.getElementById('year').textContent = new Date().getFullYear();
+      window.addEventListener('scroll', function () {
+        nav.classList.toggle('scrolled', window.scrollY > 30);
+      }, { passive: true });
+      if (burger) burger.addEventListener('click', function () { mobile.classList.toggle('open'); });
 
-        if (typeof data.nodesOnline === 'number' && typeof data.nodesTotal === 'number') {
-          document.getElementById('statNodesCount').innerText = `${data.nodesOnline} / ${data.nodesTotal}`;
-        }
-
-        if (data.fireAlertActive) {
-          const el = document.getElementById('statConsensus');
-          el.innerText = 'FIRE ALARM!';
-          el.style.color = 'var(--c-danger)';
-          document.getElementById('statConsensusSub').innerText = `${data.fireAlertZoneCount || 1} active zone(s)`;
-        } else {
-          const el = document.getElementById('statConsensus');
-          el.innerText = 'SAFE';
-          el.style.color = 'var(--c-safe)';
-          document.getElementById('statConsensusSub').innerText = 'At least 2 nodes must confirm';
-        }
-      } catch (e) {
-        console.warn('Could not load stats:', e);
-      }
-    }
-
-    // Periodic polling was removed: the latest status is fetched once on load,
-    // and subsequent updates arrive through the live public:fire socket event.
-    loadLiveStats();
-
-    // Socket.io live connection (public fire summary channel)
-    // Unauthenticated connections can only join the public:fire event on the server;
-    // the payload contains no node ID/location, readings, or administrative data.
-    try {
-      const socket = io();
-      socket.on('connect', () => {
-        document.getElementById('systemLiveBadge').innerText = 'LIVE SOCKET CONNECTED • MONGODB ATLAS';
-        // Refresh the summary from /api/public/status after reconnecting.
-        loadLiveStats();
-      });
-      socket.on('public:fire', (summary) => {
-        if (!summary || typeof summary.fireActive === 'undefined') return;
-        const el = document.getElementById('statConsensus');
-        const sub = document.getElementById('statConsensusSub');
-        if (summary.fireActive) {
-          el.innerText = 'FIRE DETECTED!';
-          el.style.color = 'var(--c-danger)';
-          sub.innerText = `${summary.fireAlertZoneCount || 1} active zone(s)`;
-        } else {
-          el.innerText = 'SAFE';
-          el.style.color = 'var(--c-safe)';
-          sub.innerText = 'At least 2 nodes must confirm';
-        }
-      });
-    } catch(e) {}
-
-    // ── Auth Modal Logic ──
-    function openAuthModal(mode) {
-      document.getElementById('authOverlay').classList.add('active');
-      switchAuthTab(mode);
-    }
-    function closeAuthModal() {
-      document.getElementById('authOverlay').classList.remove('active');
-    }
-
-    function switchAuthTab(tab) {
-      const tabLogin = document.getElementById('tabLogin');
-      const tabRegister = document.getElementById('tabRegister');
-      const formLogin = document.getElementById('loginForm');
-      const formRegister = document.getElementById('registerForm');
-      const alertBox = document.getElementById('authAlert');
-      alertBox.className = 'form-alert';
-      alertBox.innerText = '';
-
-      if (tab === 'login') {
-        tabLogin.classList.add('active');
-        tabRegister.classList.remove('active');
-        formLogin.style.display = 'block';
-        formRegister.style.display = 'none';
+      // Scroll reveal
+      var reveals = document.querySelectorAll('.reveal');
+      if ('IntersectionObserver' in window) {
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+        }, { threshold: 0.12 });
+        reveals.forEach(function (el) { io.observe(el); });
       } else {
-        tabLogin.classList.remove('active');
-        tabRegister.classList.add('active');
-        formLogin.style.display = 'none';
-        formRegister.style.display = 'block';
+        reveals.forEach(function (el) { el.classList.add('in'); });
       }
-    }
 
-    async function handleLogin(e) {
-      e.preventDefault();
-      const email = document.getElementById('loginEmail').value;
-      const password = document.getElementById('loginPassword').value;
-      const alertBox = document.getElementById('authAlert');
-
-      try {
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
-        });
-        const data = await res.json();
-
-        if (res.ok && data.success) {
-          localStorage.setItem('asset_token', data.token);
-          localStorage.setItem('asset_user', JSON.stringify(data.user));
-          alertBox.className = 'form-alert success';
-          alertBox.innerText = `Login successful! Welcome, ${data.user.name}. Redirecting to the tactical dashboard...`;
-          setTimeout(() => {
-            window.location.href = '/admin';
-          }, 1200);
-        } else {
-          alertBox.className = 'form-alert error';
-          alertBox.innerText = data.message || 'Login failed.';
+      // Live node count from the public status endpoint (aggregate only, no measurements)
+      fetch('/api/public/status').then(function (r) { return r.json(); }).then(function (d) {
+        if (d && typeof d.nodesOnline === 'number') {
+          document.getElementById('liveNodes').textContent = d.nodesOnline;
         }
-      } catch (err) {
-        alertBox.className = 'form-alert error';
-        alertBox.innerText = 'Could not connect to the server: ' + err.message;
-      }
-    }
-
-    async function handleRegister(e) {
-      e.preventDefault();
-      const name = document.getElementById('regName').value;
-      const email = document.getElementById('regEmail').value;
-      const phone = document.getElementById('regPhone').value;
-      const password = document.getElementById('regPassword').value;
-      const alertBox = document.getElementById('authAlert');
-
-      try {
-        const res = await fetch('/api/auth/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, phone, password })
-        });
-        const data = await res.json();
-
-        if (res.ok && data.success) {
-          localStorage.setItem('asset_token', data.token);
-          localStorage.setItem('asset_user', JSON.stringify(data.user));
-          alertBox.className = 'form-alert success';
-          alertBox.innerText = 'Registration complete! Redirecting to the tactical dashboard...';
-          setTimeout(() => {
-            window.location.href = '/admin';
-          }, 1200);
-        } else {
-          alertBox.className = 'form-alert error';
-          alertBox.innerText = data.message || 'Registration failed.';
-        }
-      } catch (err) {
-        alertBox.className = 'form-alert error';
-        alertBox.innerText = 'Could not connect to the server: ' + err.message;
-      }
-    }
+      }).catch(function () { });
+    })();
   </script>
 </body>
 </html>
