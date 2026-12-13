@@ -1,0 +1,43 @@
+NOTICE file for ASSET (asset-early-warning-system)
+
+Copyright 2026 Muhammedşah Fidan
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes the following third-party components. Each component
+remains under its own license; the notice below is provided for attribution.
+
+=== Backend (Node.js) ===
+
+express                         MIT
+mongoose                        MIT
+socket.io / socket.io-client    MIT
+serialport                       MIT
+@serialport/parser-readline      MIT
+winston                         MIT
+dotenv                          BSD-2-Clause
+helmet                          MIT
+express-rate-limit              MIT
+cors                            MIT
+jsonwebtoken                    MIT
+bcryptjs                        MIT
+uuid                            MIT
+morgan                          MIT
+redis (node-redis)              MIT
+firebase-admin                  Apache-2.0
+nodemon (development)           MIT
+
+=== Firmware / embedded ===
+
+Arduino-ESP32 core               LGPL-2.1 (with exceptions)
+ESP-IDF                         Apache-2.0 (mixed components)
+Deneyap Kart board package      as published by Deneyap Teknoloji
+DHT sensor library              MIT
+mbedTLS                         Apache-2.0
+
+=== Frontend (CDN) ===
+
+Leaflet                         BSD-2-Clause
+Chart.js                        MIT
+
+Full license texts are available in each dependency's distribution.
