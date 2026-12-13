@@ -1640,9 +1640,9 @@
 
           <div class="config-field">
             <label for="inputCooldown"><span>Yangın Bekleme Süresi (sn)</span><span class="val"
-                id="valCooldown">180</span></label>
-            <input type="number" id="inputCooldown" min="30" max="600" step="30" value="180">
-            <span class="hint">Bir alarmdan sonra yeni yangın alarmı için beklenecek süre.</span>
+                id="valCooldown">45</span></label>
+            <input type="number" id="inputCooldown" min="15" max="600" step="15" value="45">
+            <span class="hint">Bir alarmdan sonra yeni yangın alarmı için beklenecek süre. Alarmın normale dönmesi de bu sürenin sonunda gerçekleşir.</span>
           </div>
 
           <div class="form-actions">
@@ -1789,7 +1789,7 @@
       heatRateThresholdCPerSec: 0.15,
       humidityDropThresholdPct: 5,
       minNodesForFire: 2,
-      cooldownSeconds: 180,
+      cooldownSeconds: 45,
     };
 
     // Session event log (no persistent records; live socket events only).
@@ -2598,7 +2598,7 @@
       const prevLabel = submitBtn.innerText;
       keyVerifying = true;
       submitBtn.disabled = true;
-      submitBtn.innerText = 'Verifying…';
+      submitBtn.innerText = 'Doğrulanıyor…';
       $('keyModalInput').readOnly = true;
       try {
         const v = await verifyKeyOnServer(val);
@@ -2805,15 +2805,15 @@
       const banner = $('alertBanner');
       banner.className = `on severity-${severity}`;
       $('alertBannerTitle').innerText = severity === 'fire'
-        ? 'Fire confirmed'
-        : 'Suspicious heat/smoke warning';
-      $('alertBannerSub').innerText = alert.message || 'Consensus reached.';
+        ? 'YANGIN DOĞRULANDI'
+        : 'Şüpheli ısı/duman uyarısı';
+      $('alertBannerSub').innerText = alert.message || 'Konsensüs sağlandı.';
       const metaBits = [];
       if (alert.zoneId) metaBits.push(String(alert.zoneId).toUpperCase());
       if (Array.isArray(alert.triggeringDeviceIds) && alert.triggeringDeviceIds.length > 0) {
         metaBits.push(`Node ${alert.triggeringDeviceIds.join(', ')}`);
       }
-      if (alert.cooldownSeconds) metaBits.push(`Cooldown ${alert.cooldownSeconds} s`);
+      if (alert.cooldownSeconds) metaBits.push(`Bekleme ${alert.cooldownSeconds} sn`);
       $('alertBannerMeta').innerText = metaBits.join(' • ');
     }
 
@@ -3042,7 +3042,7 @@
       $('inputHeat').value = currentConfig.heatRateThresholdCPerSec ?? 0.15;
       $('inputHumidity').value = currentConfig.humidityDropThresholdPct ?? 5;
       $('inputMinNodes').value = currentConfig.minNodesForFire ?? 2;
-      $('inputCooldown').value = currentConfig.cooldownSeconds ?? 180;
+      $('inputCooldown').value = currentConfig.cooldownSeconds ?? 45;
       refreshValLabels();
     }
 
