@@ -69,6 +69,8 @@ hardware validation are still required before operational use.
 ### Changed
 
 - Admin refreshes the overview every 3 seconds as a fallback to WebSocket updates.
+- Fire cooldown lowered to 45 s so a demo alarm clears shortly after the smoke ends
+  (the cooldown input in Maintenance now accepts 15 s steps).
 - Local `.env` secrets rotated (not committed).
 
 ### Open
