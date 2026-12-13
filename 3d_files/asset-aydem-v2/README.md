@@ -6,11 +6,12 @@ Editable source CAD files (OpenSCAD). All dimensions are in **mm**.
 
 | File | Description | Status |
 |---|---|---|
-| `asset_node_enclosure_v2.scad` | Node enclosure: base + lid (`part = both/base/lid`) | **DRAFT** — dimensions marked as ASSUMPTIONS are present (see table) |
-| `asset_node_enclosure_v2_base.stl` | Base STL export (OpenSCAD 2021.01, bbox 145×85×44.5) | DRAFT alongside its source |
-| `asset_node_enclosure_v2_lid.stl` | Lid STL export (bbox 145×85×2.5) | DRAFT alongside its source |
-| `asset_hub_enclosure_v2.scad` | Hub enclosure: parametric framework + USB-C opening | **DRAFT — NO STL GENERATED** (no verified dimensions) |
-| v1 reference: `../asset-aydem-v1/` | v1 enclosure (`.scad` + `.stl`) | Reference for form/presentation only |
+| `../archive/asset-aydem-v2/asset_node_enclosure_v2.scad` | Superseded v2 node enclosure draft | Archived; not the current Node design |
+| `../archive/asset-aydem-v2/asset_node_enclosure_v2_base.stl` | Superseded v2 base export | Archived; do not print as the current enclosure |
+| `../archive/asset-aydem-v2/asset_node_enclosure_v2_lid.stl` | Superseded v2 lid export | Archived; do not print as the current enclosure |
+| `../archive/asset-aydem-v2/asset_hub_enclosure_v2.scad` | Historical Hub draft | Archived; Hub remains outside the current scope |
+| Current Node v1: `../node-v1/` | Parametric Node v1 enclosure, STL/STEP and validation notes | Check assumptions in `DESIGN_NOTES.md` before fabrication |
+| v1 capsule: `../archive/asset-aydem-v1/` | Earlier enclosure (`.scad` + `.stl`) | Archived reference only |
 
 ## Assumptions (measure these before manufacturing)
 
@@ -31,8 +32,8 @@ Editable source CAD files (OpenSCAD). All dimensions are in **mm**.
 ## Verified details (documentation + firmware, high confidence)
 
 - MCU: Deneyap Kart 1A v2 (ESP32-S3, Type-C) — `docs/PROJECT_HANDOVER.md` §4.1
-- MQ-2 → A0 (10k:10k divider, ×2 compensation), DHT11 → D4, IRF5210 → D1 active-low — `iot/asset_node_ble.ino`
-- Active buzzer + 5 mm LED on the IRF5210 drain — BOM in `docs/ASSET_2.0_PINOUT.md`
+- MQ-2 → A0 (10k:10k divider, ×2 compensation), DHT11 → D4, LED+buzzer → D1 active-LOW — `iot/asset_node_ble/asset_node_ble.ino`
+- Active buzzer + 5 mm LED directly between 3.3 V and D1 (no MOSFET) — BOM in `docs/ASSET_2.0_PINOUT.md`
 
 ## v2 ↔ v1 change log
 
@@ -42,11 +43,11 @@ Editable source CAD files (OpenSCAD). All dimensions are in **mm**.
   was reorganized: front bay = board + MQ-2 (front-wall ventilation); rear bay = WAGO (left) + 18650 (right).
 - Lid: a **DHT11 grille opening** was added (assumed dimensions); the **buzzer hole** is parametric but disabled by default.
 - End walls were retained on the battery holder to prevent the cell from sliding.
-- To regenerate: `openscad -o base.stl -D 'part="base"' asset_node_enclosure_v2.scad`, etc.
+- Historical v2 files were moved to `../archive/asset-aydem-v2/`; this directory now points to the current Node v1 design.
 
 ## Summary of dimension sources
 
 The three repository documents (`docs/ASSET_2.0_PINOUT*.md`, `docs/PROJECT_HANDOVER.md`)
 do **not include** enclosure outer dimensions or hole diameters; therefore, the v2 sources are marked
-as parametric DRAFTS. The source of each parameter is documented in the headers of
-`asset_node_enclosure_v2.scad` and in the assumptions table above.
+as parametric DRAFTS. The source of each historical parameter is documented in the archived
+source `../archive/asset-aydem-v2/asset_node_enclosure_v2.scad` and in the assumptions table above.
