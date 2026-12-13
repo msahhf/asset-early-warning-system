@@ -3325,7 +3325,8 @@
         updateNodeMarker(id, nodesData[id]);
         renderNodeList();
         flashNodeRow(id);
-        if (selectedDeviceId === id) updateChartForNode(id);
+        updateChartForNode();
+        updateAverages();
       });
 
       socket.on('device_status', (statusData) => {
