@@ -1,5 +1,12 @@
 # ASSET 2.1 — BLE Forest-Fire Early-Warning System
 
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![CI](https://github.com/msahhf/asset-early-warning-system/actions/workflows/ci.yml/badge.svg)](https://github.com/msahhf/asset-early-warning-system/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/msahhf/asset-early-warning-system?sort=semver)](https://github.com/msahhf/asset-early-warning-system/releases/latest)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D20-339933.svg)](backend/package.json)
+[![Platform](https://img.shields.io/badge/platform-ESP32%20%7C%20Linux-informational.svg)](#hardware)
+[![Status](https://img.shields.io/badge/status-prototype-orange.svg)](#known-limitations)
+
 ASSET is an early-warning prototype that collects smoke, temperature, and humidity readings from outdoor sensor nodes over Bluetooth Low Energy (BLE). A hub forwards the readings to a local PC backend, where a sensor-fusion service evaluates fire conditions and sends real-time updates to the protected admin dashboard and the public status portal.
 
 > **Project status:** Prototype. Field calibration and hardware validation are still required before operational use. See [Known limitations](#known-limitations).
@@ -24,6 +31,18 @@ flowchart LR
 - **Backend** (`backend/`): Express API, MongoDB persistence, optional Redis cache, sensor fusion and alert handling, and Socket.IO event delivery.
 - **Admin dashboard** (`backend/public/admin.html`): Authenticated node monitoring, alert, and threshold-management interface.
 - **Public portal** (`backend/public/index.html`): Displays a limited fire-status summary. It does not receive node identifiers or sensor measurements.
+
+## Components
+
+| Component | Path | Technology | Responsibility |
+| --- | --- | --- | --- |
+| Sensor nodes | `iot/asset_node_ble/`, `iot/asset_node2_ble/` | C++ / Arduino (ESP32) | MQ-2 + DHT11 sampling, local LED/buzzer alarm, authenticated BLE beacon |
+| BLE hub | `iot/asset_hub_ble/` | C++ / Arduino (ESP32) | BLE central scan, HMAC verification, replay protection, USB-serial output |
+| PC bridge | `backend/bridge/bridge.js` | Node.js | Serial parsing, auth/CRC checks, reconnect and queueing, HTTP ingest |
+| Backend API | `backend/` | Express 5 / Mongoose 9 | Ingest, sensor fusion, zone consensus, thresholds, Socket.IO |
+| Dashboard | `backend/public/admin.html` | Leaflet / Chart.js | Authenticated monitoring and threshold calibration |
+| Public portal | `backend/public/index.html` | HTML | Limited public fire status |
+| Control script | `asset-control.sh` | Bash | Start/stop backend + bridge, hub detection |
 
 ## Hardware
 
@@ -145,10 +164,13 @@ assetaydem/
 
 - [`docs/ASSET_2.0_PINOUT.md`](docs/ASSET_2.0_PINOUT.md) and [`docs/ASSET_2.0_PINOUT_V2.md`](docs/ASSET_2.0_PINOUT_V2.md) — hardware pinout and wiring references.
 - [`docs/PROJECT_HANDOVER.md`](docs/PROJECT_HANDOVER.md) — project handover and history.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — development setup, firmware builds and PR checks.
+- [`SECURITY.md`](SECURITY.md) — responsible disclosure and secret management.
+- [`CHANGELOG.md`](CHANGELOG.md) — release history.
 
 ## Releases
 
-No GitHub release has been published yet. The proposed first release version is `v2.1.0`; release tags and artifacts have not been created.
+See the [latest release](https://github.com/msahhf/asset-early-warning-system/releases/latest) and [`CHANGELOG.md`](CHANGELOG.md). The first public source release is `v2.1.0`.
 
 ## License
 
