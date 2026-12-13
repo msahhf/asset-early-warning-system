@@ -1449,8 +1449,8 @@
         <span class="val" id="lastDataFreshness">—</span>
       </div>
       <div class="status-pill" id="pillConsensus">
-        <span>Consensus:</span>
-        <span class="val" id="consensusStatusText" style="color: var(--c-safe);">SAFE</span>
+        <span>Durum:</span>
+        <span class="val" id="consensusStatusText" style="color: var(--c-safe);">GÜVENLİ</span>
       </div>
     </div>
 
@@ -1499,9 +1499,9 @@
             <span class="m-sub" id="metricNodesSub">of 2</span>
           </div>
           <div class="metric-card m-span">
-            <span class="m-lbl">Consensus</span>
-            <span class="m-num" id="metricConsensus" style="color: var(--c-safe);">SAFE</span>
-            <span class="m-sub">sensor fusion + zone consensus</span>
+            <span class="m-lbl">Durum</span>
+            <span class="m-num" id="metricConsensus" style="color: var(--c-safe);">GÜVENLİ</span>
+            <span class="m-sub">sensör füzyonu + zon konsensüsü</span>
           </div>
         </div>
         <div class="panel-card">
@@ -1841,8 +1841,11 @@
     }
 
     function setConsensus(text, color) {
-      $('consensusStatusText').innerText = text;
+      const label = text === 'FIRE' ? 'YANGIN' : text === 'WARNING' ? 'UYARI' : 'GÜVENLİ';
+      $('consensusStatusText').innerText = label;
       $('consensusStatusText').style.color = color;
+      const m = document.getElementById('metricConsensus');
+      if (m) { m.innerText = label; m.style.color = color; }
     }
 
     // ── 1. Map Initialization ──
@@ -2114,10 +2117,9 @@
       setTxt('metricNodesOnline', online.length + ' / ' + ids.length);
       const consensusEl = document.getElementById('metricConsensus');
       const consensusTxt = document.getElementById('consensusStatusText');
-      if (consensusEl) {
-        const val = consensusTxt ? consensusTxt.textContent : 'SAFE';
-        consensusEl.textContent = val;
-        consensusEl.style.color = val === 'FIRE' ? '#b43e35' : (val === 'WARNING' ? '#a86612' : '#1e8a54');
+      if (consensusEl && consensusTxt) {
+        consensusEl.textContent = consensusTxt.textContent;
+        consensusEl.style.color = consensusTxt.style.color || '#1e8a54';
       }
     }
 
@@ -2710,6 +2712,30 @@
           renderBaseMarker();
         }
 
+        // Seed the Events view with persisted alert history (fires/warnings that
+        // were recorded server-side), merging without duplicating live events.
+        if (Array.isArray(data.recentAlerts) && data.recentAlerts.length > 0) {
+          const seen = new Set(eventLog.map((e) => `${e.t ? new Date(e.t).getTime() : 0}|${e.message || ''}`));
+          data.recentAlerts.forEach((a) => {
+            const t = new Date(a.createdAt || Date.now());
+            const key = `${t.getTime()}|${a.message || ''}`;
+            if (seen.has(key)) return;
+            seen.add(key);
+            eventLog.push({
+              t,
+              type: a.severity === 'fire' ? 'fire' : 'warning',
+              severity: a.severity,
+              zone: a.zoneId,
+              deviceIds: a.triggeringDeviceIds || [],
+              message: a.message || '',
+              resolved: !!a.resolved,
+            });
+          });
+          eventLog.sort((x, y) => new Date(y.t || 0) - new Date(x.t || 0));
+          if (eventLog.length > 200) eventLog.length = 200;
+          renderEvents();
+        }
+
         totalNodes = data.nodes?.length || 2;
 
         if (data.hangarCoordinates) {
@@ -2762,6 +2788,7 @@
         updateFreshnessLabel();
 
         renderNodeList();
+        updateHeaderStats();
         updateChartForNode(selectedDeviceId);
 
         lastActiveAlerts = data.activeAlerts || [];
@@ -2963,25 +2990,37 @@
     // ── 10. Simulation ──
     async function triggerScenario(scenarioName) {
       const simResult = $('simResult');
-      try {
-        const res = await adminFetch('/api/sensors/simulate-scenario', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ scenario: scenarioName }),
-        });
-        if (!res) { simResult.classList.remove('on'); return; }
-        const d = await res.json();
-        if (d.success) {
-          simResult.innerText = d.message;
-          simResult.classList.add('on');
-          if (scenarioName !== 'normal') toast('info', 'Scenario applied — check the Monitor view.');
-        } else {
-          simResult.innerText = `Could not apply scenario: ${d.message || res.status}`;
-          simResult.classList.add('on');
-        }
-      } catch (err) {
-        toast('error', 'Scenario request failed: ' + err.message);
+      // Maintenance scenarios are TEMPORARY UI demos: they never call the
+      // backend, never persist data, and never change the real node state.
+      const ids = Object.keys(nodesData).filter((id) => nodesData[id]);
+      const zone = 'zone-alpha';
+      if (scenarioName === 'normal') {
+        ids.forEach((id) => { nodesData[id].status = 'online'; });
+        setConsensus('SAFE', 'var(--c-safe)');
+        $('pillConsensus').classList.remove('danger');
+        hideBanner();
+        pushEvent({ type: 'resolved', severity: 'safe', zone, deviceIds: [], message: 'Demo: normal duruma dönüldü (geçici)' });
+        simResult.innerText = "Demo: tüm node'lar normal. Kalıcı veri değişmedi.";
+      } else if (scenarioName === 'single_warning') {
+        if (nodesData['1']) nodesData['1'].status = 'warning';
+        setConsensus('WARNING', 'var(--c-warn)');
+        $('pillConsensus').classList.remove('danger');
+        pushEvent({ type: 'warning', severity: 'warning', zone, deviceIds: ['1'], message: 'Demo: Node #1 uyarı (tek node, konsensüs yok)' });
+        simResult.innerText = 'Demo: Node #1 UYARI. Tek node olduğu için yangın yok. Kalıcı veri değişmedi.';
+      } else if (scenarioName === 'consensus_fire') {
+        ['1', '2'].forEach((id) => { if (nodesData[id]) nodesData[id].status = 'fire'; });
+        setConsensus('FIRE', 'var(--c-danger)');
+        $('pillConsensus').classList.add('danger');
+        showBanner({ zoneId: zone, message: '🚨 YANGIN ALARMI (Demo): Node #1 + Node #2 konsensüsü', triggeringDeviceIds: ['1', '2'] }, 'fire');
+        pushEvent({ type: 'fire', severity: 'fire', zone, deviceIds: ['1', '2'], message: 'Demo: iki node konsensüsü → yangın' });
+        simResult.innerText = 'Demo: konsensüs YANGIN (2 node). Kalıcı veri değişmedi.';
+      } else {
+        simResult.innerText = 'Bilinmeyen senaryo.';
       }
+      simResult.classList.add('on');
+      ids.forEach((id) => { updateNodeMarker(id, nodesData[id]); });
+      updateAverages();
+      renderNodeList();
     }
 
     function resetSystemState() {
