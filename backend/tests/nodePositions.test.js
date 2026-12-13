@@ -27,14 +27,19 @@ function mockRes() {
 }
 
 describe("unverified device locations", () => {
-  it("does not assign fallback coordinates to nodes 1 through 5", () => {
-    for (const id of ["1", "2", "3", "4", "5"]) {
+  it("configures the two deployed nodes and leaves removed nodes unassigned", () => {
+    for (const id of ["1", "2"]) {
       const position = positionConfig.getNodePosition(id);
       assert.equal(position.lat, null, `node ${id} latitude should be unassigned`);
       assert.equal(position.lng, null, `node ${id} longitude should be unassigned`);
       assert.ok(position.name);
       assert.ok(position.zoneId);
     }
+
+    // Nodes 3-5 are not part of the deployment (two nodes + one hub).
+    const removed = positionConfig.getNodePosition("3");
+    assert.equal(removed.zoneId, "unassigned");
+    assert.equal(removed.lat, null);
   });
 
   it("hides legacy fallback coordinates unless a user verified them", () => {
