@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="tr">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,10 +9,14 @@
   <!-- Google Fonts: Inter & JetBrains Mono (preconnect for caching) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
 
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
@@ -75,8 +80,14 @@
       --chart-tick: #5b6a61;
       --chart-fill: rgba(180, 62, 53, 0.08);
 
-      --sp-1: 4px; --sp-2: 8px; --sp-3: 16px; --sp-4: 24px; --sp-5: 32px;
-      --radius-s: 6px; --radius-m: 10px; --radius-l: 14px;
+      --sp-1: 4px;
+      --sp-2: 8px;
+      --sp-3: 16px;
+      --sp-4: 24px;
+      --sp-5: 32px;
+      --radius-s: 6px;
+      --radius-m: 10px;
+      --radius-l: 14px;
       --font-body: 'Inter', -apple-system, sans-serif;
       --font-mono: 'JetBrains Mono', monospace;
       --side-w: 400px;
@@ -143,7 +154,11 @@
       --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
     body {
       background-color: var(--bg-base);
@@ -167,79 +182,186 @@
       background: var(--bg-surface);
       border-bottom: 1px solid var(--border-subtle);
       box-shadow: var(--shadow-sm);
-      padding: 0 var(--sp-4);
+      padding: 0 var(--sp-3);
       display: flex;
       align-items: center;
-      gap: var(--sp-4);
+      gap: var(--sp-2);
       height: 56px;
       flex-shrink: 0;
       z-index: 900;
     }
 
-    .brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
     .brand-logo {
-      width: 30px; height: 30px;
+      width: 30px;
+      height: 30px;
       background: linear-gradient(135deg, #ef4444 0%, #f97316 100%);
       border-radius: 8px;
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 14px; color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+      color: #fff;
     }
-    .brand-name { font-size: 14px; font-weight: 700; letter-spacing: -0.2px; white-space: nowrap; }
+
+    .brand-name {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      white-space: nowrap;
+    }
+
     .brand-tag {
-      font-family: var(--font-mono); font-size: 10px; font-weight: 600;
-      padding: 2px 7px; border-radius: var(--radius-s);
-      color: var(--text-muted); border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: var(--radius-s);
+      color: var(--text-muted);
+      border: 1px solid var(--border-subtle);
     }
 
     /* Sekmeler */
     nav.view-tabs {
-      display: flex; gap: 4px; flex: 1; justify-content: center;
+      display: flex;
+      gap: 4px;
+      flex: 1;
+      justify-content: center;
     }
+
     .view-tab {
-      font-family: var(--font-body); font-size: 13px; font-weight: 600;
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 600;
       color: var(--text-secondary);
-      background: transparent; border: 1px solid transparent;
-      padding: 7px 16px; border-radius: var(--radius-m);
-      cursor: pointer; transition: background 0.15s, color 0.15s;
+      background: transparent;
+      border: 1px solid transparent;
+      padding: 6px 12px;
+      border-radius: var(--radius-m);
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
       white-space: nowrap;
     }
-    .view-tab:hover { background: var(--hover-wash); color: var(--text-primary); }
+
+    .view-tab:hover {
+      background: var(--hover-wash);
+      color: var(--text-primary);
+    }
+
     .view-tab[aria-selected="true"] {
       background: var(--bg-surface-elevated);
       color: var(--text-primary);
       border-color: var(--border-bright);
     }
 
-    .header-status { display: flex; align-items: center; gap: var(--sp-2); flex-shrink: 0; font-family: var(--font-mono); font-size: 11px; }
-    .status-pill {
-      display: flex; align-items: center; gap: 8px;
-      padding: 5px 12px; border-radius: 20px;
-      background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle);
-      color: var(--text-secondary); white-space: nowrap;
+    .header-status {
+      display: flex;
+      align-items: center;
+      gap: var(--sp-2);
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+      font-size: 11px;
     }
-    .status-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-offline); flex-shrink: 0; box-shadow: 0 0 0 1.5px var(--bg-surface); }
-    .status-pill .val { color: var(--text-primary); font-weight: 600; }
-    .status-pill.danger { border-color: var(--c-danger-line); background: var(--c-danger-soft); }
-    .status-pill.danger .val { color: var(--c-danger-ink); }
 
-    .header-actions { display: flex; gap: var(--sp-2); flex-shrink: 0; }
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .status-pill .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--c-offline);
+      flex-shrink: 0;
+      box-shadow: 0 0 0 1.5px var(--bg-surface);
+    }
+
+    .status-pill .val {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .status-pill.danger {
+      border-color: var(--c-danger-line);
+      background: var(--c-danger-soft);
+    }
+
+    .status-pill.danger .val {
+      color: var(--c-danger-ink);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: var(--sp-2);
+      flex-shrink: 0;
+    }
 
     /* Butonlar */
     .btn {
-      font-family: var(--font-body); font-size: 12px; font-weight: 600;
-      padding: 7px 14px; border-radius: 8px; cursor: pointer;
+      font-family: var(--font-body);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
       border: 1px solid var(--border-subtle);
-      background: var(--bg-surface-elevated); color: var(--text-primary);
+      background: var(--bg-surface-elevated);
+      color: var(--text-primary);
       transition: background 0.15s, border-color 0.15s;
     }
-    .btn:hover { background: var(--btn-hover-bg); border-color: var(--border-bright); }
-    .btn-secondary { background: var(--bg-surface-elevated); }
-    .btn-secondary:hover { background: var(--btn-hover-bg); }
-    .btn-quiet { background: transparent; color: var(--text-secondary); }
-    .btn-danger { background: var(--c-danger-soft); color: var(--c-danger); border-color: var(--c-danger-line); }
-    .btn-danger:hover { background: var(--btn-danger-hover-bg); }
-    .btn-primary { background: var(--c-cyber); color: var(--btn-primary-ink); border-color: transparent; }
-    .btn-primary:hover { background: var(--c-cyber-hover); }
+
+    .btn:hover {
+      background: var(--btn-hover-bg);
+      border-color: var(--border-bright);
+    }
+
+    .btn-secondary {
+      background: var(--bg-surface-elevated);
+    }
+
+    .btn-secondary:hover {
+      background: var(--btn-hover-bg);
+    }
+
+    .btn-quiet {
+      background: transparent;
+      color: var(--text-secondary);
+    }
+
+    .btn-danger {
+      background: var(--c-danger-soft);
+      color: var(--c-danger);
+      border-color: var(--c-danger-line);
+    }
+
+    .btn-danger:hover {
+      background: var(--btn-danger-hover-bg);
+    }
+
+    .btn-primary {
+      background: var(--c-cyber);
+      color: var(--btn-primary-ink);
+      border-color: transparent;
+    }
+
+    .btn-primary:hover {
+      background: var(--c-cyber-hover);
+    }
 
     /* ── 3. ALARM BANNER (full width below the header on every view) ── */
     #alertBanner {
@@ -250,34 +372,77 @@
       border-left: 3px solid transparent;
       flex-shrink: 0;
     }
+
     #alertBanner.on {
       display: flex;
     }
+
     #alertBanner.severity-fire {
       background: var(--c-danger-soft);
       border-left-color: var(--c-danger);
       color: var(--c-danger-ink);
       animation: bannerPulse 1.6s ease-in-out infinite;
     }
+
     #alertBanner.severity-warning {
       background: var(--c-warn-soft);
       border-left-color: var(--c-warn);
       color: var(--banner-warn-ink);
     }
-    #alertBanner .banner-title { font-size: 15px; font-weight: 700; }
-    #alertBanner.severity-fire .banner-title { font-size: 16px; }
-    #alertBanner .banner-sub { font-size: 12px; opacity: 0.85; margin-top: 2px; color: inherit; }
+
+    #alertBanner .banner-title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    #alertBanner.severity-fire .banner-title {
+      font-size: 16px;
+    }
+
+    #alertBanner .banner-sub {
+      font-size: 12px;
+      opacity: 0.85;
+      margin-top: 2px;
+      color: inherit;
+    }
+
     #alertBanner .banner-meta {
-      font-family: var(--font-mono); font-size: 11px;
-      color: var(--text-secondary); margin-left: auto; text-align: right;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-left: auto;
+      text-align: right;
       white-space: nowrap;
     }
-    @keyframes bannerPulse { 0%,100% { background-color: var(--banner-fire-bg); } 50% { background-color: var(--banner-fire-pulse); } }
+
+    @keyframes bannerPulse {
+
+      0%,
+      100% {
+        background-color: var(--banner-fire-bg);
+      }
+
+      50% {
+        background-color: var(--banner-fire-pulse);
+      }
+    }
 
     /* ── 4. VIEWS ── */
-    main { flex: 1; min-height: 0; display: flex; }
-    .view { display: none; flex: 1; min-height: 0; }
-    .view.active-view { display: flex; }
+    main {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+    }
+
+    .view {
+      display: none;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .view.active-view {
+      display: flex;
+    }
 
     .panel-card {
       background: var(--bg-surface);
@@ -285,38 +450,83 @@
       border-radius: var(--radius-l);
       padding: var(--sp-3);
       box-shadow: var(--shadow-sm);
-      display: flex; flex-direction: column; gap: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
       min-height: 0;
     }
-    .panel-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .panel-header h3 {
-      font-size: 11px; font-weight: 600; text-transform: uppercase;
-      letter-spacing: 0.06em; color: var(--text-secondary);
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
     }
-    .panel-note { font-size: 11px; color: var(--text-muted); }
+
+    .panel-header h3 {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+    }
+
+    .panel-note {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
 
     /**** 4a. MONITOR ****/
-    #view-monitor { display: none; gap: var(--sp-3); padding: var(--sp-3); }
-    #view-monitor.active-view { display: grid; grid-template-columns: minmax(0, 1fr) 8px var(--side-w, 400px); }
+    #view-monitor {
+      display: none;
+      gap: var(--sp-3);
+      padding: var(--sp-3);
+    }
+
+    #view-monitor.active-view {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 8px var(--side-w, 400px);
+    }
 
     /* Draggable side-panel resize handle */
     .side-divider {
       align-self: stretch;
       background: transparent;
-      border: 0; padding: 0; margin: 0;
+      border: 0;
+      padding: 0;
+      margin: 0;
       cursor: col-resize;
       position: relative;
       touch-action: none;
       min-width: 8px;
     }
+
     .side-divider::after {
-      content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 2px;
-      background: var(--border-subtle); border-radius: 2px;
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 3px;
+      width: 2px;
+      background: var(--border-subtle);
+      border-radius: 2px;
       transition: background 0.15s;
     }
-    .side-divider:hover::after, .side-divider.dragging::after { background: var(--c-cyber); }
-    .side-divider:focus-visible { outline: 2px solid var(--c-cyber); outline-offset: -2px; }
-    body.panel-resizing { cursor: col-resize; user-select: none; }
+
+    .side-divider:hover::after,
+    .side-divider.dragging::after {
+      background: var(--c-cyber);
+    }
+
+    .side-divider:focus-visible {
+      outline: 2px solid var(--c-cyber);
+      outline-offset: -2px;
+    }
+
+    body.panel-resizing {
+      cursor: col-resize;
+      user-select: none;
+    }
 
     .map-wrap {
       position: relative;
@@ -326,43 +536,114 @@
       overflow: hidden;
       min-height: 0;
     }
-    #tacticalMap { width: 100%; height: 100%; background: var(--map-placeholder); }
+
+    #tacticalMap {
+      width: 100%;
+      height: 100%;
+      background: var(--map-placeholder);
+    }
 
     .map-chip {
-      position: absolute; top: var(--sp-3); left: var(--sp-3); z-index: 500;
+      position: absolute;
+      top: var(--sp-3);
+      left: var(--sp-3);
+      z-index: 500;
       background: var(--chip-bg);
       border: 1px solid var(--border-subtle);
       box-shadow: var(--shadow-sm);
-      padding: 8px 14px; border-radius: var(--radius-m);
-      display: flex; gap: 16px; align-items: center;
-      font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary);
+      padding: 8px 14px;
+      border-radius: var(--radius-m);
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
       max-width: calc(100% - 60px);
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .map-chip b { color: var(--text-primary); font-weight: 600; }
+
+    .map-chip b {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
 
     .drone-chip {
-      position: absolute; bottom: var(--sp-3); left: var(--sp-3); z-index: 500;
+      position: absolute;
+      bottom: var(--sp-3);
+      left: var(--sp-3);
+      z-index: 500;
       background: var(--chip-bg-strong);
       border: 1px solid var(--c-cyber-line);
       box-shadow: var(--shadow-sm);
-      padding: 10px 14px; border-radius: var(--radius-m);
-      display: none; gap: var(--sp-4); align-items: center;
+      padding: 10px 14px;
+      border-radius: var(--radius-m);
+      display: none;
+      gap: var(--sp-4);
+      align-items: center;
       font-family: var(--font-mono);
     }
-    .drone-chip.on { display: flex; }
-    .drone-chip .lbl { color: var(--text-muted); font-size: 9px; text-transform: uppercase; display: block; }
-    .drone-chip .val { color: var(--text-primary); font-weight: 600; font-size: 12px; }
-    .drone-chip .state { color: var(--c-cyber); font-weight: 700; font-size: 11px; border-right: 1px solid var(--c-cyber-line-soft); padding-right: 12px; }
 
-    .monitor-side { display: flex; flex-direction: column; gap: var(--sp-3); overflow-y: auto; min-height: 0; padding-right: 2px; }
-    .monitor-side::-webkit-scrollbar { width: 4px; }
-    .monitor-side::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 4px; }
+    .drone-chip.on {
+      display: flex;
+    }
 
-    .chart-container { height: 210px; position: relative; }
+    .drone-chip .lbl {
+      color: var(--text-muted);
+      font-size: 9px;
+      text-transform: uppercase;
+      display: block;
+    }
 
-    .node-list { display: flex; flex-direction: column; gap: var(--sp-2); }
-    .node-row { display: flex; align-items: center; justify-content: space-between;
+    .drone-chip .val {
+      color: var(--text-primary);
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    .drone-chip .state {
+      color: var(--c-cyber);
+      font-weight: 700;
+      font-size: 11px;
+      border-right: 1px solid var(--c-cyber-line-soft);
+      padding-right: 12px;
+    }
+
+    .monitor-side {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-3);
+      overflow-y: auto;
+      min-height: 0;
+      padding-right: 2px;
+    }
+
+    .monitor-side::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .monitor-side::-webkit-scrollbar-thumb {
+      background: var(--border-bright);
+      border-radius: 4px;
+    }
+
+    .chart-container {
+      height: 210px;
+      position: relative;
+    }
+
+    .node-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-2);
+    }
+
+    .node-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
       gap: var(--sp-2);
       row-gap: 4px;
       flex-wrap: wrap;
@@ -370,150 +651,529 @@
       background: var(--bg-surface-elevated);
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-m);
-      font-family: var(--font-mono); font-size: 11px;
+      font-family: var(--font-mono);
+      font-size: 11px;
       cursor: pointer;
       transition: border-color 0.15s, background 0.15s;
     }
-    .node-row:hover { border-color: var(--border-bright); }
-    .node-row.selected { border-color: var(--c-cyber); background: var(--accent-wash); }
-    .node-id-badge { display: flex; align-items: center; gap: 8px; font-weight: 700; min-width: 0; }
-    .node-id-badge .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .node-status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 0 2px var(--bg-surface); }
-    .node-status-dot.online { background: var(--c-safe); }
-    .node-status-dot.warning { background: var(--c-warn); }
-    .node-status-dot.fire { background: var(--c-danger); animation: pulseDot 1s infinite; }
-    .node-status-dot.offline { background: var(--c-offline); }
-    @keyframes pulseDot { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.4); opacity: 0.6; } }
-    .node-metrics-inline {
-      display: flex; flex-wrap: wrap; gap: 6px 12px;
-      color: var(--text-secondary);
-      flex: 1; min-width: 0; justify-content: flex-end;
-    }
-    .node-metrics-inline > span { white-space: nowrap; }
-    .node-metrics-inline b { color: var(--text-primary); font-weight: 600; }
-    .metric-lost { color: var(--c-warn); }
-    .source-badge {
-      font-family: var(--font-mono); font-size: 9px; font-weight: 700;
-      padding: 1px 5px; border-radius: 4px;
-      background: var(--c-warn-soft); color: var(--c-warn);
-      border: 1px solid var(--c-warn-line);
-    }
-    .status-text { font-size: 10px; color: var(--text-muted); text-transform: uppercase; }
-    .status-text.warning { color: var(--c-warn); }
-    .status-text.fire { color: var(--c-danger); }
-    .status-text.online { color: var(--c-safe); }
 
-    /**** 4b. EVENTS ****/
-    #view-events, #view-maint {
-      display: none; flex-direction: column; gap: var(--sp-3);
-      padding: var(--sp-3); overflow-y: auto; min-height: 0;
+    .node-row:hover {
+      border-color: var(--border-bright);
     }
-    #view-events.active-view, #view-maint.active-view { display: flex; }
 
-    .evt-grid { display: grid; grid-template-columns: 1fr 380px; gap: var(--sp-3); align-items: start; }
+    .node-row.selected {
+      border-color: var(--c-cyber);
+      background: var(--accent-wash);
+    }
 
-    .filter-row { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
-    .chip {
-      font-size: 11px; font-weight: 600; font-family: var(--font-mono);
-      padding: 4px 12px; border-radius: 14px; cursor: pointer;
-      background: var(--bg-surface-elevated); color: var(--text-secondary);
+    .node-row.state-offline {
+      opacity: 0.62;
+    }
+
+    .node-row.state-degraded {
+      border-left: 3px dashed var(--c-warn);
+    }
+
+    .node-row.flash-update {
+      animation: rowFlash 0.65s ease-out;
+    }
+
+    @keyframes rowFlash {
+      0% {
+        box-shadow: 0 0 0 2px var(--c-cyber-line);
+        background: var(--accent-wash);
+      }
+      100% {
+        box-shadow: none;
+      }
+    }
+
+    @keyframes mapPulse {
+      0% {
+        transform: scale(0.95);
+        opacity: 0.55;
+      }
+      70% {
+        transform: scale(1.75);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(1.75);
+        opacity: 0;
+      }
+    }
+
+    .map-marker-pulse {
+      animation: mapPulse 1.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    .degraded-badge,
+    .unplaced-badge {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+
+    .degraded-badge {
+      background: rgba(168, 102, 18, 0.14);
+      color: var(--c-warn);
+      border: 1px solid rgba(168, 102, 18, 0.35);
+    }
+
+    .unplaced-badge {
+      background: rgba(142, 153, 146, 0.14);
+      color: var(--text-muted);
       border: 1px solid var(--border-subtle);
     }
-    .chip.active-chip { color: var(--text-primary); border-color: var(--border-bright); background: var(--hover-wash-strong); }
 
-    .event-list-sec { display: flex; flex-direction: column; gap: var(--sp-2); max-height: 62vh; overflow-y: auto; }
+    .node-id-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      min-width: 0;
+    }
+
+    .node-id-badge .name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .node-status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: 0 0 0 2px var(--bg-surface);
+    }
+
+    .node-status-dot.online {
+      background: var(--c-safe);
+    }
+
+    .node-status-dot.warning {
+      background: var(--c-warn);
+    }
+
+    .node-status-dot.fire {
+      background: var(--c-danger);
+      animation: pulseDot 1s infinite;
+    }
+
+    .node-status-dot.offline {
+      background: var(--c-offline);
+    }
+
+    @keyframes pulseDot {
+
+      0%,
+      100% {
+        transform: scale(1);
+        opacity: 1;
+      }
+
+      50% {
+        transform: scale(1.4);
+        opacity: 0.6;
+      }
+    }
+
+    .node-metrics-inline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      color: var(--text-secondary);
+      flex: 1;
+      min-width: 0;
+      justify-content: flex-end;
+    }
+
+    .node-metrics-inline>span {
+      white-space: nowrap;
+    }
+
+    .node-metrics-inline b {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .metric-lost {
+      color: var(--c-warn);
+    }
+
+    .source-badge {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--c-warn-soft);
+      color: var(--c-warn);
+      border: 1px solid var(--c-warn-line);
+    }
+
+    .status-text {
+      font-size: 10px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .status-text.warning {
+      color: var(--c-warn);
+    }
+
+    .status-text.fire {
+      color: var(--c-danger);
+    }
+
+    .status-text.online {
+      color: var(--c-safe);
+    }
+
+    /**** 4b. EVENTS ****/
+    #view-events,
+    #view-maint {
+      display: none;
+      flex-direction: column;
+      gap: var(--sp-3);
+      padding: var(--sp-3);
+      overflow-y: auto;
+      min-height: 0;
+    }
+
+    #view-events.active-view,
+    #view-maint.active-view {
+      display: flex;
+    }
+
+    .evt-grid {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: var(--sp-3);
+      align-items: start;
+    }
+
+    .filter-row {
+      display: flex;
+      gap: var(--sp-2);
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      padding: 4px 12px;
+      border-radius: 14px;
+      cursor: pointer;
+      background: var(--bg-surface-elevated);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .chip.active-chip {
+      color: var(--text-primary);
+      border-color: var(--border-bright);
+      background: var(--hover-wash-strong);
+    }
+
+    .event-list-sec {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-2);
+      max-height: 62vh;
+      overflow-y: auto;
+    }
+
     .event-item {
-      display: flex; align-items: center; gap: 10px;
-      padding: 9px 12px; border-radius: var(--radius-m);
-      background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle);
-      cursor: pointer; font-family: var(--font-mono); font-size: 11px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: var(--radius-m);
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      cursor: pointer;
+      font-family: var(--font-mono);
+      font-size: 11px;
       transition: border-color 0.15s;
     }
-    .event-item:hover { border-color: var(--border-bright); }
-    .event-item.selected-ev { border-color: var(--c-cyber); }
-    .event-item .ev-time { color: var(--text-muted); flex-shrink: 0; }
-    .event-item .ev-kind {
-      font-weight: 700; flex-shrink: 0; width: 84px; font-size: 10px;
-      text-transform: uppercase; color: var(--text-secondary);
-    }
-    .event-item.k-fire .ev-kind { color: var(--c-danger); }
-    .event-item.k-warning .ev-kind { color: var(--c-warn); }
-    .event-item.k-resolved .ev-kind { color: var(--c-safe); }
-    .event-item .ev-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); min-width: 0; }
 
-    .counter-row { display: flex; gap: var(--sp-4); font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
-    .counter-row b { color: var(--text-primary); }
+    .event-item:hover {
+      border-color: var(--border-bright);
+    }
+
+    .event-item.selected-ev {
+      border-color: var(--c-cyber);
+    }
+
+    .event-item .ev-time {
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .event-item .ev-kind {
+      font-weight: 700;
+      flex-shrink: 0;
+      width: 84px;
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .event-item.k-fire .ev-kind {
+      color: var(--c-danger);
+    }
+
+    .event-item.k-warning .ev-kind {
+      color: var(--c-warn);
+    }
+
+    .event-item.k-resolved .ev-kind {
+      color: var(--c-safe);
+    }
+
+    .event-item .ev-msg {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text-secondary);
+      min-width: 0;
+    }
+
+    .counter-row {
+      display: flex;
+      gap: var(--sp-4);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .counter-row b {
+      color: var(--text-primary);
+    }
 
     .evt-active-strip {
       border: 1px solid var(--c-danger-edge);
       background: var(--c-danger-soft);
       border-radius: var(--radius-m);
-      padding: 10px 14px; font-size: 12px; color: var(--c-danger-ink);
+      padding: 10px 14px;
+      font-size: 12px;
+      color: var(--c-danger-ink);
       display: none;
     }
-    .evt-active-strip.on { display: block; }
 
-    .detail-rows { display: flex; flex-direction: column; gap: 8px; }
-    .detail-row { display: flex; gap: 10px; font-size: 12px; }
-    .detail-row .k { width: 110px; flex-shrink: 0; color: var(--text-muted); font-size: 11px; text-transform: uppercase; padding-top: 1px; }
-    .detail-row .v { color: var(--text-primary); font-family: var(--font-mono); font-size: 11.5px; word-break: break-word; }
-    .detail-empty { color: var(--text-muted); font-size: 12px; }
+    .evt-active-strip.on {
+      display: block;
+    }
+
+    .detail-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .detail-row {
+      display: flex;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    .detail-row .k {
+      width: 110px;
+      flex-shrink: 0;
+      color: var(--text-muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      padding-top: 1px;
+    }
+
+    .detail-row .v {
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      word-break: break-word;
+    }
+
+    .detail-empty {
+      color: var(--text-muted);
+      font-size: 12px;
+    }
 
     /**** 4c. BAKIM ****/
-    .maint-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--sp-3); align-items: start; }
+    .maint-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: var(--sp-3);
+      align-items: start;
+    }
 
-    .config-field { display: flex; flex-direction: column; gap: 5px; }
-    .config-field label { font-size: 12px; font-weight: 600; color: var(--text-secondary); display: flex; justify-content: space-between; }
-    .config-field .val { font-family: var(--font-mono); color: var(--c-cyber); font-weight: 600; }
+    .config-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .config-field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .config-field .val {
+      font-family: var(--font-mono);
+      color: var(--c-cyber);
+      font-weight: 600;
+    }
+
     .config-field input[type="number"] {
-      background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-m); color: var(--text-primary);
-      font-family: var(--font-mono); font-size: 13px; padding: 8px 10px; width: 100%;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-m);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      padding: 8px 10px;
+      width: 100%;
     }
-    .config-field input[type="number"]:focus { border-color: var(--c-cyber); outline: none; }
-    .config-field .hint { font-size: 11px; color: var(--text-muted); line-height: 1.4; }
-    .form-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: var(--sp-2); flex-wrap: wrap; }
-    .last-updated { font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); }
 
-    .sim-actions { display: flex; flex-direction: column; gap: var(--sp-2); }
+    .config-field input[type="number"]:focus {
+      border-color: var(--c-cyber);
+      outline: none;
+    }
+
+    .config-field .hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .form-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding-top: var(--sp-2);
+      flex-wrap: wrap;
+    }
+
+    .last-updated {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    .sim-actions {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-2);
+    }
+
     .sim-item {
-      display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-2);
-      padding: 10px 12px; border-radius: var(--radius-m);
-      background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--sp-2);
+      padding: 10px 12px;
+      border-radius: var(--radius-m);
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
     }
-    .sim-item .t { font-size: 12.5px; font-weight: 600; }
-    .sim-item .d { font-size: 11px; color: var(--text-muted); margin-top: 3px; line-height: 1.4; }
-    .sim-result-row {
-      font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary);
-      padding-top: var(--sp-2); border-top: 1px solid var(--border-subtle);
-      line-height: 1.5; display: none;
-    }
-    .sim-result-row.on { display: block; }
 
-    .tool-rows { display: flex; flex-direction: column; gap: 10px; }
-    .tool-line { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-secondary); line-height: 1.5; }
-    .tool-line b { color: var(--text-primary); font-weight: 600; }
-    .tool-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-    .key-input {
-      background: var(--bg-surface-elevated); border: 1px solid var(--border-subtle);
-      border-radius: var(--radius-m); color: var(--text-primary);
-      font-family: var(--font-mono); font-size: 12px; padding: 8px 10px; width: 100%;
+    .sim-item .t {
+      font-size: 12.5px;
+      font-weight: 600;
     }
-    .key-input:focus { border-color: var(--c-cyber); outline: none; }
+
+    .sim-item .d {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 3px;
+      line-height: 1.4;
+    }
+
+    .sim-result-row {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+      padding-top: var(--sp-2);
+      border-top: 1px solid var(--border-subtle);
+      line-height: 1.5;
+      display: none;
+    }
+
+    .sim-result-row.on {
+      display: block;
+    }
+
+    .tool-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tool-line {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .tool-line b {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .tool-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .key-input {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-m);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 8px 10px;
+      width: 100%;
+    }
+
+    .key-input:focus {
+      border-color: var(--c-cyber);
+      outline: none;
+    }
 
     /* ── 5. KEY MODAL ── */
     .modal-overlay {
-      position: fixed; inset: 0;
+      position: fixed;
+      inset: 0;
       background: var(--overlay-bg);
-      display: none; justify-content: center; align-items: center;
+      display: none;
+      justify-content: center;
+      align-items: center;
       z-index: 2000;
     }
-    .modal-overlay.open { display: flex; }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
     /* Full-screen opaque login gate: the panel stays hidden and unfocusable until verification.
        (This visual gate is NOT a security boundary — protected APIs still validate the key.) */
     body.gate-mode header.app-header,
     body.gate-mode main,
-    body.gate-mode #alertBanner { visibility: hidden; }
+    body.gate-mode #alertBanner {
+      visibility: hidden;
+    }
+
     body.gate-mode .modal-overlay {
       background:
         linear-gradient(var(--gate-line) 1px, transparent 1px),
@@ -521,32 +1181,74 @@
         linear-gradient(160deg, var(--bg-surface) 0%, var(--bg-base) 55%, var(--bg-deep) 100%);
       background-size: 34px 34px, 34px 34px, auto;
     }
+
     .modal-card {
-      background: var(--bg-surface); border: 1px solid var(--border-bright);
-      border-radius: 16px; width: 420px; max-width: 92vw;
-      padding: var(--sp-4); box-shadow: var(--shadow-lg);
-      display: flex; flex-direction: column; gap: var(--sp-3);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-bright);
+      border-radius: 16px;
+      width: 420px;
+      max-width: 92vw;
+      padding: var(--sp-4);
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-3);
     }
-    .modal-card h2 { font-size: 14px; font-weight: 700; }
+
+    .modal-card h2 {
+      font-size: 14px;
+      font-weight: 700;
+    }
 
     /* ── 6. TOAST ── */
     #toastHost {
-      position: fixed; bottom: var(--sp-4); right: var(--sp-4); z-index: 3000;
-      display: flex; flex-direction: column; gap: 8px; max-width: 380px;
+      position: fixed;
+      bottom: var(--sp-4);
+      right: var(--sp-4);
+      z-index: 3000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 380px;
     }
+
     .toast {
       background: var(--bg-surface);
-      border: 1px solid var(--border-bright); border-left-width: 3px;
+      border: 1px solid var(--border-bright);
+      border-left-width: 3px;
       border-radius: var(--radius-m);
-      padding: 10px 14px; font-size: 12px; line-height: 1.45;
+      padding: 10px 14px;
+      font-size: 12px;
+      line-height: 1.45;
       color: var(--text-primary);
       box-shadow: var(--shadow-lg);
       animation: toastIn 0.2s ease-out;
     }
-    .toast.t-info { border-left-color: var(--c-cyber); }
-    .toast.t-error { border-left-color: var(--c-danger); color: var(--c-danger-ink); }
-    .toast.t-success { border-left-color: var(--c-safe); }
-    @keyframes toastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    .toast.t-info {
+      border-left-color: var(--c-cyber);
+    }
+
+    .toast.t-error {
+      border-left-color: var(--c-danger);
+      color: var(--c-danger-ink);
+    }
+
+    .toast.t-success {
+      border-left-color: var(--c-safe);
+    }
+
+    @keyframes toastIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
 
     /* ── 7. LEAFLET UYARLAMALARI (sade) ── */
     .leaflet-control-layers {
@@ -554,31 +1256,82 @@
       border: 1px solid var(--border-bright) !important;
       border-radius: var(--radius-m) !important;
       color: var(--text-primary) !important;
-      font-family: inherit !important; font-size: 11px !important;
+      font-family: inherit !important;
+      font-size: 11px !important;
       box-shadow: var(--shadow-sm) !important;
     }
-    .leaflet-control-layers-expanded { padding: 8px 12px !important; }
-    .leaflet-control-layers label { color: var(--text-secondary); cursor: pointer; display: flex; gap: 6px; }
+
+    .leaflet-control-layers-expanded {
+      padding: 8px 12px !important;
+    }
+
+    .leaflet-control-layers label {
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: flex;
+      gap: 6px;
+    }
 
     /* ── 8. MOBILE / TABLET ── */
     @media (max-width: 1100px) {
-      #view-monitor.active-view { grid-template-columns: 1fr; grid-template-rows: 320px auto; }
-      .side-divider { display: none; }
-      .map-wrap { min-height: 320px; }
-      .evt-grid { grid-template-columns: 1fr; }
-      .monitor-side { overflow: visible; }
+      #view-monitor.active-view {
+        grid-template-columns: 1fr;
+        grid-template-rows: 320px auto;
+      }
+
+      .side-divider {
+        display: none;
+      }
+
+      .map-wrap {
+        min-height: 320px;
+      }
+
+      .evt-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .monitor-side {
+        overflow: visible;
+      }
     }
+
     @media (max-width: 900px) {
-      header.app-header { height: auto; flex-wrap: wrap; padding: var(--sp-2) var(--sp-3); gap: var(--sp-2); }
-      nav.view-tabs { order: 3; width: 100%; justify-content: flex-start; overflow-x: auto; }
-      .header-status { order: 2; margin-left: auto; }
-      .status-pill span:not(.dot):not(.val) { display: none; } /* shorten status-pill labels */
-      .counter-row { flex-wrap: wrap; }
+      header.app-header {
+        height: auto;
+        flex-wrap: wrap;
+        padding: var(--sp-2) var(--sp-3);
+        gap: var(--sp-2);
+      }
+
+      nav.view-tabs {
+        order: 3;
+        width: 100%;
+        justify-content: flex-start;
+        overflow-x: auto;
+      }
+
+      .header-status {
+        order: 2;
+        margin-left: auto;
+      }
+
+      .status-pill span:not(.dot):not(.val) {
+        display: none;
+      }
+
+      /* shorten status-pill labels */
+      .counter-row {
+        flex-wrap: wrap;
+      }
     }
 
     /* ── 9. REDUCED MOTION ── */
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
+
+      *,
+      *::before,
+      *::after {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
@@ -590,9 +1343,10 @@
     // (Only the theme attribute is written; no keys or data are read.)
     try {
       if (localStorage.getItem('assetTheme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
-    } catch (e) {}
+    } catch (e) { }
   </script>
 </head>
+
 <body class="gate-mode">
 
   <!-- ── TOP BAR ── -->
@@ -604,9 +1358,12 @@
     </div>
 
     <nav class="view-tabs" role="tablist" aria-label="Dashboard views">
-      <button class="view-tab" id="tab-monitor" role="tab" aria-selected="true" aria-controls="view-monitor" onclick="switchView('monitor')">Monitor</button>
-      <button class="view-tab" id="tab-events" role="tab" aria-selected="false" aria-controls="view-events" onclick="switchView('events')">Events</button>
-      <button class="view-tab" id="tab-maint" role="tab" aria-selected="false" aria-controls="view-maint" onclick="switchView('maint')">Maintenance</button>
+      <button class="view-tab" id="tab-monitor" role="tab" aria-selected="true" aria-controls="view-monitor"
+        onclick="switchView('monitor')">Monitor</button>
+      <button class="view-tab" id="tab-events" role="tab" aria-selected="false" aria-controls="view-events"
+        onclick="switchView('events')">Events</button>
+      <button class="view-tab" id="tab-maint" role="tab" aria-selected="false" aria-controls="view-maint"
+        onclick="switchView('maint')">Maintenance</button>
     </nav>
 
     <div class="header-status">
@@ -616,8 +1373,12 @@
         <span class="val" id="socketStatusText">CONNECTING</span>
       </div>
       <div class="status-pill">
-        <span>Active Nodes:</span>
+        <span>Nodes:</span>
         <span class="val" id="activeNodesCount">—</span>
+      </div>
+      <div class="status-pill" id="pillFreshness">
+        <span>Updated:</span>
+        <span class="val" id="lastDataFreshness">—</span>
       </div>
       <div class="status-pill" id="pillConsensus">
         <span>Consensus:</span>
@@ -626,7 +1387,8 @@
     </div>
 
     <div class="header-actions">
-      <button class="btn btn-quiet" id="themeToggle" onclick="toggleTheme()" title="Toggle theme (dark/light)">☀️ Light</button>
+      <button class="btn btn-quiet" id="themeToggle" onclick="toggleTheme()" title="Toggle theme (dark/light)">☀️
+        Light</button>
       <button class="btn btn-quiet" onclick="openKeyManager()">Key</button>
       <button class="btn btn-secondary" onclick="resetSystemState()">Refresh Status</button>
     </div>
@@ -664,13 +1426,16 @@
         </div>
       </div>
 
-      <button type="button" class="side-divider" id="sideDivider" role="separator" aria-orientation="vertical" aria-label="Adjust side panel width (drag or use arrow keys)" aria-valuemin="320" aria-valuemax="600" aria-valuenow="400" title="Drag to resize the side panel"></button>
+      <button type="button" class="side-divider" id="sideDivider" role="separator" aria-orientation="vertical"
+        aria-label="Adjust side panel width (drag or use arrow keys)" aria-valuemin="320" aria-valuemax="600"
+        aria-valuenow="400" title="Drag to resize the side panel"></button>
 
       <aside class="monitor-side">
         <div class="panel-card">
           <div class="panel-header">
             <h3>Selected Node Telemetry</h3>
-            <span style="font-family: var(--font-mono); font-size: 11px; color: var(--c-cyber);" id="selectedNodeLabel">Node #1</span>
+            <span style="font-family: var(--font-mono); font-size: 11px; color: var(--c-cyber);"
+              id="selectedNodeLabel">Node #1</span>
           </div>
           <div class="chart-container">
             <canvas id="telemetryChart" aria-label="Smoke, temperature, and humidity time-series chart"></canvas>
@@ -714,13 +1479,18 @@
 
       <div class="evt-grid">
         <div class="panel-card">
-          <div class="panel-header"><h3>Timeline</h3></div>
+          <div class="panel-header">
+            <h3>Timeline</h3>
+          </div>
           <div class="event-list-sec" id="eventList" role="list"></div>
-          <div class="panel-note" id="evtEmpty">No events received in this session yet — events will appear here while the live connection is active.</div>
+          <div class="panel-note" id="evtEmpty">No events received in this session yet — events will appear here while
+            the live connection is active.</div>
         </div>
 
         <div class="panel-card">
-          <div class="panel-header"><h3>Event Details</h3></div>
+          <div class="panel-header">
+            <h3>Event Details</h3>
+          </div>
           <div id="eventDetail">
             <div class="detail-empty">Select an event.</div>
           </div>
@@ -740,31 +1510,58 @@
           </div>
 
           <div class="config-field">
-            <label for="inputSmoke"><span>Smoke Threshold (MQ-2 ADC)</span><span class="val" id="valSmoke">850</span></label>
-            <input type="number" id="inputSmoke" min="300" max="3000" step="25" value="850">
+            <label for="inputSmoke"><span>Smoke Threshold (MQ-2 ADC)</span><span class="val"
+                id="valSmoke">1500</span></label>
+            <input type="number" id="inputSmoke" min="300" max="3000" step="25" value="1500">
             <span class="hint">Moving averages above this value trigger the smoke flag.</span>
           </div>
 
           <div class="config-field">
-            <label for="inputHeat"><span>Temperature Rise Rate (ΔT/Δt, °C/s)</span><span class="val" id="valHeat">0,15</span></label>
+            <label><span>Per-Node Smoke Threshold Override (MQ-2 ADC)</span></label>
+            <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;">
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--text-muted);">Node 1
+                <input type="number" id="inputSmokeNode1" min="1" max="4095" step="25" placeholder="1500">
+              </label>
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--text-muted);">Node 2
+                <input type="number" id="inputSmokeNode2" min="1" max="4095" step="25" placeholder="2000">
+              </label>
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--text-muted);">Node 3
+                <input type="number" id="inputSmokeNode3" min="1" max="4095" step="25" placeholder="—">
+              </label>
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--text-muted);">Node 4
+                <input type="number" id="inputSmokeNode4" min="1" max="4095" step="25" placeholder="—">
+              </label>
+              <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--text-muted);">Node 5
+                <input type="number" id="inputSmokeNode5" min="1" max="4095" step="25" placeholder="—">
+              </label>
+            </div>
+            <span class="hint">Each node is judged against its own MQ-2 clean-air baseline (Node 1 ≈1500, Node 2 ≈2000). Leave blank to use the shared threshold above. This changes the backend decision only; a battery-powered node's local buzzer still uses its firmware threshold.</span>
+          </div>
+
+          <div class="config-field">
+            <label for="inputHeat"><span>Temperature Rise Rate (ΔT/Δt, °C/s)</span><span class="val"
+                id="valHeat">0,15</span></label>
             <input type="number" id="inputHeat" min="0.05" max="1.5" step="0.05" value="0.15">
             <span class="hint">Rate of sudden temperature rise within the window.</span>
           </div>
 
           <div class="config-field">
-            <label for="inputHumidity"><span>Humidity Drop Threshold (Δ%)</span><span class="val" id="valHumidity">5</span></label>
+            <label for="inputHumidity"><span>Humidity Drop Threshold (Δ%)</span><span class="val"
+                id="valHumidity">5</span></label>
             <input type="number" id="inputHumidity" min="1" max="25" step="1" value="5">
             <span class="hint">Expected sudden humidity drop during a fire or heat wave.</span>
           </div>
 
           <div class="config-field">
-            <label for="inputMinNodes"><span>Minimum Nodes for Consensus</span><span class="val" id="valMinNodes">2</span></label>
+            <label for="inputMinNodes"><span>Minimum Nodes for Consensus</span><span class="val"
+                id="valMinNodes">2</span></label>
             <input type="number" id="inputMinNodes" min="1" max="5" step="1" value="2">
             <span class="hint">Number of nodes that must report WARNING simultaneously to trigger a FIRE alarm.</span>
           </div>
 
           <div class="config-field">
-            <label for="inputCooldown"><span>Fire Cooldown (s)</span><span class="val" id="valCooldown">180</span></label>
+            <label for="inputCooldown"><span>Fire Cooldown (s)</span><span class="val"
+                id="valCooldown">180</span></label>
             <input type="number" id="inputCooldown" min="30" max="600" step="30" value="180">
             <span class="hint">Time to wait after an alarm before another FIRE can be triggered.</span>
           </div>
@@ -798,12 +1595,32 @@
             <div class="sim-item">
               <div>
                 <div class="t" style="color: var(--c-danger);">Consensus Fire</div>
-                <div class="d">Two or more nodes report FIRE: alarm + simulated drone takeoff. This is a live scenario test.</div>
+                <div class="d">Two or more nodes report FIRE: alarm + simulated drone takeoff. This is a live scenario
+                  test.</div>
               </div>
               <button class="btn btn-danger" onclick="triggerScenario('consensus_fire')">Run</button>
             </div>
           </div>
           <div class="sim-result-row" id="simResult"></div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <h3>Node Location &amp; Zone</h3>
+            <span class="panel-note">Assign real coordinates (RSSI is not used for positioning)</span>
+          </div>
+          <div class="tool-rows">
+            <div class="tool-actions">
+              <input type="text" class="key-input" id="posDeviceId" placeholder="ID (e.g. 1)" style="flex: 1 1 90px; min-width: 80px;">
+              <input type="text" class="key-input" id="posZoneId" placeholder="Zone (e.g. zone-alpha)" style="flex: 2 1 150px; min-width: 130px;">
+              <input type="number" step="any" class="key-input" id="posLat" placeholder="Lat (39.9208)" style="flex: 1 1 120px; min-width: 110px;">
+              <input type="number" step="any" class="key-input" id="posLng" placeholder="Lng (32.8541)" style="flex: 1 1 120px; min-width: 110px;">
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-secondary" onclick="clearNodePositionInput()">Clear Coords</button>
+              <button class="btn btn-primary" onclick="saveNodePosition()">Save Location</button>
+            </div>
+          </div>
         </div>
 
         <div class="panel-card">
@@ -819,16 +1636,19 @@
                 <button class="btn btn-secondary" onclick="showSysInfo()">System Info</button>
               </div>
             </div>
-            <div class="tool-line" id="sysInfo">System information loads automatically with the key; use "System Info" to fetch it manually.</div>
+            <div class="tool-line" id="sysInfo">System information loads automatically with the key; use "System Info"
+              to fetch it manually.</div>
 
             <div style="border-top: 1px solid var(--border-subtle); padding-top: 10px;">
               <div class="tool-line" id="keyState">ADMIN key: not stored in this session.</div>
               <div class="tool-actions" style="margin-top: 8px;">
-                <input type="password" class="key-input" id="keyInput" placeholder="Enter ADMIN_API_KEY" autocomplete="off" aria-label="ADMIN API key">
+                <input type="password" class="key-input" id="keyInput" placeholder="Enter ADMIN_API_KEY"
+                  autocomplete="off" aria-label="ADMIN API key">
                 <button class="btn btn-primary" onclick="saveKeyFromField()">Save</button>
                 <button class="btn btn-quiet" onclick="clearKey()">Clear</button>
               </div>
-              <div class="panel-note" style="margin-top: 6px;">The key is kept only in this tab session (sessionStorage) and is never displayed.</div>
+              <div class="panel-note" style="margin-top: 6px;">The key is kept only in this tab session (sessionStorage)
+                and is never displayed.</div>
             </div>
           </div>
         </div>
@@ -845,11 +1665,14 @@
         The dashboard remains locked until the ADMIN_API_KEY is verified by the server. The key
         <b>is kept only in this session (sessionStorage)</b> and is never written to a URL, log, or error message.
       </p>
-      <input type="password" class="key-input" id="keyModalInput" placeholder="ADMIN_API_KEY" autocomplete="off" autofocus aria-label="ADMIN API key">
-      <div class="tool-line" id="keyModalError" aria-live="assertive" style="color: var(--c-danger); display: none;"></div>
+      <input type="password" class="key-input" id="keyModalInput" placeholder="ADMIN_API_KEY" autocomplete="off"
+        autofocus aria-label="ADMIN API key">
+      <div class="tool-line" id="keyModalError" aria-live="assertive" style="color: var(--c-danger); display: none;">
+      </div>
       <div class="form-actions">
         <button class="btn btn-quiet" type="button" onclick="goHome()">Return to Home</button>
-        <button class="btn btn-primary" type="button" id="keyModalSubmit" onclick="submitKeyModal()">Verify and Enter</button>
+        <button class="btn btn-primary" type="button" id="keyModalSubmit" onclick="submitKeyModal()">Verify and
+          Enter</button>
       </div>
     </div>
   </div>
@@ -865,6 +1688,8 @@
     let map, telemetryChart;
     let vectorBaseLayer = null; // vector basemap layer (global reference for theme changes)
     let nodeMarkers = {};
+    let zoneHighlightLayer = null;
+    let lastPacketAtMs = null;
     let droneMarker = null;
     let flightPolyline = null;
     let droneAnimationInterval = null;
@@ -874,7 +1699,8 @@
     let selectedDeviceId = "1";
     let totalNodes = 5;
     let currentConfig = {
-      smokeThreshold: 850,
+      smokeThreshold: 1500,
+      nodeSmokeThresholds: {},
       heatRateThresholdCPerSec: 0.15,
       humidityDropThresholdPct: 5,
       minNodesForFire: 2,
@@ -902,7 +1728,7 @@
       });
       // Refresh the Leaflet container size when the view changes (defense against 0x0 initialization).
       if (name === 'monitor' && map) {
-        setTimeout(() => { try { map.invalidateSize({ pan: false }); } catch (_) {} }, 60);
+        setTimeout(() => { try { map.invalidateSize({ pan: false }); } catch (_) { } }, 60);
       }
       // Refresh technical tools only while the Maintenance view is active.
       if (name === 'maint') {
@@ -962,15 +1788,66 @@
       L.marker(HANGAR_POS, { icon: hangarIcon }).addTo(map).bindPopup("<b>ASSET DRONE HANGAR</b><br>Status: Standby");
 
       // Safety check: refresh in case the container size changed during initialization.
-      setTimeout(() => { try { map.invalidateSize({ pan: false }); } catch (_) {} }, 80);
+      setTimeout(() => { try { map.invalidateSize({ pan: false }); } catch (_) { } }, 80);
       // Preload the alternate theme style in the background for an instant first switch.
-      fetchMapStyle(currentTheme() === 'dark' ? BASE_STYLES.light : BASE_STYLES.dark).catch(() => {});
+      fetchMapStyle(currentTheme() === 'dark' ? BASE_STYLES.light : BASE_STYLES.dark).catch(() => { });
     }
 
-    // ── 2. Update Node Markers ──
+    // ── 2. Update Node Markers & Zone Highlight ──
+    function clearZoneHighlight() {
+      if (zoneHighlightLayer && map) {
+        try { map.removeLayer(zoneHighlightLayer); } catch (_) { }
+        zoneHighlightLayer = null;
+      }
+    }
+
+    function highlightZoneOnMap(coordinates, severity) {
+      clearZoneHighlight();
+      if (!map || typeof coordinates?.lat !== 'number' || typeof coordinates?.lng !== 'number') return;
+      const color = severity === 'fire' ? '#b43e35' : '#a86612';
+      zoneHighlightLayer = L.circle([coordinates.lat, coordinates.lng], {
+        radius: 65,
+        color,
+        weight: 2,
+        dashArray: '6, 6',
+        fillColor: color,
+        fillOpacity: severity === 'fire' ? 0.18 : 0.1,
+      }).addTo(map);
+    }
+
+    function formatAge(isoOrMs) {
+      if (!isoOrMs) return '—';
+      const ms = typeof isoOrMs === 'number' ? isoOrMs : new Date(isoOrMs).getTime();
+      if (!Number.isFinite(ms)) return '—';
+      const sec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+      if (sec < 60) return `${sec}s ago`;
+      const min = Math.floor(sec / 60);
+      if (min < 60) return `${min}m ago`;
+      return `${Math.floor(min / 60)}h ago`;
+    }
+
+    function updateFreshnessLabel() {
+      const el = $('lastDataFreshness');
+      if (!el) return;
+      if (!lastPacketAtMs) { el.innerText = '—'; el.style.color = ''; return; }
+      const sec = Math.max(0, Math.floor((Date.now() - lastPacketAtMs) / 1000));
+      el.innerText = sec < 60 ? `${sec}s ago` : `${Math.floor(sec / 60)}m ago`;
+      el.style.color = sec > 30 ? 'var(--c-warn)' : 'var(--c-safe)';
+    }
+
     function updateNodeMarker(deviceId, node) {
-      const lat = node.coordinates?.lat || 39.9208;
-      const lng = node.coordinates?.lng || 32.8541;
+      const hasCoords = typeof node.coordinates?.lat === 'number' && typeof node.coordinates?.lng === 'number';
+      if (!hasCoords) {
+        // Do not invent coordinates for unplaced devices; remove stale marker if any
+        if (nodeMarkers[deviceId] && map) {
+          try { map.removeLayer(nodeMarkers[deviceId]); } catch (_) { }
+          delete nodeMarkers[deviceId];
+        }
+        return;
+      }
+
+      const lat = node.coordinates.lat;
+      const lng = node.coordinates.lng;
       const status = node.status || 'online';
 
       let color = '#1e8a54';
@@ -978,12 +1855,15 @@
       if (status === 'fire') color = '#b43e35';
       if (status === 'offline') color = '#8e9992';
 
+      const pulseClass = (status === 'fire' || status === 'warning') ? 'map-marker-pulse' : '';
+      const degradedRing = node.sensorDegraded ? 'border-style: dashed;' : '';
+
       const icon = L.divIcon({
         className: 'node-map-icon',
         html: `
           <div style="position: relative; width: 26px; height: 26px;">
-            <div style="position: absolute; inset: -4px; background: ${color}; opacity: 0.3; border-radius: 50%; filter: blur(5px);"></div>
-            <div style="position: absolute; inset: 0; background: #ffffff; border: 2px solid ${color}; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono'; font-weight: 700; font-size: 11px; color: #1e2b26;">${deviceId}</div>
+            <div class="${pulseClass}" style="position: absolute; inset: -5px; background: ${color}; opacity: 0.35; border-radius: 50%;"></div>
+            <div style="position: absolute; inset: 0; background: #ffffff; border: 2px solid ${color}; ${degradedRing} border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono'; font-weight: 700; font-size: 11px; color: #1e2b26;">${escapeHtml(deviceId)}</div>
           </div>`,
         iconSize: [26, 26],
         iconAnchor: [13, 13],
@@ -997,12 +1877,19 @@
         nodeMarkers[deviceId].setLatLng([lat, lng]);
       }
 
+      const rssiVal = node.rssi ?? node.lastRssi;
+      const rssiText = rssiVal !== null && rssiVal !== undefined ? `${rssiVal} dBm` : '—';
+      const batText = node.batteryPct !== null && node.batteryPct !== undefined ? `~%${node.batteryPct}` : '—';
+      const degradedLine = node.sensorDegraded ? '<br><b style="color:#a86612;">DHT SENSOR FAULT (DEGRADED)</b>' : '';
+
       nodeMarkers[deviceId].bindPopup(`
         <div style="font-family: 'JetBrains Mono'; font-size: 12px;">
-          <b>${node.name || 'Node #' + deviceId}</b><br>
-          Zone: ${node.zoneId || 'Alpha'}<br>
-          Status: <b>${status.toUpperCase()}</b><br>
-          Battery: %${node.batteryPct ?? '—'}
+          <b>${escapeHtml(node.name || 'Node #' + deviceId)}</b><br>
+          Zone: ${escapeHtml(node.zoneId || 'unassigned')}<br>
+          Status: <b>${escapeHtml(status.toUpperCase())}</b>${degradedLine}<br>
+          Signal (RSSI): ${escapeHtml(rssiText)}<br>
+          Battery: ${escapeHtml(batText)}<br>
+          Updated: ${escapeHtml(formatAge(node.lastSeen))}
         </div>`);
     }
 
@@ -1085,7 +1972,7 @@
       // Light = :root default (no attribute); dark = override.
       if (next === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
       else document.documentElement.removeAttribute('data-theme');
-      try { localStorage.setItem('assetTheme', next); } catch (_) {}
+      try { localStorage.setItem('assetTheme', next); } catch (_) { }
       applyChartTheme();
       applyMapTheme(next);
       updateThemeToggleLabel();
@@ -1237,19 +2124,33 @@
         const status = node.status || 'online';
         const isSim = node.source === 'mock' || node.source === 'sim';
         const pktLost = node.packetsLost || 0;
+        const rssiVal = node.rssi ?? node.lastRssi;
+        const hasCoords = typeof node.coordinates?.lat === 'number' && typeof node.coordinates?.lng === 'number';
+
+        if (status === 'offline') row.classList.add('state-offline');
+        if (node.sensorDegraded) row.classList.add('state-degraded');
+
+        const tempDisplay = (node.tempC !== null && node.tempC !== undefined) ? `${node.tempC}°C` : 'N/A';
+        const humDisplay = (node.humidityPct !== null && node.humidityPct !== undefined) ? `%${node.humidityPct}` : 'N/A';
+        const batDisplay = (node.batteryPct !== null && node.batteryPct !== undefined) ? `~%${node.batteryPct}` : '—';
+        const rssiDisplay = (rssiVal !== null && rssiVal !== undefined) ? `${rssiVal} dBm` : '—';
 
         row.innerHTML = `
           <div class="node-id-badge">
-            <span class="node-status-dot ${status}"></span>
-            <span class="name">#${id} ${node.name || ''}</span>
+            <span class="node-status-dot ${escapeHtml(status)}"></span>
+            <span class="name">#${escapeHtml(id)} ${escapeHtml(node.name || '')}</span>
             ${isSim ? '<span class="source-badge">SIM</span>' : ''}
+            ${node.sensorDegraded ? '<span class="degraded-badge" title="DHT11 unavailable; smoke-only alarm active">DHT FAULT</span>' : ''}
+            ${!hasCoords ? '<span class="unplaced-badge" title="No GPS/fixed coordinates assigned">NO COORD</span>' : ''}
           </div>
           <div class="node-metrics-inline">
-            <span class="status-text ${status}">${status}</span>
+            <span class="status-text ${escapeHtml(status)}">${escapeHtml(status)}</span>
             <span>Smoke <b>${node.smokeRaw ?? '—'}</b></span>
-            <span>Temp <b>${node.tempC ?? '—'}°C</b></span>
-            <span>Humidity <b>%${node.humidityPct ?? '—'}</b></span>
-            <span>Battery <b>%${node.batteryPct ?? '—'}</b></span>
+            <span>Temp <b>${escapeHtml(tempDisplay)}</b></span>
+            <span>Humidity <b>${escapeHtml(humDisplay)}</b></span>
+            <span>RSSI <b>${escapeHtml(rssiDisplay)}</b></span>
+            <span title="4-bit quantized (~6.7% step)">Bat <b>${escapeHtml(batDisplay)}</b></span>
+            <span>Seen <b>${escapeHtml(formatAge(node.lastSeen))}</b></span>
             ${pktLost > 0 ? `<span class="metric-lost">Lost <b>${pktLost}</b></span>` : ''}
           </div>`;
 
@@ -1321,7 +2222,7 @@
           const w = monitorRect.right - e.clientX - 16;
           setSideWidth(w);
           // Map column changed: refresh Leaflet (Chart.js adjusts itself via ResizeObserver).
-          if (map) { try { map.invalidateSize({ pan: false }); } catch (_) {} }
+          if (map) { try { map.invalidateSize({ pan: false }); } catch (_) { } }
         });
       });
 
@@ -1456,8 +2357,8 @@
 
     // Session key storage: if storage access fails, the gate remains locked.
     function getAdminKeyStore() { try { return sessionStorage.getItem('assetAdminKey'); } catch (_) { return null; } }
-    function setAdminKeyStore(v) { try { sessionStorage.setItem('assetAdminKey', v); } catch (_) {} }
-    function clearAdminKeyStore() { try { sessionStorage.removeItem('assetAdminKey'); } catch (_) {} }
+    function setAdminKeyStore(v) { try { sessionStorage.setItem('assetAdminKey', v); } catch (_) { } }
+    function clearAdminKeyStore() { try { sessionStorage.removeItem('assetAdminKey'); } catch (_) { } }
 
     async function adminFetch(url, options = {}) {
       const baseHeaders = { ...(options.headers || {}) };
@@ -1519,7 +2420,7 @@
     function openKeyManager() {
       // Key management opens the verified-key field in Maintenance, not the gate modal.
       switchView('maint');
-      setTimeout(() => { try { $('keyInput').focus(); } catch (_) {} }, 60);
+      setTimeout(() => { try { $('keyInput').focus(); } catch (_) { } }, 60);
     }
 
     // ── 7. Initial Load ──
@@ -1563,17 +2464,28 @@
           const d = item.device;
           if (!d) return;
           const id = d.deviceId;
+          const logs = (item.recentLogs || []).map((l) => ({
+            time: new Date(l.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+            smokeRaw: l.smokeRaw ?? l.mq2Value,
+            tempC: l.tempC ?? l.temperature,
+            humidityPct: l.humidityPct ?? l.humidity,
+          }));
+          const latest = logs[logs.length - 1];
+          if (d.lastSeen) {
+            const ts = new Date(d.lastSeen).getTime();
+            if (Number.isFinite(ts) && (!lastPacketAtMs || ts > lastPacketAtMs)) lastPacketAtMs = ts;
+          }
           nodesData[id] = {
             ...d,
-            history: (item.recentLogs || []).map((l) => ({
-              time: new Date(l.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-              smokeRaw: l.smokeRaw ?? l.mq2Value,
-              tempC: l.tempC ?? l.temperature,
-              humidityPct: l.humidityPct ?? l.humidity,
-            })),
+            rssi: d.lastRssi ?? null,
+            smokeRaw: latest?.smokeRaw ?? d.smokeRaw,
+            tempC: latest ? latest.tempC : d.tempC,
+            humidityPct: latest ? latest.humidityPct : d.humidityPct,
+            history: logs,
           };
           updateNodeMarker(id, nodesData[id]);
         });
+        updateFreshnessLabel();
 
         renderNodeList();
         updateChartForNode(selectedDeviceId);
@@ -1623,7 +2535,44 @@
         $('pillConsensus').classList.remove('danger');
       }
       if (severity === 'fire' && hasCoordinates) {
+        highlightZoneOnMap(alert.coordinates, 'fire');
         dispatchSimulatedDrone(alert.coordinates, alert.zoneId || 'zone-alpha');
+      } else if (hasCoordinates) {
+        highlightZoneOnMap(alert.coordinates, 'warning');
+      }
+    }
+
+    function clearNodePositionInput() {
+      $('posLat').value = '';
+      $('posLng').value = '';
+    }
+
+    async function saveNodePosition() {
+      const id = ($('posDeviceId').value || '').trim();
+      const zoneId = ($('posZoneId').value || '').trim();
+      const latRaw = ($('posLat').value || '').trim();
+      const lngRaw = ($('posLng').value || '').trim();
+      if (!id) { toast('error', 'Device ID is required.'); return; }
+      const body = {
+        zoneId: zoneId || undefined,
+        lat: latRaw === '' ? null : Number(latRaw),
+        lng: lngRaw === '' ? null : Number(lngRaw),
+      };
+      try {
+        const res = await adminFetch(`/api/sensors/nodes/${encodeURIComponent(id)}/position`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const d = await res.json();
+        if (!res.ok || !d.success) {
+          toast('error', d.message || 'Could not update node position.');
+          return;
+        }
+        toast('success', `Node #${id} position updated.`);
+        fetchInitialOverview();
+      } catch (_) {
+        toast('error', 'Failed to save node position.');
       }
     }
 
@@ -1688,11 +2637,20 @@
         li.innerHTML = `
           <span class="ev-time">${e.t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
           <span class="ev-kind">${kindText}</span>
-          <span class="ev-msg">${e.zone || 'zone?'} — ${msg}</span>`;
+          <span class="ev-msg">${escapeHtml(e.zone || 'zone?')} — ${escapeHtml(msg)}</span>`;
         li.onclick = () => selectEvent(realIndex);
         li.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selectEvent(realIndex); } };
         host.appendChild(li);
       });
+    }
+
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function selectEvent(index) {
@@ -1705,10 +2663,10 @@
         ['Time', e.t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })],
         ['Type', e.type === 'fire' ? 'Fire alarm' : e.type === 'warning' ? 'Node warning' : 'Alarm resolved'],
       ];
-      if (e.severity) rows.push(['Severity', String(e.severity).toUpperCase()]);
-      if (e.zone) rows.push(['Zone', String(e.zone).toUpperCase()]);
-      if (e.deviceIds && e.deviceIds.length > 0) rows.push(['Node(s)', e.deviceIds.join(', ')]);
-      if (e.message) rows.push(['Message', e.message]);
+      if (e.severity) rows.push(['Severity', escapeHtml(String(e.severity).toUpperCase())]);
+      if (e.zone) rows.push(['Zone', escapeHtml(String(e.zone).toUpperCase())]);
+      if (e.deviceIds && e.deviceIds.length > 0) rows.push(['Node(s)', escapeHtml(e.deviceIds.join(', '))]);
+      if (e.message) rows.push(['Message', escapeHtml(e.message)]);
       if (e.coords && typeof e.coords.lat === 'number') {
         rows.push(['Location', `${e.coords.lat.toFixed(4)}° N, ${e.coords.lng.toFixed(4)}° E`]);
       }
@@ -1763,7 +2721,12 @@
 
     // ── 11. Threshold Calibration ──
     function syncConfigInputs() {
-      $('inputSmoke').value = currentConfig.smokeThreshold ?? 850;
+      $('inputSmoke').value = currentConfig.smokeThreshold ?? 1500;
+      const nt = currentConfig.nodeSmokeThresholds || {};
+      ['1', '2', '3', '4', '5'].forEach((id) => {
+        const el = $('inputSmokeNode' + id);
+        if (el) el.value = Number.isInteger(nt[id]) ? nt[id] : '';
+      });
       $('inputHeat').value = currentConfig.heatRateThresholdCPerSec ?? 0.15;
       $('inputHumidity').value = currentConfig.humidityDropThresholdPct ?? 5;
       $('inputMinNodes').value = currentConfig.minNodesForFire ?? 2;
@@ -1795,6 +2758,20 @@
 
       const invalid = Object.entries(payload).find(([, v]) => !Number.isFinite(v));
       if (invalid) { toast('error', `Invalid value: ${invalid[0]}`); return; }
+
+      const perNode = {};
+      let perNodeBad = false;
+      ['1', '2', '3', '4', '5'].forEach((id) => {
+        const el = $('inputSmokeNode' + id);
+        if (!el) return;
+        const raw = String(el.value).trim();
+        if (raw === '') { perNode[id] = null; return; }
+        const n = Number(raw);
+        if (!Number.isInteger(n) || n < 1 || n > 4095) { perNodeBad = true; return; }
+        perNode[id] = n;
+      });
+      if (perNodeBad) { toast('error', 'Per-node thresholds must be integers between 1 and 4095.'); return; }
+      payload.nodeSmokeThresholds = perNode;
 
       try {
         const res = await adminFetch('/api/config/thresholds', {
@@ -1935,7 +2912,7 @@
       try {
         // Manual disconnect: do not create an unlimited/rapid retry loop with an invalid key.
         socket.disconnect();
-      } catch (_) {}
+      } catch (_) { }
       try {
         // The gate cannot be canceled: returns only with a server-verified key (submitKeyModal stores it).
         await acquireValidKey();
@@ -1972,14 +2949,14 @@
             alerted503 = true;
             toast('error', 'Socket rejected: ADMIN_API_KEY is not configured (authorized socket access is disabled).', 9000);
           }
-          try { socket.disconnect(); } catch (_) {} // retry is pointless until configuration is fixed
+          try { socket.disconnect(); } catch (_) { } // retry is pointless until configuration is fixed
         } else {
           setSocketStatus(false, 'CONNECTION FAILED'); // transient network error: retry with the default backoff
         }
       });
 
       socket.on('disconnect', () => {
-        setSocketStatus(false, 'KOPTU');
+        setSocketStatus(false, 'DISCONNECTED');
         // Set the current key BEFORE automatic reconnection; if no current
         // stored key exists, open the gate instead of making an unauthenticated handshake.
         if (getAdminKeyStore()) {
@@ -1992,88 +2969,122 @@
       bindSocketEvents();
     }
 
+    function flashNodeRow(id) {
+      const row = document.querySelector(`.node-row[data-node-id="${CSS.escape(String(id))}"]`);
+      if (!row) return;
+      row.classList.remove('flash-update');
+      void row.offsetWidth;
+      row.classList.add('flash-update');
+    }
+
     // ── Protected event listeners (only while a verified connection is active) ──
     function bindSocketEvents() {
-    socket.on('sensor:update', (data) => {
-      const id = String(data.deviceId);
-      if (!nodesData[id]) nodesData[id] = { history: [] };
+      socket.on('sensor:update', (data) => {
+        const id = String(data.deviceId);
+        if (!nodesData[id]) nodesData[id] = { history: [] };
 
-      nodesData[id].status = data.status;
-      nodesData[id].smokeRaw = data.smokeRaw;
-      nodesData[id].tempC = data.tempC;
-      nodesData[id].humidityPct = data.humidityPct;
-      nodesData[id].batteryPct = data.batteryPct;
-      nodesData[id].packetsLost = data.packetsLost || 0;
-      nodesData[id].zoneId = data.zoneId;
-      nodesData[id].coordinates = data.coordinates;
-      nodesData[id].source = data.source || 'hardware';
-      if (!nodesData[id].name && data.name) nodesData[id].name = data.name;
+        nodesData[id].status = data.status;
+        nodesData[id].isOnline = data.status !== 'offline';
+        nodesData[id].smokeRaw = data.smokeRaw;
+        nodesData[id].tempC = data.tempC;
+        nodesData[id].humidityPct = data.humidityPct;
+        nodesData[id].batteryPct = data.batteryPct;
+        if (data.rssi !== undefined && data.rssi !== null) nodesData[id].rssi = data.rssi;
+        nodesData[id].sensorDegraded = Boolean(data.sensorDegraded || data.flags?.sensorDegraded);
+        nodesData[id].packetsLost = data.packetsLost || 0;
+        nodesData[id].zoneId = data.zoneId;
+        nodesData[id].coordinates = data.coordinates;
+        nodesData[id].lastSeen = data.timestamp || new Date().toISOString();
+        nodesData[id].source = data.source || 'hardware';
+        if (!nodesData[id].name && data.name) nodesData[id].name = data.name;
 
-      if (!nodesData[id].history) nodesData[id].history = [];
-      nodesData[id].history.push({
-        time: new Date(data.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-        smokeRaw: data.smokeRaw,
-        tempC: data.tempC,
-        humidityPct: data.humidityPct,
-      });
-      if (nodesData[id].history.length > 25) nodesData[id].history.shift();
+        lastPacketAtMs = Date.now();
+        updateFreshnessLabel();
 
-      updateNodeMarker(id, nodesData[id]);
-      renderNodeList();
-      if (selectedDeviceId === id) updateChartForNode(id);
-    });
+        if (!nodesData[id].history) nodesData[id].history = [];
+        nodesData[id].history.push({
+          time: new Date(data.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          smokeRaw: data.smokeRaw,
+          tempC: data.tempC,
+          humidityPct: data.humidityPct,
+        });
+        if (nodesData[id].history.length > 25) nodesData[id].history.shift();
 
-    socket.on('node:warning', (warning) => {
-      const id = String(warning.deviceId);
-      if (nodesData[id]) {
-        nodesData[id].status = 'warning';
         updateNodeMarker(id, nodesData[id]);
         renderNodeList();
-      }
-      pushEvent({
-        type: 'warning',
-        severity: 'warning',
-        zone: warning.zoneId,
-        deviceIds: [String(warning.deviceId)],
-        message: warning.movingAvgSmoke !== undefined ? `Avg. smoke ${warning.movingAvgSmoke} (ADC)` : 'Node entered warning state',
+        flashNodeRow(id);
+        if (selectedDeviceId === id) updateChartForNode(id);
       });
-    });
 
-    socket.on('alert:fire', (alertData) => {
-      triggerAlertUi(alertData);
-      pushEvent({
-        type: 'fire',
-        severity: 'fire',
-        zone: alertData.zoneId,
-        deviceIds: alertData.triggeringDeviceIds || [],
-        message: alertData.message || 'Consensus fire alarm',
-        coords: alertData.coordinates,
+      socket.on('device_status', (statusData) => {
+        const id = String(statusData.deviceId);
+        if (!nodesData[id]) nodesData[id] = { history: [] };
+        if (statusData.name) nodesData[id].name = statusData.name;
+        if (statusData.zoneId) nodesData[id].zoneId = statusData.zoneId;
+        if (statusData.coordinates !== undefined) nodesData[id].coordinates = statusData.coordinates;
+        if (statusData.status) nodesData[id].status = statusData.status;
+        if (statusData.isOnline !== undefined) nodesData[id].isOnline = statusData.isOnline;
+        if (statusData.lastSeen) nodesData[id].lastSeen = statusData.lastSeen;
+        if (statusData.batteryPct !== undefined) nodesData[id].batteryPct = statusData.batteryPct;
+        if (statusData.rssi !== undefined) nodesData[id].rssi = statusData.rssi;
+        if (statusData.sensorDegraded !== undefined) nodesData[id].sensorDegraded = statusData.sensorDegraded;
+
+        updateNodeMarker(id, nodesData[id]);
+        renderNodeList();
       });
-      renderEvents();
-    });
 
-    socket.on('alert:resolved', (data) => {
-      hideBanner();
-      setConsensus('SAFE', 'var(--c-safe)');
-      $('pillConsensus').classList.remove('danger');
-      clearDroneVisual();
-      pushEvent({
-        type: 'resolved',
-        severity: 'safe',
-        zone: data.zoneId,
-        deviceIds: [],
-        message: data.message || 'The danger has passed; status returned to normal.',
+      socket.on('node:warning', (warning) => {
+        const id = String(warning.deviceId);
+        if (nodesData[id]) {
+          nodesData[id].status = 'warning';
+          updateNodeMarker(id, nodesData[id]);
+          renderNodeList();
+        }
+        pushEvent({
+          type: 'warning',
+          severity: 'warning',
+          zone: warning.zoneId,
+          deviceIds: [String(warning.deviceId)],
+          message: warning.movingAvgSmoke !== undefined ? `Avg. smoke ${warning.movingAvgSmoke} (ADC)` : 'Node entered warning state',
+        });
       });
-      fetchInitialOverview();
-    });
 
-    socket.on('config:updated', (newCfg) => {
-      currentConfig = newCfg;
-      syncConfigInputs();
-      const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      $('configUpdatedAt').innerText = `Last updated: ${stamp}`;
-      toast('info', 'Thresholds were updated by another client.');
-    });
+      socket.on('alert:fire', (alertData) => {
+        triggerAlertUi(alertData);
+        pushEvent({
+          type: 'fire',
+          severity: 'fire',
+          zone: alertData.zoneId,
+          deviceIds: alertData.triggeringDeviceIds || [],
+          message: alertData.message || 'Consensus fire alarm',
+          coords: alertData.coordinates,
+        });
+        renderEvents();
+      });
+
+      socket.on('alert:resolved', (data) => {
+        hideBanner();
+        clearZoneHighlight();
+        setConsensus('SAFE', 'var(--c-safe)');
+        $('pillConsensus').classList.remove('danger');
+        clearDroneVisual();
+        pushEvent({
+          type: 'resolved',
+          severity: 'safe',
+          zone: data.zoneId,
+          deviceIds: [],
+          message: data.message || 'The danger has passed; status returned to normal.',
+        });
+        fetchInitialOverview();
+      });
+
+      socket.on('config:updated', (newCfg) => {
+        currentConfig = newCfg;
+        syncConfigInputs();
+        const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        $('configUpdatedAt').innerText = `Last updated: ${stamp}`;
+        toast('info', 'Thresholds were updated by another client.');
+      });
     }
 
     // ── Startup: protected gate FIRST ──
@@ -2113,10 +3124,12 @@
       initSidePanelResize();
       fetchInitialOverview();
       connectAdminSocket(); // connect the protected socket with the verified key only after the gate opens
+      setInterval(() => { updateFreshnessLabel(); }, 1000);
     }
 
     // Keep the button label correct before first paint ("🌙 Dark" when dark mode is preferred).
     updateThemeToggleLabel();
   </script>
 </body>
+
 </html>
