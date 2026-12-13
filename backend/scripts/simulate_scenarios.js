@@ -1,6 +1,6 @@
 /**
  * ASSET 2.0 / 2.1 Sensor Network Simulator
- * Generates realistic sensor readings for five nodes every five seconds and sends them to the Ingest API.
+ * Generates realistic sensor readings for the two deployed nodes every five seconds and sends them to the Ingest API.
  * 
  * Usage:
  * node simulate_scenarios.js --mode=interactive
@@ -24,13 +24,10 @@ if (!INGEST_API_KEY) {
   process.exit(1);
 }
 
-// 5 Initial state for nodes
+// Initial state for the two deployed nodes
 const nodes = [
   { deviceId: "1", zoneId: "zone-alpha", tempC: 23.0, humidityPct: 52, smokeRaw: 260, seqNo: 1, batteryPct: 98 },
   { deviceId: "2", zoneId: "zone-alpha", tempC: 23.4, humidityPct: 51, smokeRaw: 270, seqNo: 1, batteryPct: 96 },
-  { deviceId: "3", zoneId: "zone-alpha", tempC: 22.8, humidityPct: 53, smokeRaw: 250, seqNo: 1, batteryPct: 95 },
-  { deviceId: "4", zoneId: "zone-bravo", tempC: 23.1, humidityPct: 50, smokeRaw: 240, seqNo: 1, batteryPct: 92 },
-  { deviceId: "5", zoneId: "zone-bravo", tempC: 22.9, humidityPct: 54, smokeRaw: 255, seqNo: 1, batteryPct: 90 },
 ];
 
 let activeScenario = process.argv.find(arg => arg.startsWith("--scenario="))?.split("=")[1] || "normal";
@@ -85,7 +82,7 @@ let tickCount = 0;
 
 async function tick() {
   tickCount++;
-  console.log(`\n⏱️ [Cycle #${tickCount}] Publishing data for five nodes every five seconds...`);
+  console.log(`\n⏱️ [Cycle #${tickCount}] Publishing data for two nodes every five seconds...`);
 
   for (const node of nodes) {
     node.seqNo++;

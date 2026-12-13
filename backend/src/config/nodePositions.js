@@ -18,13 +18,12 @@
  * @typedef {{ lat: number, lng: number, name: string }} HangarPosition
  */
 
+// Deployment: two sensor nodes and one hub. Only Node #1 and Node #2 are
+// configured here; any other device ID is treated as unassigned.
 /** @type {Object.<string, NodePosition>} */
 const DEFAULT_NODE_POSITIONS = {
   "1": { lat: null, lng: null, zoneId: "zone-alpha", name: "ASSET Node #1" },
   "2": { lat: null, lng: null, zoneId: "zone-alpha", name: "ASSET Node #2" },
-  "3": { lat: null, lng: null, zoneId: "zone-alpha", name: "ASSET Node #3" },
-  "4": { lat: null, lng: null, zoneId: "zone-bravo", name: "ASSET Node #4" },
-  "5": { lat: null, lng: null, zoneId: "zone-bravo", name: "ASSET Node #5" },
 };
 
 // Older releases seeded these placeholder coordinates into Device documents.
@@ -32,9 +31,6 @@ const DEFAULT_NODE_POSITIONS = {
 const LEGACY_UNVERIFIED_COORDINATES = {
   "1": { lat: 39.9208, lng: 32.8541 },
   "2": { lat: 39.9212, lng: 32.8548 },
-  "3": { lat: 39.9205, lng: 32.8555 },
-  "4": { lat: 39.9195, lng: 32.853 },
-  "5": { lat: 39.919, lng: 32.8538 },
 };
 const LEGACY_DEVICE_SCHEMA_COORDINATES = { lat: 39.92077, lng: 32.85411 };
 
