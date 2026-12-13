@@ -18,7 +18,7 @@ The codebase and documentation show that the project has two generations:
    * **Related files:** *(archived)* `archive/asset-v1-eski-nesil/asset-aydem/asset/iot/asset_firmware/asset_firmware.ino`, `archive/.../docs/KURULUM_REHBERI.md`, `archive/.../docs/AR-GE_Raporu.md`, `archive/.../mobileApp/`.
 
 2. **Current generation (ASSET 2.0 sensor node + ASSET 2.1 BLE hub) — ACTIVE SYSTEM:**
-   * **Focus:** A tactical sensor network for early fire detection in forests and open areas (5 nodes).
+   * **Focus:** A tactical sensor network for early fire detection in forests and open areas (2 nodes + 1 hub).
    * **Communication:** Wi-Fi is not used. Battery-powered nodes broadcast one-way BLE beacons using Manufacturer Specific Data (`0xFFFF`, 13-byte binary struct).
    * **Central collector (hub):** The Deneyap Kart-based BLE Central Hub (`asset_hub_ble.ino`) captures packets over the air, validates CRC8, and streams JSON over the USB serial port.
    * **Bridge:** `backend/bridge/bridge.js` runs on a PC, listens to the serial port, deduplicates packets (`seqNo`), and forwards them to the backend Ingest API (`/api/sensors/ingest`).
@@ -162,7 +162,7 @@ assetaydem/   (this repository root)
 │       │   ├── db.js            # Mongoose MongoDB connection pool
 │       │   ├── redis.js         # Redis client + in-memory fallback layer
 │       │   ├── firebase.js      # Firebase Admin SDK initializer (FCM)
-│       │   └── nodePositions.js # Coordinates for five nodes + drone hangar
+│       │   └── nodePositions.js # Coordinates for two nodes + drone hangar
 │       ├── controllers/
 │       │   ├── alertController.js   # Alert-history queries
 │       │   ├── authController.js    # Registration / login / profile (JWT)
@@ -254,7 +254,7 @@ Binary data structure used by the firmware (`asset_node_ble.ino`, `asset_hub_ble
 ```c
 struct __attribute__((packed)) AssetPacket {
   uint8_t  schema_version;   // Byte 0:    Schema version (fixed 0x01)
-  uint8_t  device_id;        // Byte 1:    Node ID (1–5)
+  uint8_t  device_id;        // Byte 1:    Node ID (1–250; 1–2 deployed)
   uint16_t temp_c_x10;       // Bytes 2–3: Temperature x10, little-endian (e.g. 245 = 24.5°C)
   uint8_t  humidity_pct;     // Byte 4:    Relative humidity (0–100%)
   uint16_t smoke_raw;        // Bytes 5–6: MQ-2 ADC compensated value (0–4095), little-endian
@@ -293,7 +293,7 @@ volatile int smokeThresholdLocal = 1500;
 | `POST` | `/api/sensors/heartbeat` | `x-api-key` (Required) | Device heartbeat and battery update. |
 | `GET` | `/api/config/thresholds` | Public | Returns active `ThresholdConfig` threshold parameters. |
 | `PUT` | `/api/config/thresholds` | Public | Updates threshold parameters and emits `config:updated` over Socket.io. |
-| `GET` | `/api/sensors/nodes-overview`| Public | Returns the status of five nodes, the latest 20 measurement logs, active alerts, and hangar coordinates for the dashboard. |
+| `GET` | `/api/sensors/nodes-overview`| Public | Returns the status of the two nodes, the latest 20 measurement logs, active alerts, and hangar coordinates for the dashboard. |
 | `POST` | `/api/sensors/simulate-scenario` | Public | Runs a quick test scenario (`normal`, `single_warning`, `consensus_fire`). |
 | `POST` | `/api/auth/register` | Public | Registers a new user. |
 | `POST` | `/api/auth/login` | Public | Logs in and issues a JWT. |
@@ -401,7 +401,7 @@ For each incoming packet, the node's latest readings are stored in a sliding-win
 | `FIREBASE_PRIVATE_KEY` | No | Firebase service-account RSA private key. |
 | `BACKEND_HOST` | No (Bridge only) | Backend host for `bridge.js` (default: localhost). |
 | `BACKEND_PORT` | No (Bridge only) | Backend port for `bridge.js` (default: 5000). |
-| `NODE_POSITIONS_JSON` | No | JSON string to override the locations of five nodes without code changes. |
+| `NODE_POSITIONS_JSON` | No | JSON string to override the locations of the two nodes without code changes. |
 
 ### 7.3. Step-by-Step Startup Commands
 
@@ -573,7 +573,7 @@ If you are opening the project for the first time or returning after a long brea
 
 3. **Open the tactical command panel (Minute 4):**
    * Go to `http://localhost:5000/admin` in your browser.
-   * You should see a Leaflet map, five nodes, and Drone Hangar Alpha.
+   * You should see a Leaflet map, two nodes, and Drone Hangar Alpha.
 
 4. **Monitor the system live with a simulation (Minute 6):**
    * If no hardware is connected, click the blue **"🔥 Consensus Fire (Drone Takes Off)"** button below the map.
