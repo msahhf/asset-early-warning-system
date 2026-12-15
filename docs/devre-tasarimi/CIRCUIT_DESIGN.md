@@ -32,6 +32,20 @@ Tek yönlü, geri beslemesiz bir ölçüm düğümü. Aktüatör yok; sadece LED
 
 ---
 
+### 1.1 Güç kaynağı — 4×AA (6 V) + 1N4007 → USB-C
+
+> Ayrıntılı kılavuz: [`GUC_KAYNAGI_4AA.md`](GUC_KAYNAGI_4AA.md) · şema: [`guc-4aa-semasi.png`](guc-4aa-semasi.png)
+
+```
+4×AA (6.0 V) ──► 1N4007 (≈0.8 V düşüm, ters polarite koruması) ──► USB-C VBUS
+4×AA GND     ──────────────────────────────────────────────────────► USB-C GND
+```
+
+- **Kartın 5V ve 3V3 pinleri çıkıştır**; 6 V oraya verilmez (5V pini boost çıkışı, 3V3 pini buck çıkışı).
+- **Li-Po konnektörü kullanılmaz:** AP3428 buck girişi en fazla 5.5 V ve MCP73831 şarj entegresi alkalin pilleri şarj etmeye çalışır.
+- Tek geçerli giriş **USB-C** (giriş aralığı 3.3–5.5 V). Yükte hedef: **4.8–5.3 V**.
+- USB'den beslerken piller sökülür.
+
 ## 2. Net listesi
 
 | Net | Nereden | Nereye | Not |
@@ -43,6 +57,9 @@ Tek yönlü, geri beslemesiz bir ölçüm düğümü. Aktüatör yok; sadece LED
 | `ADC_MID` | R1/R2 orta noktası | Deneyap A0, (C1) | 0–~3.1 V |
 | `DHT_DATA` | DHT11 DATA + R4 | Deneyap D4 | 3.3 V lojik, pull-up'lı |
 | `ALARM` | LED katodu + buzzer(−) | Deneyap D1 | LOW = alarm |
+| `VBAT_4AA` | 4×AA (+) kırmızı uç | 1N4007 anot | 6.0 V (taze 6.4 V) |
+| `VUSB_EXT` | 1N4007 katot | USB-C VBUS (kablo kırmızı) | ≈5.2 V, kart girişi |
+| `GND` | 4×AA (−) siyah uç | USB-C GND (kablo siyah) | Ortak toprak |
 
 ---
 

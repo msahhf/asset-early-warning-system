@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1050" viewBox="0 0 1600 1050" font-family="DejaVu Sans, sans-serif">
+  <style>
+    .t-title { font-size: 34px; font-weight: bold; fill: #14212b; }
+    .t-sub   { font-size: 17px; fill: #5a6b78; }
+    .blk     { fill: #ffffff; stroke: #c2ccd4; stroke-width: 2; rx: 12; }
+    .blk-h   { font-size: 19px; font-weight: bold; fill: #14212b; }
+    .val     { font-size: 28px; font-weight: bold; fill: #14212b; }
+    .txt     { font-size: 15px; fill: #3d4d5a; }
+    .txt-s   { font-size: 13px; fill: #6b7a86; }
+    .pin     { font-size: 16px; font-weight: bold; }
+    .wire-r  { stroke: #c0392b; stroke-width: 3.5; fill: none; }
+    .wire-b  { stroke: #1b1b1b; stroke-width: 3.5; fill: none; }
+    .wire-i  { stroke: #7b8794; stroke-width: 2.5; fill: none; }
+    .board   { fill: #f3f7fb; stroke: #1f5f99; stroke-width: 2.5; rx: 14; }
+    .sub     { fill: #eaf2fa; stroke: #8fb4d4; stroke-width: 1.6; rx: 8; }
+    .foot    { fill: #fdf6f5; stroke: #e2b3ad; stroke-width: 2; rx: 12; }
+    .ok      { fill: #f2faf5; stroke: #9ecfb4; stroke-width: 2; rx: 12; }
+  </style>
+
+  <!-- ── Başlık ── -->
+  <text x="60" y="66" class="t-title">ASSET 2.1 · 4×AA (6 V) güç hattı</text>
+  <text x="60" y="96" class="t-sub">Deneyap Kart 1A v2 · tek geçerli giriş: USB-C · 1N4007 = ters polarite koruması + gerilim düşümü</text>
+  <line x1="60" y1="112" x2="1540" y2="112" stroke="#e1e8ee" stroke-width="2"/>
+
+  <!-- ── 4×AA pil yuvası ── -->
+  <rect x="60" y="150" width="290" height="320" class="blk"/>
+  <text x="78" y="185" class="blk-h">4×AA pil yuvası</text>
+  <text x="78" y="228" class="val">6.0 V</text>
+  <text x="78" y="255" class="txt-s">taze 6.4 V · bitmiş 4.4 V</text>
+  <line x1="78" y1="275" x2="332" y2="275" stroke="#e6ecf1" stroke-width="1.5"/>
+  <text x="78" y="305" class="pin" fill="#c0392b">+ kırmızı uç</text>
+  <text x="78" y="415" class="pin" fill="#1b1b1b">− siyah uç</text>
+  <text x="78" y="450" class="txt-s">1.5 V alkalin · seri bağlı</text>
+
+  <!-- ── Diyot ── -->
+  <text x="392" y="262" class="blk-h" font-size="17">1N4007</text>
+  <path d="M440,288 L440,332 L492,310 Z" fill="#ffffff" stroke="#c0392b" stroke-width="3"/>
+  <line x1="492" y1="286" x2="492" y2="334" stroke="#c0392b" stroke-width="4"/>
+  <text x="392" y="362" class="txt-s">anot → katot</text>
+  <text x="392" y="384" class="txt-s">≈ 0.8 V düşüm</text>
+  <text x="392" y="406" class="txt-s">ters bağlarsan açılmaz</text>
+
+  <!-- ── USB-C ── -->
+  <rect x="650" y="150" width="230" height="320" class="blk"/>
+  <text x="668" y="185" class="blk-h">USB-C girişi</text>
+  <text x="668" y="215" class="txt-s">USB-A → USB-C kablo</text>
+  <text x="668" y="235" class="txt-s">(C→C ile VBUS gelmez)</text>
+  <text x="668" y="300" class="val" font-size="22" fill="#c0392b">VBUS</text>
+  <text x="668" y="324" class="txt">≈ 5.2 V</text>
+  <text x="668" y="415" class="val" font-size="22">GND</text>
+  <text x="668" y="450" class="txt-s">kart üstündeki port</text>
+
+  <!-- ── Deneyap Kart ── -->
+  <rect x="930" y="130" width="610" height="430" class="board"/>
+  <text x="952" y="165" class="blk-h" font-size="21">Deneyap Kart 1A v2</text>
+  <text x="952" y="188" class="txt-s">giriş: 3.3 – 5.5 V · 5V ve 3V3 pinleri ÇIKIŞ</text>
+
+  <text x="938" y="298" class="pin" fill="#3d4d5a">VIN</text>
+  <text x="938" y="409" class="pin" fill="#3d4d5a">GND</text>
+
+  <line x1="990" y1="260" x2="990" y2="405" class="wire-i"/>
+  <circle cx="990" cy="310" r="4.5" fill="#7b8794"/>
+
+  <rect x="1020" y="215" width="250" height="90" class="sub"/>
+  <text x="1036" y="245" class="pin" font-size="15">AP3428 buck</text>
+  <text x="1036" y="269" class="txt" fill="#1f5f99">3V3 · 1 A</text>
+  <text x="1036" y="291" class="txt-s">ESP32-S3 + mantık</text>
+
+  <rect x="1020" y="360" width="250" height="90" class="sub"/>
+  <text x="1036" y="390" class="pin" font-size="15">Boost U4 → D3</text>
+  <text x="1036" y="414" class="txt" fill="#c0392b">5V · 0.5 A</text>
+  <text x="1036" y="436" class="txt-s">MQ-2 ısıtıcısı</text>
+
+  <line x1="990" y1="260" x2="1020" y2="260" class="wire-i"/>
+  <line x1="990" y1="405" x2="1020" y2="405" class="wire-i"/>
+
+  <!-- 3V3 çıkışı -->
+  <path d="M1270,260 L1330,260 L1330,560" class="wire-i" stroke="#1f5f99"/>
+  <text x="1338" y="255" class="pin" fill="#1f5f99">3V3</text>
+
+  <!-- 5V çıkışı -->
+  <path d="M1270,405 L1450,405 L1450,560" class="wire-i" stroke="#c0392b"/>
+  <text x="1458" y="400" class="pin" fill="#c0392b">5V</text>
+
+  <!-- ── Güç kabloları ── -->
+  <line x1="350" y1="310" x2="440" y2="310" class="wire-r"/>
+  <line x1="492" y1="310" x2="650" y2="310" class="wire-r"/>
+  <line x1="880" y1="310" x2="990" y2="310" class="wire-r"/>
+  <line x1="350" y1="420" x2="650" y2="420" class="wire-b"/>
+  <line x1="880" y1="420" x2="930" y2="420" class="wire-b"/>
+
+  <!-- ── Yükler ── -->
+  <rect x="930" y="650" width="290" height="120" class="blk"/>
+  <text x="948" y="682" class="pin" font-size="16">DHT11 · LED · buzzer</text>
+  <text x="948" y="710" class="txt">3V3 yükleri</text>
+  <text x="948" y="736" class="txt-s">≈ 25 mA</text>
+
+  <rect x="1250" y="650" width="290" height="120" class="blk"/>
+  <text x="1268" y="682" class="pin" font-size="16">MQ-2 modülü</text>
+  <text x="1268" y="710" class="txt">VCC ← 5 V</text>
+  <text x="1268" y="736" class="txt-s">161 mA ısıtıcı · sürekli</text>
+
+  <path d="M1330,560 L1330,615 L1075,615 L1075,650" class="wire-i" stroke="#1f5f99"/>
+  <line x1="1450" y1="560" x2="1450" y2="650" class="wire-i" stroke="#c0392b"/>
+
+  <!-- ── Uyarı paneli ── -->
+  <rect x="60" y="800" width="820" height="215" class="foot"/>
+  <text x="84" y="836" font-size="20" font-weight="bold" fill="#a5291c">✗ 6 V'u doğrudan karta bağlamayın</text>
+  <text x="84" y="872" class="txt"><tspan font-weight="bold">5V pini:</tspan> boost ÇIKIŞIdır (D3 ters yönlü) — kart açılmaz, MQ-2 6 V alır.</text>
+  <text x="84" y="902" class="txt"><tspan font-weight="bold">3V3 pini:</tspan> 6 V, 3.3 V rayına girer — ESP32-S3 anında hasar görür.</text>
+  <text x="84" y="932" class="txt"><tspan font-weight="bold">Li-Po konnektörü:</tspan> buck girişi en fazla 5.5 V; ayrıca şarj</text>
+  <text x="84" y="956" class="txt">entegresi (MCP73831) alkalin pilleri şarj etmeye çalışır.</text>
+  <text x="84" y="992" class="txt-s">Doğru yol: 4×AA → 1N4007 → USB-C VBUS / GND (yukarıdaki hat).</text>
+
+  <!-- ── Kontrol listesi ── -->
+  <rect x="905" y="800" width="635" height="215" class="ok"/>
+  <text x="929" y="836" font-size="20" font-weight="bold" fill="#1e7d4f">✓ Bağlamadan önce (multimetre)</text>
+  <text x="929" y="872" class="txt">1. Diyot çıkışını ölç: <tspan font-weight="bold">4.8 – 5.3 V</tspan></text>
+  <text x="929" y="902" class="txt">2. 5.5 V üzerindeyse 2. diyodu seri ekle</text>
+  <text x="929" y="932" class="txt">3. Polarite: kırmızı → VBUS, siyah → GND</text>
+  <text x="929" y="962" class="txt">4. Uçları karta takmadan önce birbirine değdirme</text>
+  <text x="929" y="992" class="txt-s">Kart USB'den beslenirken pilleri sökün (çakışma olmasın).</text>
+</svg>

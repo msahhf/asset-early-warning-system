@@ -12,6 +12,7 @@ Bu klasör, düğüm devresini **sıfırdan kurmak** için gereken her şeyi iç
 | 6 | [`breadboard/`](breadboard/) | Yerleşim görseli |
 | 7 | [`WIRING_GUIDE.md`](WIRING_GUIDE.md) | **Bağlantı tablosu + montaj sırası + ilk testler** |
 | 8 | [`PRE_POWER_CHECKLIST.md`](PRE_POWER_CHECKLIST.md) | **Güç vermeden önce 35 kontrol** |
+| 8b | [`GUC_KAYNAGI_4AA.md`](GUC_KAYNAGI_4AA.md) | **4×AA (6 V) pil + 1N4007 → USB-C bağlantısı** |
 | 9 | [`PIN_HARITASI.md`](PIN_HARITASI.md) | GPIO referansı, düzeltilen hatalar |
 | 10 | [`arastirma/`](arastirma/) | Donanım ve firmware araştırma raporları (kaynak) |
 
@@ -34,6 +35,7 @@ MQ-2 (5 V) ──AOUT──▶ 10k:10k ──▶ A0 (GPIO4)
 DHT11 (3.3 V) ──DATA──▶ 10k pull-up ──▶ D4 (GPIO42)
 3.3 V ── 330 Ω ── LED ──┐
 3.3 V ── buzzer(+) ─────┴──▶ D1 (GPIO2)   active-LOW
+4×AA (6 V) ── 1N4007 ──▶ USB-C VBUS      (6 V hiçbir pine doğrudan girmez)
 ```
 
 **Malzeme:** Deneyap Kart 1A v2 · MQ-2 modülü · DHT11 · 3×10 kΩ · 1×330 Ω · 100 nF · kırmızı LED · aktif buzzer · breadboard · ~22 jumper · **6× WAGO 221-415** (güç dağıtımı)

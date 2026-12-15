@@ -49,6 +49,24 @@ Kartın 5V/3.3V çıkışlarını **henüz bağlamayın**. Sadece board'u ölç�
 
 ---
 
+## C2. Pil ile besleme — 4×AA (6 V) + 1N4007
+
+> Ayrıntı: [`GUC_KAYNAGI_4AA.md`](GUC_KAYNAGI_4AA.md). **6 V hiçbir pine doğrudan bağlanmaz.**
+
+- [ ] **C2.1.** Diyot yönü: pil **+ (kırmızı)** → **anot** (çizgisiz uç), **katot** (çizgili uç) → kablo **kırmızı** (VBUS).
+- [ ] **C2.2.** Pil **− (siyah)** → kablo **siyah** (GND). Kırmızı ile siyah birbirine değmiyor.
+- [ ] **C2.3.** Kart **bağlı değilken** diyot çıkışını ölçün: **5.4–5.6 V** (taze pil).
+- [ ] **C2.4.** **5.5 V üzerindeyse** 2. diyodu seri ekleyin (veya pilleri birkaç dakika yükte bekletin).
+- [ ] **C2.5.** USB-C ucunu karta takın; kart açılıyor, güç LED'i yanıyor.
+- [ ] **C2.6.** Yükte ölçüm: diyot çıkışı **4.8–5.3 V**, 3V3 pini **3.25–3.35 V**, 5V pini **4.85–5.15 V**.
+- [ ] **C2.7.** USB'den beslerken **pilleri sökün** (iki kaynak çakışmasın).
+- [ ] **C2.8.** 4.4 V altına düşen pilleri değiştirin (3V3 rayı düşer, brown-out riski).
+
+> **Yapmayın:** pil uçlarını **5V/GND** veya **3V3/GND** pinlerine takmayın. 5V pini boost **çıkışı**
+> olduğu için kart açılmaz; 3V3 pini 6 V'u doğrudan ESP32-S3'e verir ve kartı yakar.
+
+---
+
 ## D. Sensörleri devreye alma
 
 - [ ] **21.** USB'yi çekin. Kart bağlantılarını takın: 5V, GND, 3.3V, GND, A0, D4, D1.
