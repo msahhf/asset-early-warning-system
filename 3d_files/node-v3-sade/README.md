@@ -1,7 +1,7 @@
 # Node v3 — içi boş kutu + vidalı kapak
 
 İki düğüm (Node #1 ve Node #2) için aynı kutu iki kez basılır.
-Taban içi boş; içeride **yalnızca 4 köşe vida kulesi** ve **USB-C geçme yuvası** var. Parçaları kullanıcı kendi yapıştırır.
+Taban içi boş; içeride **yalnızca 4 köşe vida kulesi** ve **kılavuz tırnaklı USB-C kanalı** var. Parçaları kullanıcı kendi yapıştırır.
 
 Tasarım `node-v1/` sürümünün sadeleştirilmiş, küçültülmüş ve vidalı hâlidir; `node-v1/` tarihsel referans olarak kalır.
 
@@ -12,7 +12,7 @@ Tasarım `node-v1/` sürümünün sadeleştirilmiş, küçültülmüş ve vidal�
 | `node_v3_kutu.scad` | OpenSCAD kaynak (`part = "base" \| "lid" \| "assembly" \| "exploded"`) |
 | `node_v3_base.stl` | Taban — doğrudan baskıya hazır |
 | `node_v3_lid.stl` | Kapak — doğrudan baskıya hazır |
-| `renders/` | Önizleme görselleri (`base_iso`, `base_top`, `lid_top`, `exploded_iso`, `assembly_iso`, `usb_wall`) |
+| `renders/` | Önizleme görselleri (`base_iso`, `base_top`, `lid_top`, `exploded_iso`, `assembly_iso`, `usb_wall`, `usb_dock`) |
 
 ## Ölçüler (tam sayı mm)
 
@@ -23,7 +23,7 @@ Tasarım `node-v1/` sürümünün sadeleştirilmiş, küçültülmüş ve vidal�
 | Duvar / taban / kapak kalınlığı | 3 / 3 / 3 |
 | Dış köşe yarıçapı | 6 |
 | Taban (STL z) | 0…59 |
-| Kapak (STL z) | 59…62 (düz plaka, 3 mm) |
+| Kapak (STL z) | 0…3 (düz plaka, 3 mm; yatağa düz basılır) |
 
 > Eski v1 kutu 215,8 × 128,8 × 49,8 mm, ilk sade tasarım 240 × 152 × 70 mm idi.
 > Şimdi parçaların gerçek boyutuna + 2–3 cm pay ile **186 × 126 × 62 mm**.
@@ -36,19 +36,33 @@ Tasarım `node-v1/` sürümünün sadeleştirilmiş, küçültülmüş ve vidal�
 - Tabanda pilot delik: **Ø2,6 mm, 12 mm derin** (kör, tabana inmez).
 - Kapakta geçiş deliği: **Ø3,3 mm** + vida başı için **Ø6,6 mm, 2 mm havşa**.
 
-## USB-C geçme yuvası (x=0 duvarı, orta)
+## USB-C kanalı + kart oyuğuna oturan kılavuz tırnaklar (x=0 duvarı, orta)
 
 Deneyap Kart yatay (pimler yukarı) ve USB-C ucu bu duvara bakacak şekilde yerleştirilir.
-Kartın USB ucundaki yuvarlak kenarlar **duvarın içindeki 26,6 mm'lik yuvaya** girer; kart kendiliğinden hizalanır.
+**Kapak açıkken kart yukarıdan kanala indirilir** (yana sürülmez).
+
+Kartın USB ucundaki iki yan oyuk, resmî **Deneyap Kart 1A v2 STEP** modelinden ölçüldü
+(kart 25,4 × 63,5 × 1,6 mm, köşe R1):
+
+- Yan oyuklar USB ucu kenarından **1,8…4,2 mm** mesafede, her iki kenarda.
+- Oyuk derinliği kenardan **2,4 mm**, dip yarıçapı **R1,2** (2,4 mm ağız, 1,2 mm dik + R1,2 yay).
+- Kartın aynı oyukları arka uçta da var; kutu yalnızca USB ucundaki iki oyuğu tutar.
+
+Kutu tarafındaki kılavuz tırnaklar bu oyuklara **0,2 mm boşlukla** oturur:
 
 | Öğe | Ölçü |
 |---|---|
-| Duvar içi takviye bloğu | 4 mm kalın (x 3…7), 34 mm geniş, 16 mm yüksek |
-| Kart geçme yuvası | **26,6 mm geniş × 3,0 mm yüksek**, 4 mm derin (kart eni 25,4 mm) |
-| Kablo açıklığı (duvar + blok) | **14 mm geniş × 10 mm yüksek**, taban hizasından başlar |
-| Yuva merkezi | y = 63 (duvar ortası) |
+| Kanal | **26,6 mm geniş**, 5 mm derin (x 3…8), üstten tamamen açık (kart eni 25,4 mm) |
+| Duvar içi takviye | 34 mm geniş, 16 mm yüksek; kanalın iki yanında 3,7 mm'lik sütunlar |
+| Kılavuz tırnak profili | **2,0 mm geniş** (oyuk 2,4 − 2×0,2), **R1,0** yuvarlak uç (oyuk R1,2 − 0,2), 4,0 mm yüksek |
+| Tırnak konumu | duvar iç yüzünden x **5…7** (oyuk 4,8…7,2), merkez hattından y **±10,5…±11,5** |
+| Kablo/konnektör açıklığı | **14 mm geniş × 10 mm yüksek**, taban hizasından (z 3…13), duvar boyunca |
+| Kanal merkezi | y = 63 (duvar ortası) |
 
-Kart bu yuvaya sürüldüğünde kartın ucu duvarın iç yüzüne (x=3) kadar girer; USB-C konnektörü açıklığın tam karşısına gelir.
+Kart kanala indiğinde PCB tabana (z=3) oturur; PCB ucu duvarın iç yüzüne (x=3) kadar gelir ve
+USB-C konnektörü duvar açıklığının tam karşısına düşer. Tırnaklar oyukların içinde kaldığı için
+kart x/y yönünde kendiliğinden kilitlenir. Kaynakta doğrulandı: kartın STEP'ten çıkarılan
+dış hattı ile tabanın kesişimi **0 mm³**; 1 mm x veya 0,4 mm y kaydırınca tırnaklara çarpar.
 
 ## Kapak açıklıkları — yalnızca bunlar
 
@@ -69,7 +83,7 @@ Kapak delikleri bu yerleşime göre açıldı; parçaları bu konumlara yapışt
 
 | Parça | Konum (x, y) | Not |
 |---|---|---|
-| Deneyap Kart 1A | x 3…66,5 · y 50,3…75,7 | USB ucu x=3 duvarındaki yuvada |
+| Deneyap Kart 1A | x 3…66,5 · y 50,3…75,7 | USB ucu x=3 duvarındaki kanalda, tırnaklar oyuklarda |
 | Küçük breadboard (82×55, 400 delik) | x 90…172 · y 4…59 | MQ-2, DHT11, LED, buzzer üstüne |
 | MQ-2 modülü (breadboard üstü) | sensör merkezi (112, 30) | Kapak deliğinin tam altı |
 | DHT11 | merkez (150, 30) | MQ-2'den uzakta |
@@ -82,15 +96,21 @@ Kapak delikleri bu yerleşime göre açıldı; parçaları bu konumlara yapışt
 
 ## Pil boyutu karşılaştırması (4×AA vs Li-Po)
 
-| | 4×AA yuva (2×2 tipik) | 1S Li-Po paket (PX103450) |
-|---|---|---|
-| Boyut (mm) | ~60 × 55 × 15 | 52 × 34 × 10,2 |
-| Hacim | ~50 cm³ | ~18 cm³ (~1/3) |
-| Ağırlık (dolu) | ~100–120 g | ~35 g |
-| Gerilim | 6,0 V (yeni) → 4,4 V (bitik) | 4,2 V (dolu) → 3,0 V (bitik) |
-| Şarj | Yok (elle değiştirilir) | Kart üzerindeki MCP73831 ile USB-C'den |
+| | 4×AA yuva (2×2 tipik) | Robotistan 1500 mAh 45C (X5C 2.0) | 1S Li-Po PX103450 1800 mAh |
+|---|---|---|---|
+| Boyut (mm) | ~60 × 55 × 15 | 73 × 35 × 10 | 52 × 34 × 10,2 |
+| Hacim | ~50 cm³ | ~26 cm³ | ~18 cm³ |
+| Ağırlık | ~100–120 g (dolu) | 28,1 g | ~35 g |
+| Kapasite / deşarj | 4×AA (6 → 4,4 V) | 1500 mAh / 45C (URL'de 35C yazıyor; sayfa 45C diyor) | 1800 mAh |
+| Konnektör | — | X5C 2.0 (JST DS Losi) | satıcıdan doğrulanmalı |
+| Şarj | Yok (elle değiştirilir) | Kart üzerindeki MCP73831 ile USB-C'den | aynı |
 
-Li-Po kullanılırsa kutu içinde pil bölgesi küçülür; bu kutu yine de rahatça yeter.
+- Deneyap Kart 1A v2'deki Li-Po girişi resmî dokümanda **JST-PH 2.0 mm 2 pin** (Pin 1 = VBAT +, Pin 2 = GND −).
+  X5C 2.0 de 2,0 mm adımlı 2 pinlidir ve genelde JST-PH 2.0 soketle eşleşir; ancak **kutu/anahtar
+  yönü ve +/− sırası garanti değildir**. İlk takıştan önce kırmızının VBAT'a (Pin 1), siyahın GND'ye
+  (Pin 2) geldiği multimetreyle doğrulanmalı; tersse plastik soketten pimler çıkarılıp yer değiştirilir.
+- 73×35 mm pil içeri rahat sığar (ör. x 96…169, y 65…100); 1500 mAh, MQ-2 + ESP32-S3 + DHT11'in
+  ~0,3–0,4 A ortalama tüketimine göre tahminen **~3–4,5 saat** dayanır (45C deşarj sınırı fazlasıyla üstünde).
 
 ## Baskı ayarları
 
@@ -106,8 +126,12 @@ Her iki STL de Trimesh ile kontrol edildi: tek gövde, su sızdırmaz (watertigh
 
 | Mesh | Sınır kutusu (mm) | Hacim |
 |---|---|---|
-| `node_v3_base.stl` | 186 × 126 × 59 | ≈ 170 cm³ |
-| `node_v3_lid.stl` | 186 × 126 × 3 | ≈ 67 cm³ |
+| `node_v3_base.stl` | 186 × 126 × 59 (z 0…59) | ≈ 181,8 cm³ |
+| `node_v3_lid.stl` | 186 × 126 × 3 (z 0…3) | ≈ 67,3 cm³ |
+
+Ek doğrulamalar: 4 köşe vida kulesi + pilot delikleri mevcut; USB kanalı açık üstlü; kartın
+STEP dış hattı kanala indirildiğinde tabanla kesişim 0 (düşey iniş yolu temiz), kaydırılınca
+kılavuz tırnaklarla çakışıyor. Dikey iniş taraması (kart izdüşümü z 3…59) tabanla kesişim vermedi.
 
 Yeniden üretmek için:
 

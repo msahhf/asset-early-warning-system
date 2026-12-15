@@ -1,6 +1,6 @@
 // AssetAydem Node — kutu v3 (baskı sürümü)
 // İçi boş taban + vidalı kapak.
-// İç yapı sadece: 4 köşe vida kulesi + USB-C geçme yuvası (yapıştırma değil).
+// İç yapı sadece: 4 köşe vida kulesi + USB-C tırnağı (yapıştırma değil).
 // Ayak, breadboard tutucu, WAGO yuvası, kablo kanalı YOK.
 //
 // Delikler:
@@ -8,10 +8,13 @@
 //   • DHT11 hava delikleri (kapakta 5 paralel kanal)
 //   • LED deliği (Ø6,2)
 //   • Buzzer delikleri (3×3 ızgara)
-//   • USB-C duvar açıklığı (14 × 10) + kartın USB ucu için 26,6 mm geçme yuvası
+//   • USB-C duvar açıklığı (14 × 10) + üstten açık 26,6 mm kanal
+//     + Deneyap Kart 1A v2'nin USB ucundaki iki yan oyuğa oturan kılavuz tırnaklar
 //   • M3 vida delikleri (4 köşe)
 //
 // Tüm dış ölçüler tam sayı mm. Deneyap kart yatay (pimler yukarı) monte edilir.
+// Kart, kapak açıkken yukarıdan kanala indirilir; kılavuz tırnaklar kartın
+// USB-C ucundaki oyuklara girer (STEP'ten ölçüldü, bkz. USB bölümü).
 
 part = "assembly"; // "base" | "lid" | "assembly" | "exploded"
 
@@ -37,14 +40,30 @@ lid_clear_d = 3.3;    // kapak geçiş deliği
 cbore_d     = 6.6;    // vida başı havşası
 cbore_depth = 2.0;
 
-// ── USB-C geçme yuvası (x=0 duvarı, orta) ───────────────────────────────────
+// ── USB-C kanalı + kılavuz tırnaklar (x=0 duvarı, orta) ──────────────────────
+// Deneyap Kart 1A v2 resmî STEP ölçüsü (mm):
+//   Kart 25,4 × 63,5 × 1,6; köşe R1.
+//   USB ucundan 1,80…4,20 mm aralıkta, her iki yan kenardan 2,4 mm derinlikte
+//   R1,2 yuvarlak dipli iki oyuk var (aynı oyuklar arka uçta da var; kutu
+//   yalnızca USB ucundakileri tutar). Tırnaklar oyuğa 0,2 mm boşlukla girer.
 usb_cy       = 63;    // duvar ortası
-usb_slot_w   = 26.6;  // kart genişliği 25,4 + 1,2 boşluk
-usb_slot_h   = 3.0;   // kart kalınlığı 1,6 + kablolar/boşluk
-usb_slot_d   = 4.0;   // kartın ucu duvara ne kadar giriyor
-usb_op_w     = 14.0;  // kablo/konnektör açıklığı (genişlik)
-usb_op_h     = 10.0;  // kablo/konnektör açıklığı (yükseklik)
-usb_boss_w   = 34;    // duvar içi takviye genişliği
+usb_slot_w   = 26.6;  // kanal genişliği (kart 25,4 + 0,6 boşluk/yan)
+usb_slot_d   = 5.0;   // kanal derinliği (oyuk 4,2 mm'de bitiyor + pay)
+usb_boss_w   = 34;    // duvar içi takviye bloğu genişliği
+usb_boss_h   = 16;    // takviye yüksekliği (tabandan itibaren)
+usb_op_w     = 14.0;  // kablo/konnektör duvar açıklığı (genişlik)
+usb_op_h     = 10.0;  // kablo/konnektör duvar açıklığı (yükseklik)
+pcb_w        = 25.4;  // Deneyap Kart 1A v2 genişlik
+pcb_t        = 1.6;   // PCB kalınlığı (kart tabana oturur: z = floor_t)
+notch_w      = 2.4;   // yan oyuk ağız genişliği (kart uzunluğu boyunca)
+notch_r      = 1.2;   // yan oyuk yuvarlak dip yarıçapı
+notch_x0     = 1.8;   // USB ucu kenarından oyuk başlangıcı
+key_clear    = 0.2;   // tırnak/oyuk boşluğu
+key_w        = notch_w - 2*key_clear;  // 2,0
+key_r        = notch_r - key_clear;    // 1,0
+key_cx       = notch_x0 + notch_w/2;   // 3,0 (duvar iç yüzünden)
+key_y_off    = pcb_w/2 - notch_r;      // 11,5 (merkez hattından yay merkezi)
+key_h        = 4.0;   // tabandan tırnak yüksekliği (PCB 1,6 + 2,4 tutuş)
 
 // ── Delik merkezleri — kapak üst yüzeyi, mm ─────────────────────────────────
 // Önerilen iç yerleşim (README'de tablo var):
@@ -89,36 +108,63 @@ module boss_positions() {
         translate([p[0],p[1],0]) children();
 }
 
+// ── USB-C takviye bloğu + kılavuz tırnaklar ─────────────────────────────────
+// Tırnak 2D profili = kart oyuğuyla eşleşen, her yönden 0,2 mm küçültülmüş
+// "dil" (dikdörtgen gövde + R1,0 yuvarlak uç). +y tarafı:
+module usb_key(side) {
+    x0     = wall + notch_x0 + key_clear;        // kartın oyuk başlangıcı + boşluk
+    y_wall = usb_cy + side * usb_slot_w/2;       // kanal yan duvarı (13,3)
+    y_arc  = usb_cy + side * key_y_off;          // yay merkezi (11,5)
+    y_ov   = y_wall + side * 0.3;                // bloğa 0,3 mm gömülür
+    y0     = min(y_arc, y_ov);
+    h      = abs(y_ov - y_arc);
+
+    translate([x0, y0, floor_t])
+        cube([key_w, h, key_h]);
+    translate([wall + key_cx, y_arc, floor_t])
+        cylinder(r=key_r, h=key_h);
+}
+
+module usb_dock() {
+    // Blok + üstten açık kanal, ardından tırnaklar (kanal kesiminden sonra)
+    difference() {
+        translate([wall, usb_cy - usb_boss_w/2, floor_t])
+            cube([usb_slot_d, usb_boss_w, usb_boss_h]);
+
+        // Kanal — üstten tamamen açık (kart yukarıdan indirilir), içi boş
+        translate([wall, usb_cy - usb_slot_w/2, floor_t - 0.05])
+            cube([usb_slot_d + 1.0, usb_slot_w, usb_boss_h + 1.05]);
+    }
+    usb_key(1);
+    usb_key(-1);
+}
+
 // ── Taban ───────────────────────────────────────────────────────────────────
 module base() {
     difference() {
         union() {
-            // Dış kabuk
-            rounded_box(outer_x, outer_y, floor_t + inner_z, corner_r);
+            // Dış kabuk — içi oyulmuş
+            difference() {
+                rounded_box(outer_x, outer_y, floor_t + inner_z, corner_r);
+                translate([wall, wall, floor_t])
+                    rounded_box(inner_x, inner_y, inner_z + 1, corner_r - wall);
+            }
 
             // 4 köşe vida kulesi (tepe noktası kapak düzlemine tam oturur)
-            boss_positions() translate([0,0,floor_t-0.5]) cylinder(d=boss_d, h=inner_z+0.5);
+            boss_positions() translate([0, 0, floor_t])
+                cylinder(d=boss_d, h=inner_z);
 
-            // USB-C takviye bloğu (duvarın iç yüzünde, ortada)
-            translate([wall, usb_cy - usb_boss_w/2, 0])
-                cube([usb_slot_d, usb_boss_w, 16]);
+            // USB-C takviye bloğu + oyuk kılavuz tırnakları
+            usb_dock();
         }
-
-        // İç hacim — boş
-        translate([wall, wall, floor_t])
-            rounded_box(inner_x, inner_y, inner_z + 1, corner_r - wall);
 
         // Vida pilot delikleri (kör, tabana kadar inmez)
         boss_positions() translate([0,0,z_lid - pilot_depth])
             cylinder(d=pilot_d, h=pilot_depth + 1);
 
-        // USB-C: kartın USB ucu için geçme yuvası (iç taraftan 4 mm)
-        translate([wall, usb_cy - usb_slot_w/2, -0.1])
-            cube([usb_slot_d + 1.2, usb_slot_w, usb_slot_h]);
-
-        // USB-C: duvar + takviye boyunca kablo açıklığı
-        translate([-1, usb_cy - usb_op_w/2, -0.1])
-            cube([wall + usb_slot_d + 1.2, usb_op_w, usb_op_h]);
+        // USB-C: duvar + takviye boyunca kablo/konnektör açıklığı
+        translate([-1, usb_cy - usb_op_w/2, floor_t - 0.05])
+            cube([wall + usb_slot_d + 1.2, usb_op_w, usb_op_h + 0.05]);
 
         // MQ-2 yan havalandırma — ön duvarda 5 dikey yarık
         for (s=[-2:2])
@@ -176,7 +222,7 @@ module assembled() {
 }
 
 if (part == "base") base();
-if (part == "lid") lid();
+if (part == "lid") translate([0, 0, -z_lid]) lid();  // baskı için z = 0…3
 if (part == "assembly") assembled();
 if (part == "exploded") {
     color([0.24, 0.28, 0.32]) base();
