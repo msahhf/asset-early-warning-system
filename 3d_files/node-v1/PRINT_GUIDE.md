@@ -1,5 +1,7 @@
 # Node v1 enclosure — print guide
 
+> **Tarihsel sürüm.** Güncel baskı için `../node-v3-sade/` klasöründeki sade kutu + kapak dosyalarını kullanın (`node_v3_base.stl`, `node_v3_lid.stl`). Bu klasördeki v1 iç yapılı tasarımdır.
+
 Print `node_v1_base.stl` and `node_v1_lid.stl` once for each of the two identical Node units. Confirm both meshes in the slicer and check the actual build plate dimensions before starting.
 
 ## Suggested starting profile

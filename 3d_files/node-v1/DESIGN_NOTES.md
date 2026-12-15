@@ -1,5 +1,7 @@
 # AssetAydem Node v1 enclosure — design notes
 
+> **Tarihsel sürüm.** Güncel baskı tasarımı `../node-v3-sade/` (içi boş sade kutu + kapak, tam sayı ölçüler, 240 × 152 × 70 mm). Bu klasördeki v1 iç yapılı (breadboard tutucu, WAGO yuvaları, vida kuleleri) tasarımı korunur; referans amaçlıdır.
+
 One parametric enclosure is intended to be printed twice, for Node #1 and Node #2. The board target is Deneyap Kart 1A **v1** (ESP32-D0WD-V3); this is not the v2 ESP32-S3 board. The design uses the existing breadboard wiring layout as a placement reference and does not change electronics or firmware.
 
 ## Deliverables

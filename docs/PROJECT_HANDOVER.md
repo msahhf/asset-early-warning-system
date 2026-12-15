@@ -143,7 +143,10 @@ The system consists of five layers:
 ```text
 assetaydem/   (this repository root)
 ├── 3d_files/
-│   └── asset-aydem-v1/              # 3D enclosure designs (.scad / .stl)
+│   ├── node-v3-sade/                # GÜNCEL baskı tasarımı: içi boş kutu + kapak (240×152×70 mm)
+│   ├── node-v1/                     # Tarihsel iç yapılı kutu tasarımı (.scad / .stl / .step)
+│   ├── asset-aydem-v2/              # Arşiv işaretçisi
+│   └── archive/                     # Eski v1/v2 tasarımları
 ├── backend/
 │   ├── app.js                   # Express configuration, CORS, Helmet, rate limiting, admin-protected routes
 │   ├── server.js                # HTTP server & Socket.io startup, rehydrateWithRetry, graceful shutdown

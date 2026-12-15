@@ -10,7 +10,8 @@ Editable source CAD files (OpenSCAD). All dimensions are in **mm**.
 | `../archive/asset-aydem-v2/asset_node_enclosure_v2_base.stl` | Superseded v2 base export | Archived; do not print as the current enclosure |
 | `../archive/asset-aydem-v2/asset_node_enclosure_v2_lid.stl` | Superseded v2 lid export | Archived; do not print as the current enclosure |
 | `../archive/asset-aydem-v2/asset_hub_enclosure_v2.scad` | Historical Hub draft | Archived; Hub remains outside the current scope |
-| Current Node v1: `../node-v1/` | Parametric Node v1 enclosure, STL/STEP and validation notes | Check assumptions in `DESIGN_NOTES.md` before fabrication |
+| Current print design: `../node-v3-sade/` | İçi boş sade kutu + kapak (240×152×70 mm, vidasız sıkı geçme) | **Baskı için bunu kullan** (`README.md`) |
+| Historical Node v1: `../node-v1/` | İç yapılı parametric enclosure, STL/STEP ve doğrulama notları | Tarihsel referans |
 | v1 capsule: `../archive/asset-aydem-v1/` | Earlier enclosure (`.scad` + `.stl`) | Archived reference only |
 
 ## Assumptions (measure these before manufacturing)
