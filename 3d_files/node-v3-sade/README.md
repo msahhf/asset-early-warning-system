@@ -10,9 +10,9 @@ Görsel dil, q-hub referansındaki **minimalist, büyük düz yüzeyli, az sayı
 
 - **Taban dış çevresinde V gölge kanalı:** 1,2 mm derinlik, 2,4 mm yükseklik (z 55,3…57,7), 45° V profil — 0,2 mm katman basamaklarıyla kendinden destekli, kapak hattını ince bir gölgeyle ayırır.
 - **Kapakta 1 mm basamaklı üst çerçeve:** alt 1,5 mm tam boy, üst 1,5 mm kenardan 1 mm içeride; katmanlı, temiz görünüm.
-- **Kapak üstünde gömme "ASSET" yazısı:** 0,4 mm derinlik (0,20 mm katmanda tam 2 katman), dış ölçüyü değiştirmez.
-- **Ön duvarda tek büyük yuvarlak MQ-2 açıklığı:** Ø32 + içinde 2 dikey ince çubuk (2,5 mm); 5 teknik yarık kaldırıldı, hava alanı arttı.
-- **Kapakta sade açıklıklar:** MQ-2 Ø26 (modül ölçüsü korunur), DHT11 3 × Ø5 yuvarlak delik, buzzer 8 × Ø2,4 halka, LED çevresinde Ø9 × 1 mm çerçeve girintisi.
+- **Kapak üstünde gömme takım adı "Boli Bolingoli Mbombo":** 0,4 mm derinlik (0,20 mm katmanda tam 2 katman), dış ölçüyü değiştirmez.
+- **Ön yüzde yalnızca üç açıklık (yan yana, hafif aralıklarla, aynı z hizasında):** MQ-2 sensör başı Ø24, DHT11 hava girişi Ø8, buzzer ses/hava çıkışı Ø10; kenar aralıkları 5 mm.
+- **Kapakta sensör/havalandırma deliği yok:** MQ-2, DHT11, buzzer ve LED için kapak delikleri kaldırıldı; kapakta yalnızca 4 M3 vida deliği var.
 - **İki ton renk (isteğe bağlı):** taban antrasit, kapak açık gri. Tek filamentle de basılabilir; iki renk süre eklemez.
 
 ## Dosyalar
@@ -74,32 +74,34 @@ USB-C konnektörü duvar açıklığının tam karşısına düşer. Tırnaklar 
 kart x/y yönünde kendiliğinden kilitlenir. Kaynakta doğrulandı: kartın STEP'ten çıkarılan
 dış hattı ile tabanın kesişimi **0 mm³**; 1 mm x veya 0,4 mm y kaydırınca tırnaklara çarpar.
 
-## Kapak açıklıkları — yalnızca bunlar
+## Açıklıklar — yalnızca bunlar
 
-Merkez koordinatları kapağın dış köşesinden (x 0…186, y 0…126):
+**Ön yüz (y=0 duvarı):** yan yana, hafif aralıklarla ve aynı z hizasında üç açıklık. Merkezler
+duvarın dış köşesinden (x 0…186; z tabandan 0…59):
 
-| Öğe | Merkez (x, y) | Açıklık |
-|---|---|---|
-| MQ-2 | (112, 30) | Sade Ø26 delik (modül ölçüsü korunur) |
-| DHT11 | (150, 30) | 3 × Ø5 yuvarlak delik, aralık 8 mm (x = 142, 150, 158) |
-| LED | (140, 50) | Ø6,2 delik + Ø9 × 1 mm çerçeve girintisi |
-| Buzzer | (160, 50) | 8 × Ø2,4 delikli halka, yarıçap 6 mm |
+| Sıra | Öğe | Merkez (x, z) | Açıklık | Kenar aralığı |
+|---|---|---|---|---|
+| 1 | MQ-2 sensör başı | (112, 22) | **Ø24** yuvarlak (x 100…124) | — |
+| 2 | DHT11 hava girişi | (133, 22) | **Ø8** yuvarlak (x 129…137) | 5 mm |
+| 3 | Buzzer ses/hava çıkışı | (147, 22) | **Ø10** yuvarlak (x 142…152) | 5 mm |
 
-Taban yan duvarı: **ön duvarda (y=0)** MQ-2 için tek yuvarlak açıklık Ø32 (merkez x=112, z=22; z 6…38), içinde 2 dikey çubuk (2,5 mm geniş, merkezler x=107 ve x=117). Çubuklar dikey olduğu için desteksiz basılır.
+- MQ-2 baş açıklığı Ø24'tür; ~Ø19,5 mm'lik sensör başı 2 mm'den fazla boşlukla geçer, ızgara/çubuk yoktur.
+- Üç açıklık da desteksiz basılır (duvar içine dikey olmayan yuvarlak delik değil, yatay yönde silindirik kesim; köprüleme gerekmez).
+- **Kapakta hiçbir sensör/havalandırma açıklığı yoktur** (eski MQ-2 Ø26, DHT11 3 × Ø5, LED çerçevesi ve buzzer halkası kaldırıldı). Kapakta yalnızca 4 köşe M3 vida geçiş deliği/havşası ve gömme "Boli Bolingoli Mbombo" yazısı bulunur.
+- **USB-C duvar açıklığı** (14 × 10, x=0 duvarı) ve **4 × M3 vida deliği** mekanik zorunlu açıklıklardır; sensör açıklığı sayılmaz.
 
 ## Önerilen iç yerleşim (yapıştırma kılavuzu)
 
-Kapak delikleri bu yerleşime göre açıldı; parçaları bu konumlara yapıştırın:
+Ön yüz açıklıkları bu yerleşim esas alınarak konumlandırıldı; parçaları bu konumlara yapıştırın:
 
 | Parça | Konum (x, y) | Not |
 |---|---|---|
 | Deneyap Kart 1A | x 3…66,5 · y 50,3…75,7 | USB ucu x=3 duvarındaki kanalda, tırnaklar oyuklarda |
-| Küçük breadboard (82×55, 400 delik) | x 90…172 · y 4…59 | MQ-2, DHT11, LED, buzzer üstüne |
-| MQ-2 modülü (breadboard üstü) | sensör merkezi (112, 30) | Kapak deliğinin tam altı |
-| DHT11 | merkez (150, 30) | MQ-2'den uzakta |
-| LED | (140, 50) | |
-| Buzzer | (160, 50) | |
-| 4×AA pil yuvası (~65×60) | x 88…153 · y 63…123 | Sağ-ön bölge |
+| Küçük breadboard (82×55, 400 delik) | x 90…172 · y 4…59 | MQ-2, DHT11, buzzer üstüne |
+| MQ-2 modülü (breadboard üstü) | sensör merkezi (112, 30) | Ön MQ-2 açıklığı x=112 hizasında |
+| DHT11 | merkez (150, 30) | Ön hava girişi x=133; sensör bölgesine yakın |
+| Buzzer | (160, 50) | Ön ses çıkışı x=147; buzzer bölgesine yakın |
+| Pil bölgesi (Micron 103450 Li-Po; 4×AA alternatif) | x 88…153 · y 63…123 | Sağ-ön bölge |
 | 3× WAGO 221-415 | x 14…74 · y 80…110 | Sol-arka bölge; klemensler yatık/rahat |
 
 İçeride yükseklik 56 mm: breadboard (8,5) + MQ-2 başlığı (~25) → ~34 mm; üstte ~22 mm boşluk kalır (WAGO ve kablo rahat sığar).
@@ -140,17 +142,18 @@ doğrulanamadı; 1 saatlik test için şarj süresi kritik değildir).
   1. Multimetre süreklilik: soketin hangi pini kartın GND'sine (USB-C gövdesi) bağlı → o pin **−**.
   2. Pil fişinde DC voltaj: hangi pin **+** (kırmızı prob) → o pin VBAT'a gidecek.
   3. Kırmızı = VBAT (Pin 1), siyah = GND (Pin 2). Tersse pimler soketten çıkarılıp yer değiştirilir.
-- 73×35 mm pil içeri rahat sığar (ör. x 96…169, y 65…100); 1500 mAh, MQ-2 + ESP32-S3 + DHT11'in
-  ~0,3–0,4 A ortalama tüketimine göre tahminen **~3–4,5 saat** dayanır (45C deşarj sınırı fazlasıyla üstünde).
+- Seçilen 50×34×10 mm Micron 103450 pil içeri rahat sığar (ör. x 96…169, y 65…100); 2000 mAh,
+  MQ-2 + ESP32-S3 + DHT11'in ~0,3–0,4 A ortalama tüketimine göre tahminen **~3,5–4,5 saat** dayanır.
+  (Pil bölgesi 4×AA yuva alternatifini de kapsayacak kadar geniştir.)
 
 ## Baskı ayarları
 
 - Malzeme: **PETG** (MQ-2 ısıtıcısı çevresinde PLA tercih edilmez; mat siyah/antrasit taban + açık gri kapak önerilir).
 - Nozzle 0,4 mm, **katman 0,20 mm (seçilen değer)**, 3 çevre, 4 üst / 4 alt katman, %15–20 dolgu (grid veya gyroid).
-  - 0,20 mm seçildi: tırnak/kanal toleransları, gömme "ASSET" yazısının 2 tam katmana denk gelmesi ve yüzey kalitesi için. 0,24 mm yalnızca hız alternatifiydi; önerilmez.
+  - 0,20 mm seçildi: tırnak/kanal toleransları, gömme takım adı yazısının (0,4 mm) 2 tam katmana denk gelmesi ve yüzey kalitesi için. 0,24 mm yalnızca hız alternatifiydi; önerilmez.
 - Sıcaklık: nozul 240–250 °C (ilk katman 245 °C), yatak 80–85 °C, fan %20–40 (aux fan kapalı).
 - **Taban:** dış taban yatağa, içi yukarı. Destek gerekmez.
-- **Kapak:** düz yüzü yatağa (delikler ve yazı yukarı). Destek gerekmez.
+- **Kapak:** düz yüzü yatağa (yazı yukarı). Destek gerekmez.
 - Vida kulelerinin pilot delikleri baskıda dolabilir; M3 vidayı ilk çevirmede yavaş ve düz çevirin.
 
 ## Doğrulama
@@ -159,14 +162,16 @@ Her iki STL de Trimesh ile kontrol edildi: tek gövde, su sızdırmaz (watertigh
 
 | Mesh | Sınır kutusu (mm) | Hacim |
 |---|---|---|
-| `node_v3_base.stl` | 186 × 126 × 59 (z 0…59) | ≈ 180,1 cm³ |
-| `node_v3_lid.stl` | 186 × 126 × 3 (z 0…3) | ≈ 66,9 cm³ |
+| `node_v3_base.stl` | 186 × 126 × 59 (z 0…59) | ≈ 180,3 cm³ |
+| `node_v3_lid.stl` | 186 × 126 × 3 (z 0…3) | ≈ 68,8 cm³ |
 
 Ek doğrulamalar: 4 köşe vida kulesi + pilot delikleri mevcut; USB kanalı açık üstlü; kartın
 STEP dış hattı kanala indirildiğinde tabanla kesişim 0 (düşey iniş yolu temiz), kaydırılınca
 kılavuz tırnaklarla çakışıyor. Dikey iniş taraması (kart izdüşümü z 3…59) tabanla kesişim vermedi.
-Sade tasarım güncellemesinde **USB kanalı, kılavuz tırnaklar, vida kuleleri ve iç hacim kaynağında
-değiştirilmedi**; yalnızca ön duvar açıklığı, dış çevre kanalı ve kapak yüzeyi/deseni değişti.
+Son sadeleştirmede **USB kanalı, kılavuz tırnaklar, vida kuleleri ve iç hacim kaynağında
+değiştirilmedi**; yalnızca ön yüz açıklıkları üçe indirildi, kapaktaki tüm sensör/havalandırma
+delikleri kaldırıldı ve gömme yazı "Boli Bolingoli Mbombo" olarak güncellendi. Ön yüzdeki
+eski Ø32 çubuklu MQ-2 açıklığı yerine Ø24 MQ-2 + Ø8 DHT11 + Ø10 buzzer açıklıkları var.
 
 Yeniden üretmek için:
 
