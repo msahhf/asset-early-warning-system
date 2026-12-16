@@ -110,7 +110,14 @@ en yüksek kapasite, en düşük fiyat, ucu çıplak kablo olduğu için konnekt
 Diğerleri (ULUVORA 650 mAh 25C, Profuse 950 mAh 40C) RC tipi beyaz fişli, kapasiteleri düşük ve
 fiyatları daha yüksek. 650 mAh ≈ 1–1,5 saat, 950 mAh ≈ 2–2,5 saat, 2000 mAh ≈ 3,5–4,5 saat.
 Alınacak konnektör: **JST-PH 2.0 mm 2 pin dişi konnektörlü kablo (pigtail)**, 2–3 adet yedek.
-Pil kabloları **tek tek** kesilip lehimlenir, makaronla kapatılır; polarite multimetreyle doğrulanır.
+Örnek doğrulanmış ürün: Motorobit "JST-PH 2.0 2 Pin Kablolu Dişi Konnektör" (kod KBL.JST.01.000008,
+kablo 10 cm, 4,99 TL, stokta). Pil kabloları **tek tek** kesilip lehimlenir, makaronla kapatılır; polarite multimetreyle doğrulanır.
+
+**Pil BOM (2 node için):** Micron 103450 2000 mAh 3.7 V pil ×2 (veya ×1 yedek) + JST-PH 2.0 2 pin
+dişi pigtail ×3–4 + 2–3 mm ısı büzüşmeli makaron + havya/lehim. TP4056 ayrı modül gerekmez:
+Deneyap Kart 1A v2'nin üzerinde **MCP73831** Li-Po şarj entegresi vardır, 3,7 V pil JST-PH soketine
+takılıyken USB-C kablosuyla şarj edilir (şarj akımı PROG direnciyle belirlenir, şemadaki değeri
+doğrulanamadı; 1 saatlik test için şarj süresi kritik değildir).
 
 - Deneyap Kart 1A v2'deki Li-Po girişi resmî dokümanda **JST-PH 2.0 mm 2 pin** (Pin 1 = VBAT +, Pin 2 = GND −).
 - **X5C 2.0 ile JST-PH 2.0 aynı konnektör değil.** İkisi de 2,0 mm adımlı 2 pin olduğu için fiş
