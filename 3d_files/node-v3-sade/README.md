@@ -1,9 +1,19 @@
-# Node v3 — içi boş kutu + vidalı kapak
+# Node v3 — içi boş kutu + vidalı kapak (q-hub esintili sade tasarım)
 
 İki düğüm (Node #1 ve Node #2) için aynı kutu iki kez basılır.
 Taban içi boş; içeride **yalnızca 4 köşe vida kulesi** ve **kılavuz tırnaklı USB-C kanalı** var. Parçaları kullanıcı kendi yapıştırır.
 
 Tasarım `node-v1/` sürümünün sadeleştirilmiş, küçültülmüş ve vidalı hâlidir; `node-v1/` tarihsel referans olarak kalır.
+Görsel dil, q-hub referansındaki **minimalist, büyük düz yüzeyli, az sayıda temiz yuvarlak açıklıklı** çizgiden hafifçe esinlenir; teknik test cihazı görünümünden uzaklaştırılmıştır.
+
+## Sade tasarım vurguları (baskı süresini artırmaz)
+
+- **Taban dış çevresinde V gölge kanalı:** 1,2 mm derinlik, 2,4 mm yükseklik (z 55,3…57,7), 45° V profil — 0,2 mm katman basamaklarıyla kendinden destekli, kapak hattını ince bir gölgeyle ayırır.
+- **Kapakta 1 mm basamaklı üst çerçeve:** alt 1,5 mm tam boy, üst 1,5 mm kenardan 1 mm içeride; katmanlı, temiz görünüm.
+- **Kapak üstünde gömme "ASSET" yazısı:** 0,4 mm derinlik (0,20 mm katmanda tam 2 katman), dış ölçüyü değiştirmez.
+- **Ön duvarda tek büyük yuvarlak MQ-2 açıklığı:** Ø32 + içinde 2 dikey ince çubuk (2,5 mm); 5 teknik yarık kaldırıldı, hava alanı arttı.
+- **Kapakta sade açıklıklar:** MQ-2 Ø26 (modül ölçüsü korunur), DHT11 3 × Ø5 yuvarlak delik, buzzer 8 × Ø2,4 halka, LED çevresinde Ø9 × 1 mm çerçeve girintisi.
+- **İki ton renk (isteğe bağlı):** taban antrasit, kapak açık gri. Tek filamentle de basılabilir; iki renk süre eklemez.
 
 ## Dosyalar
 
@@ -70,12 +80,12 @@ Merkez koordinatları kapağın dış köşesinden (x 0…186, y 0…126):
 
 | Öğe | Merkez (x, y) | Açıklık |
 |---|---|---|
-| MQ-2 | (112, 30) | Ø26 delik + 4 yönde 11 × 2,8 kanal (±15, ±12) |
-| DHT11 | (150, 30) | 5 paralel kanal 13 × 2,4, aralık 5 mm (x = 140…160) |
-| LED | (140, 50) | Ø6,2 |
-| Buzzer | (160, 50) | 3×3 ızgara, Ø2,2, aralık 4 mm (x, y = 152…168 / 42…58) |
+| MQ-2 | (112, 30) | Sade Ø26 delik (modül ölçüsü korunur) |
+| DHT11 | (150, 30) | 3 × Ø5 yuvarlak delik, aralık 8 mm (x = 142, 150, 158) |
+| LED | (140, 50) | Ø6,2 delik + Ø9 × 1 mm çerçeve girintisi |
+| Buzzer | (160, 50) | 8 × Ø2,4 delikli halka, yarıçap 6 mm |
 
-Taban yan duvarı: **ön duvarda (y=0)** MQ-2 için 5 dikey yarık (3 × 24 mm, z 10…34, x merkezleri 100, 106, 112, 118, 124).
+Taban yan duvarı: **ön duvarda (y=0)** MQ-2 için tek yuvarlak açıklık Ø32 (merkez x=112, z=22; z 6…38), içinde 2 dikey çubuk (2,5 mm geniş, merkezler x=107 ve x=117). Çubuklar dikey olduğu için desteksiz basılır.
 
 ## Önerilen iç yerleşim (yapıştırma kılavuzu)
 
@@ -135,10 +145,12 @@ doğrulanamadı; 1 saatlik test için şarj süresi kritik değildir).
 
 ## Baskı ayarları
 
-- Malzeme: MQ-2 ısıtıcısı çevresinde **PETG** tercih edilir; PLA'da sensör başlığı plastiğe değmemeli.
-- Nozzle 0,4 mm, katman 0,20 mm, 3 çevre, 4–5 üst/alt, %15–20 gyroid dolgu.
+- Malzeme: **PETG** (MQ-2 ısıtıcısı çevresinde PLA tercih edilmez; mat siyah/antrasit taban + açık gri kapak önerilir).
+- Nozzle 0,4 mm, **katman 0,20 mm (seçilen değer)**, 3 çevre, 4 üst / 4 alt katman, %15–20 dolgu (grid veya gyroid).
+  - 0,20 mm seçildi: tırnak/kanal toleransları, gömme "ASSET" yazısının 2 tam katmana denk gelmesi ve yüzey kalitesi için. 0,24 mm yalnızca hız alternatifiydi; önerilmez.
+- Sıcaklık: nozul 240–250 °C (ilk katman 245 °C), yatak 80–85 °C, fan %20–40 (aux fan kapalı).
 - **Taban:** dış taban yatağa, içi yukarı. Destek gerekmez.
-- **Kapak:** düz yüzü yatağa (delikler yukarı). Destek gerekmez.
+- **Kapak:** düz yüzü yatağa (delikler ve yazı yukarı). Destek gerekmez.
 - Vida kulelerinin pilot delikleri baskıda dolabilir; M3 vidayı ilk çevirmede yavaş ve düz çevirin.
 
 ## Doğrulama
@@ -147,12 +159,14 @@ Her iki STL de Trimesh ile kontrol edildi: tek gövde, su sızdırmaz (watertigh
 
 | Mesh | Sınır kutusu (mm) | Hacim |
 |---|---|---|
-| `node_v3_base.stl` | 186 × 126 × 59 (z 0…59) | ≈ 181,8 cm³ |
-| `node_v3_lid.stl` | 186 × 126 × 3 (z 0…3) | ≈ 67,3 cm³ |
+| `node_v3_base.stl` | 186 × 126 × 59 (z 0…59) | ≈ 180,1 cm³ |
+| `node_v3_lid.stl` | 186 × 126 × 3 (z 0…3) | ≈ 66,9 cm³ |
 
 Ek doğrulamalar: 4 köşe vida kulesi + pilot delikleri mevcut; USB kanalı açık üstlü; kartın
 STEP dış hattı kanala indirildiğinde tabanla kesişim 0 (düşey iniş yolu temiz), kaydırılınca
 kılavuz tırnaklarla çakışıyor. Dikey iniş taraması (kart izdüşümü z 3…59) tabanla kesişim vermedi.
+Sade tasarım güncellemesinde **USB kanalı, kılavuz tırnaklar, vida kuleleri ve iç hacim kaynağında
+değiştirilmedi**; yalnızca ön duvar açıklığı, dış çevre kanalı ve kapak yüzeyi/deseni değişti.
 
 Yeniden üretmek için:
 
