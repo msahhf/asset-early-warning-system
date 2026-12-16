@@ -143,7 +143,7 @@ The system consists of five layers:
 ```text
 assetaydem/   (this repository root)
 ├── 3d_files/
-│   ├── node-v3-sade/                # GÜNCEL baskı tasarımı: içi boş kutu + kapak (240×152×70 mm)
+│   ├── node-v3-sade/                # GÜNCEL baskı tasarımı: içi boş kutu + kapak (186×126×62 mm)
 │   ├── node-v1/                     # Tarihsel iç yapılı kutu tasarımı (.scad / .stl / .step)
 │   ├── asset-aydem-v2/              # Arşiv işaretçisi
 │   └── archive/                     # Eski v1/v2 tasarımları
@@ -526,14 +526,14 @@ curl http://localhost:5000/api/health
 * `remotes/origin/main` (remote GitHub branch)
 
 ### 10.2. Recent Commits
-* `5b68058 (HEAD -> main, origin/main)`: *asset-v1-latest*
-* `c5e7980`: *asset-v1-latest*
-* `296f398`: *asset-v1*
-* `68e199f`: *asset-v1*
-* `832f3bf`: *Initialize repository with comprehensive .gitignore*
+* `5acf30a (HEAD -> main, origin/main)`: *feat(3d): PLA g-code varyantı + PLA ısı uyarısı* (2026-12-16)
+* `1d2f4fc`: *feat(3d): Prusa MK4 PETG g-code export + iç yerleşim görseli* (2026-12-16)
+* `5679207`: *feat(3d): KCD1-B1 güç anahtarı açıklığı + Prusa MK4 dilimleme süreleri* (2026-12-16)
+* `c9b82fa`, `1089d0b`: *node v3 sade kutu (ön yüzde 3 açıklık + takım adı) ve web/tünel sağlamlaştırma* (2026-12-16)
+* (önceki v1 nesli: `5b68058` ve öncesi — tarihsel)
 
 ### 10.3. Untracked and Changed Critical Components in the Working Tree
-The Git commit history ends at the v1 stage; the project's transition to v2 (`bridge/`, `fusionEngine.js`, `ThresholdConfig.js`, `admin.html`, `asset_node_ble/`, `asset_hub_ble/`) was made in the local working tree and is awaiting a commit.
+v2 akışı (`bridge/`, `fusionEngine.js`, `ThresholdConfig.js`, `admin.html`, `asset_node_ble/`, `asset_hub_ble/`) **commit'lenmiş ve main'e push edilmiştir** (bkz. 10.2). İzlenmeyen dosyalar yalnızca kullanıcıya ait `docs/sunum/*.pptx|png` ve `result.json`'dur; `backend/.env` gitignore'dadır.
 
 ---
 

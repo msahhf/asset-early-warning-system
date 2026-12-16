@@ -91,10 +91,12 @@ Stop the processes started by the script with:
 ./asset-control.sh stop
 ```
 
-Open the local interfaces:
+Open the local interfaces (development):
 
 - Admin dashboard: `http://localhost:5000/admin` — requires a valid `ADMIN_API_KEY`.
 - Public portal: `http://localhost:5000/`.
+
+**Yayımlanan site (2026-12-16):** kök `https://airdusremote.com/` Vercel'deki arayüz kabuğudur; `/admin` ve canlı veri PC'den `https://api.airdusremote.com` (cloudflared tüneli → 127.0.0.1:5000) üzerinden gelir. PC kapalıyken `/` ve `/admin` sade “Sistemler şu an kapalı” ekranı gösterir.
 
 ### Run components manually
 
