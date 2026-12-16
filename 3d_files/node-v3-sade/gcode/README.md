@@ -4,16 +4,19 @@ Son STL'lerden, **Prusa MK4 (0,4 mm nozul)** profili ile OrcaSlicer 2.5.4 CLI (`
 
 | Dosya | Parça | Süre | Filament |
 |---|---|---|---|
-| `node_v3_base_prusa-mk4_02mm_petg.gcode` | Taban (186×126×59) | **5 sa 14 dk** | ~163 g |
-| `node_v3_lid_prusa-mk4_02mm_petg.gcode` | Kapak (186×126×3) | **1 sa 47 dk** | ~55 g |
+| `node_v3_base_prusa-mk4_02mm_petg.gcode` | Taban (186×126×59) | **5 sa 14 dk** | ~163 g PETG |
+| `node_v3_lid_prusa-mk4_02mm_petg.gcode` | Kapak (186×126×3) | **1 sa 47 dk** | ~55 g PETG |
+| `node_v3_base_prusa-mk4_02mm_pla.gcode` | Taban | **4 sa 54 dk** | ~165 g PLA |
+| `node_v3_lid_prusa-mk4_02mm_pla.gcode` | Kapak | **1 sa 41 dk** | ~55 g PLA |
 
 Yanında `.statistics.json` dosyaları Orca'nın katman/özellik dökümleridir (kanıt).
 
 ## Ayarlar (istenenlerle aynı)
 
 - Katman 0,20 mm · 3 duvar · 4 üst / 4 alt katman · %15 grid dolgu · destek YOK · ölçek %100
-- Nozul **245 °C** (ilk katman dahil; MBL öncesi 170 °C ile yataylama) · Yatak **85 °C**
-  - Orca'nın Prusa profili yatak sıcaklığını 35 °C'de bırakıyor; PETG için gcode içinde `M140/M190 S35 → S85` olarak düzeltildi.
+- **PETG:** Nozul **245 °C** · Yatak **85 °C** — `*_petg.gcode`
+- **PLA:** Nozul **220 °C** · Yatak **60 °C** — `*_pla.gcode`
+  - Orca'nın Prusa profili yatak sıcaklığını 35 °C'de bırakıyor; gcode içinde `M140/M190 S35 → S85` (PETG) / `S60` (PLA) olarak düzeltildi.
 - Fan: prusa profili varsayılanları (PETG için uygun).
 
 ## Baskı sırası (2 takım)
