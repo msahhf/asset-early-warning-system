@@ -81,6 +81,15 @@ key_w        = notch_w - 2*key_clear;  // 2,0
 key_r        = notch_r - key_clear;    // 1,0
 key_cx       = notch_x0 + notch_w/2;   // 3,0 (duvar iç yüzünden)
 key_y_off    = pcb_w/2 - notch_r;      // 11,5 (merkez hattından yay merkezi)
+
+// ── Güç anahtarı (KCD1-B1) — x=0 duvarı, USB kanalının solunda ──────────────
+// SPST rocker; panel kesimi 19,2 × 13 mm, gövde derinliği ~20 mm.
+// Yer: USB kanalının (y 49,7…76,3) ön/sol tarafı; z 22 → anahtar gövdesi
+// pil seviyesinin (z ≈ 3…13) üzerinde kalır, kablolar kısa olur.
+switch_w     = 19.2;   // panel kesimi genişlik (y yönü)
+switch_h     = 13.0;   // panel kesimi yükseklik (z yönü)
+switch_y     = 32;     // kesim merkezi y (USB bloğu y 46'dan önde)
+switch_z     = 22;     // kesim merkezi z
 key_h        = 4.0;   // tabandan tırnak yüksekliği (PCB 1,6 + 2,4 tutuş)
 
 // ── Açıklık merkezleri — ön duvar (y=0), mm ─────────────────────────────────
@@ -188,6 +197,10 @@ module base() {
         // USB-C: duvar + takviye boyunca kablo/konnektör açıklığı
         translate([-1, usb_cy - usb_op_w/2, floor_t - 0.05])
             cube([wall + usb_slot_d + 1.2, usb_op_w, usb_op_h + 0.05]);
+
+        // Güç anahtarı (KCD1-B1): x=0 duvarında, USB kanalının solunda
+        translate([-0.5, switch_y - switch_w/2, switch_z - switch_h/2])
+            cube([wall + 1, switch_w, switch_h]);
 
         // Ön yüz (y=0): yalnızca üç açıklık, yan yana hafif aralıklarla
         // MQ-2 sensör başı — Ø24

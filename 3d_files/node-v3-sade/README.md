@@ -88,7 +88,14 @@ duvarın dış köşesinden (x 0…186; z tabandan 0…59):
 - MQ-2 baş açıklığı Ø24'tür; ~Ø19,5 mm'lik sensör başı 2 mm'den fazla boşlukla geçer, ızgara/çubuk yoktur.
 - Üç açıklık da desteksiz basılır (duvar içine dikey olmayan yuvarlak delik değil, yatay yönde silindirik kesim; köprüleme gerekmez).
 - **Kapakta hiçbir sensör/havalandırma açıklığı yoktur** (eski MQ-2 Ø26, DHT11 3 × Ø5, LED çerçevesi ve buzzer halkası kaldırıldı). Kapakta yalnızca 4 köşe M3 vida geçiş deliği/havşası ve gömme "Boli Bolingoli Mbombo" yazısı bulunur.
-- **USB-C duvar açıklığı** (14 × 10, x=0 duvarı) ve **4 × M3 vida deliği** mekanik zorunlu açıklıklardır; sensör açıklığı sayılmaz.
+- **USB-C duvar açıklığı** (14 × 10, x=0 duvarı), **4 × M3 vida deliği** ve **güç anahtarı kesimi** mekanik zorunlu açıklıklardır; sensör açıklığı sayılmaz.
+
+### Güç anahtarı (KCD1-B1, opsiyonel ama tavsiye)
+
+- Kesim: **x=0 duvarında, USB kanalının solunda** — 19,2 × 13 mm panel açıklığı (merkez y=32, z=22).
+- Bağlantı: pil **kırmızı (+) kablo → anahtar → JST-PH Pin 1 (VBAT)**; siyah (−) doğrudan Pin 2 (GND).
+- Anahtar **kapalı (iletimde)** iken USB-C takılıysa kart şarj eder; **açık** iken pil tamamen ayrıdır (USB-C kartı yine çalıştırır ama şarj etmez).
+- Gövde içeri ~20 mm girer; kesim merkezi z=22 olduğu için pilin (z≈3…13) üzerinde kalır, çakışma olmaz.
 
 ## Önerilen iç yerleşim (yapıştırma kılavuzu)
 
@@ -101,7 +108,7 @@ duvarın dış köşesinden (x 0…186; z tabandan 0…59):
 | MQ-2 modülü (breadboard üstü) | sensör merkezi (112, 30) | Ön MQ-2 açıklığı x=112 hizasında |
 | DHT11 | merkez (150, 30) | Ön hava girişi x=133; sensör bölgesine yakın |
 | Buzzer | (160, 50) | Ön ses çıkışı x=147; buzzer bölgesine yakın |
-| Pil bölgesi (Micron 103450 Li-Po; 4×AA alternatif) | x 88…153 · y 63…123 | Sağ-ön bölge |
+| Pil bölgesi (Micron 103450 Li-Po, 50×34) | x 20…70 · y 10…44 | Kartın altı/önü; anahtar kablosu kısa kalır |
 | 3× WAGO 221-415 | x 14…74 · y 80…110 | Sol-arka bölge; klemensler yatık/rahat |
 
 İçeride yükseklik 56 mm: breadboard (8,5) + MQ-2 başlığı (~25) → ~34 mm; üstte ~22 mm boşluk kalır (WAGO ve kablo rahat sığar).
@@ -155,6 +162,20 @@ doğrulanamadı; 1 saatlik test için şarj süresi kritik değildir).
 - **Taban:** dış taban yatağa, içi yukarı. Destek gerekmez.
 - **Kapak:** düz yüzü yatağa (yazı yukarı). Destek gerekmez.
 - Vida kulelerinin pilot delikleri baskıda dolabilir; M3 vidayı ilk çevirmede yavaş ve düz çevirin.
+
+### Örnek dilimleme — Prusa MK4 (OrcaSlicer 2.5.4 CLI)
+
+Profil: `Prusa MK4 0.4 nozzle` + `0.20mm Standard @MK4` + `Generic PETG @Prusa MK4`; ayarlar: 0,20 mm katman, 3 duvar, 4 üst/4 alt, %15 grid dolgu, destek yok, 245 °C / 85 °C, ölçek %100.
+
+| Parça | Katman | Süre (dilimlenmiş) | Filament |
+|---|---|---|---|
+| Taban `node_v3_base.stl` | 295 | **5 sa 14 dk** | ~163 g |
+| Kapak `node_v3_lid.stl` | 15 | **1 sa 47 dk** | ~55 g |
+| **1 takım (taban + kapak)** | | **≈ 7 sa 2 dk** | **≈ 219 g** |
+| **2 takım (2 taban + 2 kapak)** | | **≈ 14 sa** | **≈ 438 g** |
+
+- MK4 yatağı 250 × 210 mm: her parça **tek tek** basılır (2 taban yan yana 126+126=252 > 250 sığmaz).
+- Değerler OrcaSlicer 2.5.4 CLI (`--slice --export-statistics`) ile elde edilmiştir; duvar/dolgu değişirse süre değişir.
 
 ## Doğrulama
 
