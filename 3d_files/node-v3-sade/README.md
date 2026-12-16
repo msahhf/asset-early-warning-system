@@ -102,13 +102,20 @@ Kapak delikleri bu yerleşime göre açıldı; parçaları bu konumlara yapışt
 | Hacim | ~50 cm³ | ~26 cm³ | ~18 cm³ |
 | Ağırlık | ~100–120 g (dolu) | 28,1 g | ~35 g |
 | Kapasite / deşarj | 4×AA (6 → 4,4 V) | 1500 mAh / 45C (URL'de 35C yazıyor; sayfa 45C diyor) | 1800 mAh |
-| Konnektör | — | X5C 2.0 (JST DS Losi) | satıcıdan doğrulanmalı |
+| Konnektör | — | X5C 2.0 = **Molex 51005** (JST-DS/Losi) — JST-PH değil | JST-PH 2.0 (tercih) |
 | Şarj | Yok (elle değiştirilir) | Kart üzerindeki MCP73831 ile USB-C'den | aynı |
 
 - Deneyap Kart 1A v2'deki Li-Po girişi resmî dokümanda **JST-PH 2.0 mm 2 pin** (Pin 1 = VBAT +, Pin 2 = GND −).
-  X5C 2.0 de 2,0 mm adımlı 2 pinlidir ve genelde JST-PH 2.0 soketle eşleşir; ancak **kutu/anahtar
-  yönü ve +/− sırası garanti değildir**. İlk takıştan önce kırmızının VBAT'a (Pin 1), siyahın GND'ye
-  (Pin 2) geldiği multimetreyle doğrulanmalı; tersse plastik soketten pimler çıkarılıp yer değiştirilir.
+- **X5C 2.0 ile JST-PH 2.0 aynı konnektör değil.** İkisi de 2,0 mm adımlı 2 pin olduğu için fiş
+  çoğu zaman sokete girer, ama gövde/anahtar geometrisi farklı (X5C = Molex 51005 ailesi): kilit
+  sesi yok, tam oturmaz, **ters de takılabilir**. Ters polarite MCP73831'i ve kartı bozabilir.
+- Bu yüzden: pil **JST-PH 2.0 uçlu** alınır, ya da X5C ucu kesilip JST-PH 2.0 dişi pigtail takılır
+  (kablo tek tek kesilir, kırmızı/siyah korunur). Adaptör (PH 2.0 ↔ Molex 51005) de var ama ek
+  eklem demek; sunum için önerilmez.
+- İlk takıştan önce **zorunlu ölçüm** (kart kapalı, pil takılı değil):
+  1. Multimetre süreklilik: soketin hangi pini kartın GND'sine (USB-C gövdesi) bağlı → o pin **−**.
+  2. Pil fişinde DC voltaj: hangi pin **+** (kırmızı prob) → o pin VBAT'a gidecek.
+  3. Kırmızı = VBAT (Pin 1), siyah = GND (Pin 2). Tersse pimler soketten çıkarılıp yer değiştirilir.
 - 73×35 mm pil içeri rahat sığar (ör. x 96…169, y 65…100); 1500 mAh, MQ-2 + ESP32-S3 + DHT11'in
   ~0,3–0,4 A ortalama tüketimine göre tahminen **~3–4,5 saat** dayanır (45C deşarj sınırı fazlasıyla üstünde).
 
