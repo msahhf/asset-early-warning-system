@@ -361,7 +361,7 @@ cmd_start() {
     limit=$((15 * 10))
     mock_ok=0
     while [ "$w" -lt "$limit" ]; do
-      if grep -q "Operating mode: MOCK" "$BR_LOG" 2>/dev/null; then mock_ok=1; break; fi
+      if grep -qE "Operating mode: MOCK|Bridge Service .* MOCK" "$BR_LOG" 2>/dev/null; then mock_ok=1; break; fi
       if ! proc_valid "$br_pid" "bridge/bridge.js"; then
         say "ERR: Bridge stopped unexpectedly (mock). Last log lines:"
         tail -n 8 "$BR_LOG" 2>/dev/null | sed 's/^/       /'

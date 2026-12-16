@@ -96,8 +96,10 @@ const start = async () => {
     }, 30000);
     if (typeof offlineTimer.unref === "function") offlineTimer.unref();
 
-    server.listen(PORT, () => {
-      logger.info(`🚀 ASSET Backend API is running: http://localhost:${PORT}`);
+    // Yalnızca yerel arayüzden dinle: erişim cloudflared tüneli (airdusremote.com) üzerinden.
+    const HOST = process.env.HOST || "127.0.0.1";
+    server.listen(PORT, HOST, () => {
+      logger.info(`🚀 ASSET Backend API is running: http://${HOST}:${PORT}`);
       logger.info(`🌍 Ortam: ${process.env.NODE_ENV}`);
     });
   } catch (error) {

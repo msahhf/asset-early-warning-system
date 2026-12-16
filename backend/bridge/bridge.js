@@ -541,9 +541,10 @@ if (require.main === module) {
     console.log("🛰️ ASSET 2.1 PC Bridge Service — MOCK (Schema v3)");
     connectSocketForThresholdSync(true);
 
-    const mockSeq = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    // Saha kurulumu: tam olarak 2 düğüm + 1 hub. Mock akışı da 2 düğüm yayınlar.
+    const mockSeq = { 1: 0, 2: 0 };
     setInterval(() => {
-      for (let id = 1; id <= 5; id++) {
+      for (let id = 1; id <= 2; id++) {
         mockSeq[id]++;
         const tempC = parseFloat((24.0 + Math.random()).toFixed(1));
         const humidityPct = Math.round(50 + Math.random() * 5);
