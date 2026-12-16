@@ -99,7 +99,7 @@ duvarın dış köşesinden (x 0…186; z tabandan 0…59):
 
 ## Önerilen iç yerleşim (yapıştırma kılavuzu)
 
-Ön yüz açıklıkları bu yerleşim esas alınarak konumlandırıldı; parçaları bu konumlara yapıştırın:
+Ön yüz açıklıkları bu yerleşim esas alınarak konumlandırıldı; parçaları bu konumlara yapıştırın (üstten görünüm: [interior_layout.png](renders/interior_layout.png)):
 
 | Parça | Konum (x, y) | Not |
 |---|---|---|
@@ -176,6 +176,7 @@ Profil: `Prusa MK4 0.4 nozzle` + `0.20mm Standard @MK4` + `Generic PETG @Prusa M
 
 - MK4 yatağı 250 × 210 mm: her parça **tek tek** basılır (2 taban yan yana 126+126=252 > 250 sığmaz).
 - Değerler OrcaSlicer 2.5.4 CLI (`--slice --export-statistics`) ile elde edilmiştir; duvar/dolgu değişirse süre değişir.
+- **Hazır G-code:** [`gcode/node_v3_base_prusa-mk4_02mm_petg.gcode`](gcode/node_v3_base_prusa-mk4_02mm_petg.gcode) ve [`gcode/node_v3_lid_prusa-mk4_02mm_petg.gcode`](gcode/node_v3_lid_prusa-mk4_02mm_petg.gcode) — Prusa MK4 için, 0,20 mm katman, 3 duvar, %15 dolgu, destek yok, **yatak 85 °C / nozul 245 °C** (ilk katman dahil; ayarların özeti `gcode/README.md`).
 
 ## Doğrulama
 
