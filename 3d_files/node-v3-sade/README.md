@@ -185,7 +185,7 @@ Her iki STL de Trimesh ile kontrol edildi: tek gövde, su sızdırmaz (watertigh
 
 | Mesh | Sınır kutusu (mm) | Hacim |
 |---|---|---|
-| `node_v3_base.stl` | 186 × 126 × 59 (z 0…59) | ≈ 180,3 cm³ |
+| `node_v3_base.stl` | 186 × 126 × 59 (z 0…59) | ≈ 179,5 cm³ |
 | `node_v3_lid.stl` | 186 × 126 × 3 (z 0…3) | ≈ 68,8 cm³ |
 
 Ek doğrulamalar: 4 köşe vida kulesi + pilot delikleri mevcut; USB kanalı açık üstlü; kartın
