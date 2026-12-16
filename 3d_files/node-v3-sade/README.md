@@ -96,14 +96,21 @@ Kapak delikleri bu yerleşime göre açıldı; parçaları bu konumlara yapışt
 
 ## Pil boyutu karşılaştırması (4×AA vs Li-Po)
 
-| | 4×AA yuva (2×2 tipik) | Robotistan 1500 mAh 45C (X5C 2.0) | 1S Li-Po PX103450 1800 mAh |
+| | 4×AA yuva (2×2 tipik) | Robotistan 1500 mAh 45C (X5C 2.0) | **Micron 103450 2000 mAh (seçilen)** |
 |---|---|---|---|
-| Boyut (mm) | ~60 × 55 × 15 | 73 × 35 × 10 | 52 × 34 × 10,2 |
-| Hacim | ~50 cm³ | ~26 cm³ | ~18 cm³ |
-| Ağırlık | ~100–120 g (dolu) | 28,1 g | ~35 g |
-| Kapasite / deşarj | 4×AA (6 → 4,4 V) | 1500 mAh / 45C (URL'de 35C yazıyor; sayfa 45C diyor) | 1800 mAh |
-| Konnektör | — | X5C 2.0 = **Molex 51005** (JST-DS/Losi) — JST-PH değil | JST-PH 2.0 (tercih) |
+| Boyut (mm) | ~60 × 55 × 15 | 73 × 35 × 10 | 50 × 34 × 10 (103450 kılıf) |
+| Hacim | ~50 cm³ | ~26 cm³ | ~17 cm³ |
+| Ağırlık | ~100–120 g (dolu) | 28,1 g | ~35–40 g (tahmini) |
+| Kapasite / deşarj | 4×AA (6 → 4,4 V) | 1500 mAh / 45C (URL'de 35C yazıyor; sayfa 45C diyor) | 2000 mAh / 7,4 Wh (deşarj 1S standart) |
+| Konnektör | — | X5C 2.0 = **Molex 51005** (JST-DS/Losi) — JST-PH değil | **çıplak kablo uç** → JST-PH 2.0 dişi pigtail lehimlenir |
 | Şarj | Yok (elle değiştirilir) | Kart üzerindeki MCP73831 ile USB-C'den | aynı |
+
+**Seçim (2026-12-16):** Trendyol'daki üç aday arasından **Micron 103450 2000 mAh** (334,90 TL) seçildi —
+en yüksek kapasite, en düşük fiyat, ucu çıplak kablo olduğu için konnektör uyumsuzluğu riski yok.
+Diğerleri (ULUVORA 650 mAh 25C, Profuse 950 mAh 40C) RC tipi beyaz fişli, kapasiteleri düşük ve
+fiyatları daha yüksek. 650 mAh ≈ 1–1,5 saat, 950 mAh ≈ 2–2,5 saat, 2000 mAh ≈ 3,5–4,5 saat.
+Alınacak konnektör: **JST-PH 2.0 mm 2 pin dişi konnektörlü kablo (pigtail)**, 2–3 adet yedek.
+Pil kabloları **tek tek** kesilip lehimlenir, makaronla kapatılır; polarite multimetreyle doğrulanır.
 
 - Deneyap Kart 1A v2'deki Li-Po girişi resmî dokümanda **JST-PH 2.0 mm 2 pin** (Pin 1 = VBAT +, Pin 2 = GND −).
 - **X5C 2.0 ile JST-PH 2.0 aynı konnektör değil.** İkisi de 2,0 mm adımlı 2 pin olduğu için fiş
