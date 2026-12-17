@@ -9,6 +9,7 @@
 | `MQ2_ANALOG_PIN` | `A0` | **GPIO4** | ADC1_CH3 | Bölücü orta noktası (MQ-2 AOUT / 2) |
 | `DHT_PIN` | `D4` | **GPIO42** | (MTMS / JTAG) | DHT11 DATA |
 | `ALARM_PIN` | `D1` | **GPIO2** | GPIO çıkış, active-LOW | LED katodu + buzzer (−) |
+| `BATTERY_ADC_PIN` | `A1` | **GPIO5** | ADC1_CH4 | Pil bölücü orta noktası (100k/100k) |
 
 Bu üç tanım `iot/asset_node_ble/asset_node_ble.ino` satır 39–42'de. Değiştirilmedi.
 
@@ -19,8 +20,9 @@ Bu üç tanım `iot/asset_node_ble/asset_node_ble.ino` satır 39–42'de. Deği�
 | A1 | GPIO5 | D6 | GPIO43 (TX) |
 | A2 | GPIO6 | D7 | GPIO44 (RX) |
 | A3 | GPIO7 | D8 | GPIO15 |
+| A8 / BAT | GPIO9 | — | — |
 | A4 | GPIO8 | D9 | GPIO48 |
-| A5 | GPIO9 (BAT) | D10 | GPIO1 |
+| A5 | GPIO16 | D10 | GPIO1 |
 | SDA | GPIO47 | D2 | GPIO3 |
 | SCL | GPIO21 | D3 | GPIO10 |
 | A0 | GPIO4 | D4 | GPIO42 |
@@ -44,4 +46,6 @@ Bu üç tanım `iot/asset_node_ble/asset_node_ble.ino` satır 39–42'de. Deği�
 - **D4 = GPIO42 = MTMS (JTAG)**. Serial/JTAG ile hata ayıklama yapılacaksa DHT11 bu pini meşgul eder. Normal çalışmada sorun yok.
 - **D4 ayrıca resmî Deneyap dokümanında `SS` (SPI CS) olarak listeleniyor.** SPI ekran/SD kart eklenirse çakışır.
 - **A0 → ADC1_CH3**: Wi-Fi açıkken bile ADC2'nin aksine sorunsuz okunur (doğru seçim).
-- A5 = GPIO9 = BAT; batarya ölçümü için ayrılmış, kullanılmıyor.
+- **A5 = GPIO16 (ADC2)**; eski nottaki "A5 = GPIO9 (BAT)" yanlıştı. **BAT = A8 = GPIO9 (ADC1_CH8)**'dir.
+- Bu projede pil ölçümü için **A1 = GPIO5 (ADC1_CH4)** kullanılır; harici 100k/100k bölücü (4.2 V → 2.1 V) ve 100 nF ile. BAT/A8 kartın kendi pil ölçüm pinidir; bu projede kullanılmıyor.
+- A0 = GPIO4 ADC1_CH3 (MQ-2) ve A1 = GPIO5 ADC1_CH4 (pil) ikisi de ADC1'dedir; Wi-Fi ile çakışmaz.

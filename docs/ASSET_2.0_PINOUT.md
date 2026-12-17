@@ -1,5 +1,8 @@
 # 🔌 ASSET 2.0 Sensor Node — Pinout and Hardware Wiring Diagram
 
+> **Historical document:** kept for reference. Current pin map is [`devre-tasarimi/PIN_HARITASI.md`](devre-tasarimi/PIN_HARITASI.md); current setup guide is [`ASSET_2.0_PINOUT_V2.md`](ASSET_2.0_PINOUT_V2.md).
+> **Power system (17.12.2026):** Li-Po (Micron 103450 2000 mAh ×3, JST-PH 2.0 ×4, KCD1-B1 ×4). **4×AA / 1N4007 / alkaline is not used.**
+
 This document describes the circuit connections, pin assignments, and hardware-driving logic of the **ASSET 2.0 (Sensor Node)** prototype.
 
 > **Pin mapping note:** Firmware uses symbolic pin names (`A0`, `D4`, `D1`). On **Deneyap Kart 1A (v1 / ESP32-D0WD-V3)** `D1 = GPIO22`, while on **Deneyap Kart 1A v2 (ESP32-S3)** `D1 = GPIO2` (see [PIN_HARITASI.md](devre-tasarimi/PIN_HARITASI.md)).

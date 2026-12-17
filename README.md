@@ -52,7 +52,7 @@ flowchart LR
 | MQ-2 smoke sensor | Analog smoke reading at A0 |
 | DHT11 sensor | Temperature and humidity at D4 |
 | Red LED + active buzzer | Alarm output on D1, direct active-LOW drive (MOSFET removed) |
-| Li-Po 103450 2000 mAh + KCD1-B1 switch | Node power (3.7 V Li-Po via JST-PH 2.0 to VBAT/GND; KCD1-B1 rocker switches the battery + line; MCP73831 charges from USB-C). Never connect 6 V / 4×AA directly to board pins. |
+| Power system (purchased 2026-12-17) | **3× Micron 103450 3.7 V 2000 mAh Li-Po** + **4× JST-PH 2.0 2-pin kablolu dişi konnektör** + **4× KCD1-B1 on/off anahtar** (2 node + 1 hub; one spare connector/switch). Wiring: battery red (+) → KCD1-B1 switch → JST-PH Pin 1 (VBAT); black (−) → Pin 2 (GND); MCP73831 charges the Li-Po from USB-C when the switch is ON. Never connect 6 V directly to board pins. |
 | PC | Runs the Node.js backend and bridge; MongoDB is required, Redis is optional |
 
 See [`docs/ASSET_2.0_PINOUT.md`](docs/ASSET_2.0_PINOUT.md) and [`docs/ASSET_2.0_PINOUT_V2.md`](docs/ASSET_2.0_PINOUT_V2.md) for pin assignments and wiring notes. Firmware changes require hardware testing; the firmware is maintained separately from routine software changes.
@@ -139,18 +139,18 @@ Never place real keys or credentials in source files, documentation, URLs, or pu
 ## Known limitations
 
 1. **Per-node thresholds:** The backend stores per-node MQ-2 thresholds (`ThresholdConfig.nodeSmokeThresholds`, e.g. Node #1 `1500`, Node #2 `2000`) and the fusion engine judges each node against its own baseline. Values are editable over the admin API/dashboard. However, a battery-powered node still cannot receive a new threshold wirelessly: its local buzzer/LED threshold is firmware-local and only changes over a USB serial connection (`THRESHOLD:<N>`).
-2. **Battery measurement:** `readBatteryPct()` currently returns a fixed value; voltage measurement and battery-curve calibration remain to be implemented.
+2. **Battery measurement:** Option A is implemented in both node sketches: VBAT (after the switch) → 100 kΩ → **A1 (GPIO5, ADC1_CH4)** → 100 kΩ → GND, with 100 nF at A1; firmware averages `analogReadMilliVolts()` and maps a 1S Li-Po discharge curve. The physical divider must be fitted and calibrated against a multimeter; readings are only meaningful on battery discharge (USB charging raises the terminal voltage) and A1 reads ~0 V when the switch is OFF.
 3. **Notifications:** Email, SMS, and voice-call notifications are not implemented.
 4. **MQ-2 calibration:** Smoke thresholds require field calibration under real outdoor conditions.
 5. **Alarm load:** The LED and buzzer are driven directly from `D1` (~25 mA). The IRF5210 was removed because it did not fully switch at a 3.3 V gate drive.
-6. **3D enclosure fit:** Current print design is `3d_files/node-v3-sade/` (186×126×62 mm, 3 front openings, plain lid with debossed team name, USB-C dock, KCD1-B1 switch cut and Li-Po/switch layout documented there). `3d_files/node-v3-deneysel/` keeps the switch at the sade position and shifts the Deneyap USB-C dock from y=63 to y=88 with a 16×11 mm cable opening. Check the physical sensor/buzzer/breadboard variants before printing.
+6. **3D enclosure fit:** Current print design is `3d_files/node-v3-sade/` (186×126×62 mm, 3 front openings, plain lid with debossed team name, USB-C dock, KCD1-B1 switch cut and Li-Po/switch layout documented there). `3d_files/node-v3-deneysel/` (v3) swaps the side-wall positions — USB-C dock now **y=32**, KCD1-B1 switch **y=88, z=12** (lowered to the USB-C opening level) — and keeps the 16×11 mm cable opening. Check the physical sensor/buzzer/breadboard variants before printing.
 
 ## 3D files
 
 - **Current design:** `3d_files/node-v3-sade/` — 186×126×62 mm two-part shell (3 mm walls, 4× M3 lid screws, R6 corners); three front openings (MQ-2 Ø24, DHT11 Ø8, buzzer Ø10); plain lid with debossed **“Boli Bolingoli Mbombo”**; Deneyap Kart 1A v2 USB-C dock with guide keys; KCD1-B1 rocker switch cut (19.2×13 mm, y=32, z=22) on the x=0 wall; Li-Po zone and wiring documented in its README (Micron 103450 2000 mAh, JST-PH 2.0; red + → switch → VBAT Pin 1, black − → GND Pin 2). Ready G-code for Prusa MK4 (PETG 245/85 °C and PLA 220/60 °C) is under `gcode/`.
-- **Experimental variant:** `3d_files/node-v3-deneysel/` — same as sade except the USB-C dock/opening is moved **y=63 → y=88** (+25 mm, away from the unchanged y=32 switch) with a 16×11 mm cable opening; card/clearance tolerances are documented there. It also includes its own Prusa MK4 PETG/PLA G-code.
+- **Experimental variant v3:** `3d_files/node-v3-deneysel/` — USB-C dock at **y=32** (front), KCD1-B1 switch at **y=88, z=12** (rear/lower; aligned with the USB-C opening z 3…14), 16×11 mm cable opening; card/clearance tolerances are documented there. It includes its own Prusa MK4 PETG/PLA G-code.
 - `3d_files/node-v1/` is the historical v1 design; superseded models are retained under `3d_files/archive/`. No Hub enclosure is part of the current Node enclosure design.
-- Battery & switch details: see [`3d_files/node-v3-sade/README.md`](3d_files/node-v3-sade/README.md) (battery comparison/BOM, JST-PH polarity check, MCP73831 charging, KCD1-B1 cut/wiring) and [`3d_files/node-v3-deneysel/README.md`](3d_files/node-v3-deneysel/README.md).
+- Battery & switch details: see [`3d_files/node-v3-sade/README.md`](3d_files/node-v3-sade/README.md) and [`3d_files/node-v3-deneysel/README.md`](3d_files/node-v3-deneysel/README.md) (actual Li-Po/JST-PH/KCD1-B1 BOM, polarity check, MCP73831 charging, KCD1-B1 cut/wiring, A1 divider).
 
 ## Repository structure
 

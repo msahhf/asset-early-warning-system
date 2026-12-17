@@ -4,6 +4,14 @@
  * Sensörler: MQ-2 (Analog A0, 10k:10k bölücü) · DHT11 (D4)
  * Uyarı: kırmızı LED + aktif buzzer (D1, active-LOW)
  * İletişim: BLE Advertising (Manufacturer Specific Data - GATT bağlantısı yok)
+ *
+ * ── PİL ÖLÇÜMÜ (Seçenek A: gerilim bölücü + ADC) ──
+ *  VBAT (anahtardan sonra) ── 100 kΩ ──┬── A1 (GPIO5, ADC1_CH4)
+ *                                       ├── 100 kΩ ── GND
+ *                                       └── 100 nF ── GND
+ *  analogReadMilliVolts() × 2 → Li-Po eğrisi → %0…100.
+ *  Şarj sırasında (USB-C) terminal gerilimi yükselir; ölçüm pil deşarjdayken anlamlıdır.
+ *  Anahtar kapalıyken (USB-C yalnızca kartı beslerken) A1 ≈ 0 V → %0.
  * Yayın Sıklığı: 5 Saniyede Bir
  *
  * ── UYARI DEVRESİ (IRF5210 YOK) ──
@@ -42,6 +50,9 @@
 #define DHT_PIN D4
 #define DHT_TYPE DHT11
 #define ALARM_PIN D1           // Active-LOW: LOW = LED yanar + buzzer çalar
+#define BATTERY_ADC_PIN A1     // GPIO5 / ADC1_CH4 — 100k:100k pil bölücü orta noktası
+#define BATTERY_DIVIDER_RATIO 2.0f  // 100k / 100k = 1:2; pin gerilimi × 2 = VBAT
+#define BATTERY_OVERSAMPLE 16  // gerilim okuma başına örnek (ortalama)
 
 #define BLE_BEACON_INTERVAL_MS   2000 // 2 saniyede bir BLE/Serial yayın (demo: daha sık veri)
 #define SMOKE_SAMPLE_INTERVAL_MS 500  // 500 ms'de bir MQ-2 örnekleme ve lokal alarm kontrolü
@@ -146,9 +157,40 @@ uint32_t incrementPersistentBootCounter() {
   return next;
 }
 
+/**
+ * Pil yüzdesi: VBAT → 100k → A1 → 100k → GND bölücüsü (1:2) + 100 nF filtre.
+ * analogReadMilliVolts() kalibre edilmiş gerilimi mV cinsinden döndürür.
+ * NOT: Şarj sırasında terminal gerilimi ~4.2 V'a yükselir; bu ölçüm deşarj
+ * eğrisine göre yüzde verir. Anahtar kapalıyken A1 ≈ 0 V → %0.
+ */
 uint8_t readBatteryPct() {
-  // Basit voltaj bölücü veya varsayılan %95
-  return 95;
+  uint32_t mvSum = 0;
+  for (int i = 0; i < BATTERY_OVERSAMPLE; i++) {
+    mvSum += analogReadMilliVolts(BATTERY_ADC_PIN);
+    delayMicroseconds(200);
+  }
+  float pinMv = (float)mvSum / BATTERY_OVERSAMPLE;
+  float batMv = pinMv * BATTERY_DIVIDER_RATIO;
+
+  // 1S Li-Po deşarj eğrisi (yaklaşık; hafif yük altında kalibre edilmeli)
+  static const uint16_t kCurveMv[] = {4200, 4100, 4000, 3900, 3850, 3800,
+                                       3750, 3700, 3650, 3600, 3500, 3300};
+  static const uint8_t  kCurvePct[] = {100,  90,   80,   70,   60,   50,
+                                       40,   30,   20,   15,   8,    0};
+  const size_t n = sizeof(kCurveMv) / sizeof(kCurveMv[0]);
+  if (batMv >= kCurveMv[0]) return 100;
+  if (batMv <= kCurveMv[n - 1]) return 0;
+
+  for (size_t i = 1; i < n; i++) {
+    if (batMv >= kCurveMv[i]) {
+      float span = (float)(kCurveMv[i - 1] - kCurveMv[i]);
+      float frac = (batMv - kCurveMv[i]) / span;
+      float pct = kCurvePct[i] + frac * (float)(kCurvePct[i - 1] - kCurvePct[i]);
+      int rounded = (int)(pct + 0.5f);
+      return (uint8_t)constrain(rounded, 0, 100);
+    }
+  }
+  return 0;
 }
 
 /**
@@ -254,6 +296,7 @@ void setup() {
 
   analogSetAttenuation(ADC_11db);   // 0..~3.1 V ölçüm aralığı
   pinMode(MQ2_ANALOG_PIN, INPUT);
+  pinMode(BATTERY_ADC_PIN, INPUT);
 
   dht.begin();
 

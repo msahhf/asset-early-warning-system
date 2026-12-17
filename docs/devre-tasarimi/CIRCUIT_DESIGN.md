@@ -32,19 +32,21 @@ Tek yönlü, geri beslemesiz bir ölçüm düğümü. Aktüatör yok; sadece LED
 
 ---
 
-### 1.1 Güç kaynağı — 4×AA (6 V) + 1N4007 → USB-C
+### 1.1 Güç kaynağı — 1S Li-Po + KCD1-B1 + MCP73831
 
-> Ayrıntılı kılavuz: [`GUC_KAYNAGI_4AA.md`](GUC_KAYNAGI_4AA.md) · şema: [`guc-4aa-semasi.png`](guc-4aa-semasi.png)
+> Ayrıntılı kılavuz: [`GUC_KAYNAGI_LIPO.md`](GUC_KAYNAGI_LIPO.md) · şema: [`guc-lipo-semasi.png`](guc-lipo-semasi.png)
 
 ```
-4×AA (6.0 V) ──► 1N4007 (≈0.8 V düşüm, ters polarite koruması) ──► USB-C VBUS
-4×AA GND     ──────────────────────────────────────────────────────► USB-C GND
+Micron 103450 3.7 V 2000 mAh Li-Po
+  kırmızı (+) ──► KCD1-B1 ON/OFF ──► JST-PH Pin 1 (VBAT)
+  siyah (−)   ─────────────────────► JST-PH Pin 2 (GND)
+USB-C ──► MCP73831 (kart üzeri Li-Po şarj)
 ```
 
-- **Kartın 5V ve 3V3 pinleri çıkıştır**; 6 V oraya verilmez (5V pini boost çıkışı, 3V3 pini buck çıkışı).
-- **Li-Po konnektörü kullanılmaz:** AP3428 buck girişi en fazla 5.5 V ve MCP73831 şarj entegresi alkalin pilleri şarj etmeye çalışır.
-- Tek geçerli giriş **USB-C** (giriş aralığı 3.3–5.5 V). Yükte hedef: **4.8–5.3 V**.
-- USB'den beslerken piller sökülür.
+- **4×AA / 1N4007 / alkalin pil kullanılmaz.** Kartın 5V ve 3V3 pinleri **çıkıştır**; güç vermek için kullanılmaz.
+- Tek geçerli girişler: **USB-C** ve **Li-Po konnektörü (3.3–5.5 V)**. 6 V hiçbir pine doğrudan bağlanmaz.
+- Anahtar **ON** + USB-C: kart çalışır, MCP73831 pili şarj eder. Anahtar **OFF**: pil tamamen ayrılır; USB-C kartı yine besler, pil şarj olmaz.
+- Pil: 3× Micron 103450 2000 mAh, 4× JST-PH 2.0, 4× KCD1-B1 (2 node + hub + 1 yedek).
 
 ## 2. Net listesi
 
@@ -57,9 +59,9 @@ Tek yönlü, geri beslemesiz bir ölçüm düğümü. Aktüatör yok; sadece LED
 | `ADC_MID` | R1/R2 orta noktası | Deneyap A0, (C1) | 0–~3.1 V |
 | `DHT_DATA` | DHT11 DATA + R4 | Deneyap D4 | 3.3 V lojik, pull-up'lı |
 | `ALARM` | LED katodu + buzzer(−) | Deneyap D1 | LOW = alarm |
-| `VBAT_4AA` | 4×AA (+) kırmızı uç | 1N4007 anot | 6.0 V (taze 6.4 V) |
-| `VUSB_EXT` | 1N4007 katot | USB-C VBUS (kablo kırmızı) | ≈5.2 V, kart girişi |
-| `GND` | 4×AA (−) siyah uç | USB-C GND (kablo siyah) | Ortak toprak |
+| `VBAT_PACK` | Li-Po (+) kırmızı uç | KCD1-B1 giriş | 3.0–4.2 V |
+| `VBAT_SW` | KCD1-B1 çıkış | JST-PH Pin 1 (VBAT) | Anahtar ON'da pil gerilimi |
+| `GND` | Li-Po (−) siyah uç | JST-PH Pin 2 (GND) | Ortak toprak |
 
 ---
 
@@ -114,11 +116,24 @@ ESP32-S3 pininin **varsayılan sürüş gücü 20 mA**, mutlak **I_OL = 28 mA**.
 | **USB girişi (toplam)** | **~226 mA** | **~472 mA** |
 
 500 mA'lik bir USB portunda en kötü durum **%94** doluluk → çok dar. Uzun süreli kullanımda **harici 5 V adaptör (≥1 A)** önerilir.
-Batarya ile: 18650 2000 mAh → ısıtıcı tek başına ~7.8 saat, tüm sistem ~5.5 saat. **Pil ile saha kullanımı pratik değil.**
+Batarya ile: **Micron 103450 2000 mAh** → MQ-2 + ESP32-S3 + DHT11'in ~0,3–0,4 A ortalamasıyla tahminen **3,5–4,5 saat**. MQ-2 ısıtıcısı sürekli çalıştığı için saha süresi sınırlıdır; demo için yeterlidir.
 
 ### 3.5 ADC ölçek
 
 Varsayılan 11 dB zayıflatma ile okunabilir aralık **0 … ~3.1 V** (4095 @ ~3.1 V). MQ-2 AOUT 3.1 V'un üzerine çıktığında (yoğun gaz) okuma **doyar** ve artık ayırt edilemez — 3.1–5 V bandı ölçülemez. Bölücü oranı 0.5 olduğu için AOUT 6.2 V'a kadar temsil edilebilir; pratik sınır AOUT ≈ 6.2 V → sorun yok.
+
+### 3.6 Pil gerilim bölücüsü (Seçenek A — uygulandı)
+
+```
+VBAT (anahtardan sonra) ── 100 kΩ ──┬── A1 (GPIO5, ADC1_CH4)
+                                    ├── 100 kΩ ── GND
+                                    └── 100 nF ── GND
+```
+
+- `V_A1 = VBAT × 100k / (100k + 100k) = VBAT / 2` → 4.2 V pil = **2.1 V** (3.3 V ADC için güvenli).
+- Bölücü akımı: 4.2 V / 200 kΩ ≈ **21 µA** (pili anlamlı boşaltmaz).
+- Firmware 16 örnek ortalar, `analogReadMilliVolts()` × 2 ve 1S Li-Po eğrisiyle yüzdeye çevirir.
+- **Ölçüm deşarjdayken** yapılır; USB-C şarjı terminal gerilimini ~4.2 V'a çıkarır. Anahtar OFF / yalnız USB'de A1 ≈ 0 V → %0.
 
 ---
 
@@ -133,7 +148,7 @@ Varsayılan 11 dB zayıflatma ile okunabilir aralık **0 … ~3.1 V** (4095 @ ~3
 | **IRF5210 yok** | V_GS(th) = −2.0…−4.0 V; 3.3 V gate ile tam iletime geçmiyordu. Aktif-LOW doğrudan sürüş yeterli. |
 | **Aktif buzzer** | Firmware sadece pini LOW yapıyor; osilatörsüz (pasif) buzzer ses çıkarmaz. |
 | **330 Ω LED direnci** | 4 mA'da yeterince parlak, D1 yükü düşük. |
-| **Batarya ölçümü yok** | Firmware `readBatteryPct()` sabit 95 döndürüyor; donanım gereksiz. |
+| **Batarya ölçümü (Seçenek A)** | `readBatteryPct()` A1'deki 100k/100k bölücüyü okur; 4.2 V → 2.1 V, ADC1 Wi-Fi ile çakışmaz. |
 | **C1 100 nF** | A0 kaynak empedansı ~6 kΩ; örnekleme hatasını azaltır. Ölçümler bu kapasitörle alınmış. |
 
 ---

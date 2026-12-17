@@ -43,6 +43,10 @@ Bu kılavuz breadboard üzerinde **sıfırdan** kurulum içindir. Görsel: [`bre
 | Deneyap Kart | **A0** | Bölücü orta noktası | |
 | Deneyap Kart | **D4** | DHT11 DATA | |
 | Deneyap Kart | **D1** | LED katodu + buzzer (−) | |
+| R5 — 100 kΩ | VBAT (anahtar sonrası, pil +) | A1 düğümü | Pil bölücü üst direnci |
+| R6 — 100 kΩ | A1 düğümü | GND | Pil bölücü alt direnci |
+| C2 — 100 nF | A1 düğümü | GND | Pil ADC filtre |
+| Deneyap Kart | **A1 (GPIO5)** | R5/R6 orta noktası | Pil yüzdesi ölçümü |
 
 ### Bağlanmayacaklar
 - MQ-2 **D0** — kullanılmıyor.
@@ -81,7 +85,7 @@ Bacakları kısaltmayın; gerekiyorsa 90° bükün.
 **Adım 6 — GND köprüsü.**
 **60. sütundan** üst GND rayını alt GND rayına bağlayan tek bir jumper atın. Bu tel olmadan alt ray topraklanmaz.
 
-**Adım 7 — Kart bağlantıları (6 tel).**
+**Adım 7 — Kart bağlantıları (7 tel).**
 | Kart pini | Nereye |
 |-----------|--------|
 | 5V | Üst ray + |
@@ -91,9 +95,13 @@ Bacakları kısaltmayın; gerekiyorsa 90° bükün.
 | A0 | Bölücü orta noktası (15E'den çıkan hat) |
 | D4 | DHT11 DATA (F27) |
 | D1 | LED katodu / buzzer (−) |
+| A1 | Pil bölücü orta noktası (aşağıdaki adım) |
 
 **Adım 8 — C1 (varsa).**
 100 nF'ı A0 hattı ile GND arasına, karta en yakın noktaya takın.
+
+**Adım 8b — Pil bölücüsü (Seçenek A).**
+Kartın A1 (GPIO5) girişine: VBAT (anahtar sonrası pil +) → **100 kΩ** → A1 → **100 kΩ** → GND. A1 ile GND arasına **100 nF** ekleyin. Breadboard'da boş bir bölge kullanın (ör. 20–23 sütunları); pil/anahtar kabloları kart dışında kalabilir. Bu bölücü yoksa `batteryPct` 0 görünür.
 
 **Adım 9 — Görsel kontrol.**
 `PRE_POWER_CHECKLIST.md` dosyasını baştan sona uygulayın. **Bu adımı atlamayın.**
@@ -110,6 +118,7 @@ Güç vermeden önce checklist tamamlanmış olmalı.
 3. 5 V rayı ile 3.3 V rayı arası: **kısa devre olmamalı**.
 4. A0 hattı ile GND arası: ~**5 kΩ** (R1+R2 seri; MQ-2 modülü takılıyken daha düşük okunabilir).
 5. D1 hattı ile 3.3 V arası: LED yönüne göre tek yönde ~**330 Ω + LED**; ters yönde yüksek.
+6. A1 hattı ile GND arası: ~**50 kΩ** (100k ∥ 100k); 0 Ω ise bölücüde kısa devre var.
 
 ### 3.2 Kart tek başına (sensörler bağlı değil)
 6. USB'yi takın. Kart LED'i yanıyor mu?
@@ -124,6 +133,7 @@ Güç vermeden önce checklist tamamlanmış olmalı.
 11. **A0 ölçümü:** seri çıktıda `smokeRaw` değeri temiz havada tipik **1800–2600** (bölücü ×2 telafili). Sürekli **0** ise AOUT bağlı değil; sürekli **4095** ise bölücü yok veya AOUT 3.3 V üstü.
 12. **Alarm testi:** çakmak gazını (ateşsiz) MQ-2'ye 2–3 saniye tutun. Değer eşiği geçince LED yanmalı ve buzzer çalmalı. Eşik aşılmıyorsa `THRESHOLD:<daha küçük sayı>` komutu gönderin.
 13. **Buzzer akımı:** çalarken D1 üzerinden geçen akımı ölçün. **> 15 mA ise** buzzer'ı transistörle sürün (BOM'da opsiyonel).
+14. **Pil:** anahtar ON + USB çekili; `batteryPct` makul (dolu Li-Po ~%80–100). Multimetreyle VBAT'ı ölçün; A1'de VBAT/2 görünmeli. Şarj sırasında değer yüksek çıkar (normal).
 
 ---
 

@@ -1,8 +1,8 @@
 # PROJECT_STATUS — ASSET 2.1
 
-**Tarih:** 23 Kasım 2026
-**Kapsam:** Depo analizi + sensör düğümü devre tasarımı ve breadboard kurulum paketi
-**Kod durumu:** Değiştirilmedi (firmware / backend'e dokunulmadı)
+**Tarih:** 23 Kasım 2026 · **Revizyon:** 17 Aralık 2026
+**Kapsam:** Depo analizi + sensör düğümü devre tasarımı, Li-Po güç sistemi, pil ölçümü ve breadboard kurulum paketi
+**Kod durumu:** 17.12.2026'da `readBatteryPct()` her iki node sketch'inde Seçenek A (A1 / 100k:100k) olarak güncellendi.
 
 ---
 
@@ -12,7 +12,7 @@ ASSET 2.1, orman yangını erken uyarı prototipidir. Sahadaki düğümler MQ-2 
 
 **Bu çalışmada yapılan:** düğüm devresinin elektriksel olarak doğrulanması, KiCad şeması, breadboard yerleşimi, kablolama kılavuzu, malzeme listesi ve güç öncesi kontrol listesi. Donanım **henüz fiziksel olarak kurulmadı**; aşağıdaki belirsizlikler ölçümle kapatılmalı.
 
-**Genel değerlendirme:** Devre kurulabilir ve firmware ile uyumlu. Üç önemli açık var: MQ-2 modülünün yük direnci (R_L) bilinmiyor, 5 V boost regülatörünün parça numarası/akım limiti doğrulanmadı, ve eşik değeri (1500 vs ~3000) çelişkili.
+**Genel değerlendirme:** Devre kurulabilir ve firmware ile uyumlu. Üç önemli açık var: MQ-2 modülünün yük direnci (R_L) bilinmiyor, 5 V boost regülatörünün parça numarası/akım limiti doğrulanmadı, ve eşik değeri (1500 vs ~3000) çelişkili. **Güç sistemi artık Li-Po'dur; 4×AA/1N4007 yoktur.**
 
 ---
 
@@ -71,7 +71,7 @@ Detay: [`PIN_HARITASI.md`](PIN_HARITASI.md)
 | 1 | `ASSET_2.0_PINOUT.md` "D1 = GPIO22" yazıyor | **Yanlış.** 1A v2'de D1 = GPIO2; ESP32-S3'te GPIO22 yok. Düzeltildi (bu pakette). |
 | 2 | IRF5210 MOSFET referansları | Kaldırıldı; `PROJECT_HANDOVER.md` ve `3d_files/.../asset_node_enclosure_v2.scad` içinde **hâlâ eski referans var**. |
 | 3 | Eski SVG/şemalarda bölücü yok | Bu paketteki şema bölücüyü içeriyor; eski görseller geçersiz. |
-| 4 | `readBatteryPct()` sabit 95 | Donanımda batarya ölçümü yok; kabul edilebilir, ama yanıltıcı. |
+| 4 | `readBatteryPct()` sabit 95 | **Düzeltildi (17.12.2026):** her iki node sketch'inde A1 / 100k:100k bölücü + Li-Po eğrisi. Fiziksel bölücü ve kalibrasyon kullanıcıda. |
 | 5 | MQ-2 ısınma beklemesi yok | Firmware'de yok; ilk 30–90 dk yanlış alarm riski. |
 | 6 | 100 nF A0 kapasitörü projede yok | Ölçümler bu kapasitörle alınmış; BOM'a eklendi (C1). |
 | 7 | "40 mA/pin" varsayımı | Geçerli sınır **sink 28 mA**, varsayılan sürüş 20 mA. D1 yükü ≤ 20 mA tutulmalı. |
@@ -101,7 +101,7 @@ Detay: [`PIN_HARITASI.md`](PIN_HARITASI.md)
 | +3.3 V | ~33 mA | ~190 mA |
 | USB girişi | ~226 mA | **~472 mA (500 mA portun %94'ü)** |
 
-**Sonuç:** uzun süreli kullanımda harici 5 V / ≥1 A adaptör önerilir. 18650 ile sistem ~5.5 saat dayanır — saha için pratik değil.
+**Sonuç:** uzun süreli kullanımda harici 5 V / ≥1 A adaptör önerilir. **Micron 103450 2000 mAh Li-Po** ile sistem tahminen **3,5–4,5 saat** dayanır (MQ-2 ısıtıcısı sürekli).
 
 ---
 
@@ -114,6 +114,7 @@ Detay: [`PIN_HARITASI.md`](PIN_HARITASI.md)
 5. Kalibrasyon yap; `smokeThreshold` değerini backend ile eşitle.
 6. `PROJECT_HANDOVER.md` ve SCAD dosyasındaki eski MOSFET referanslarını temizle.
 7. Kart üst yüzü fotoğrafını `docs/fotolar/` altına ekle.
+8. **Li-Po sistemi:** 3× Micron 103450 + 4× JST-PH + 4× KCD1-B1; pil polaritesini ölç, A1 bölücüsünü (2×100 kΩ + 100 nF) kur, `batteryPct`'i multimetreyle kalibre et.
 
 ---
 

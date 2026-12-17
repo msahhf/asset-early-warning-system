@@ -99,7 +99,7 @@ key_h        = 4.0;   // tabandan tırnak yüksekliği (PCB 1,6 + 2,4 tutuş)
 //   MQ-2 modülü breadboard üstünde: sensör merkezi (112, 30)
 //   DHT11 breadboard üstünde: merkez (150, 30)
 //   Buzzer (160, 50)
-//   4×AA pil yuvası (65×60): x 88..153  y 63..123
+//   Pil (Micron 103450 50×34): x 20..70  y 10..44
 //   3× WAGO klemens: x 14..74  y 80..110
 // Ön yüzdeki üç açıklık yan yana ve aynı z hizasında; kenar aralıkları 5 mm:
 //   MQ-2  Ø24, x 100..124 (merkez 112)

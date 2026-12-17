@@ -1,6 +1,6 @@
-# Node v3 DENEYSEL — USB-C kanalı sağa alınmış varyant (anahtar sade konumunda)
+# Node v3 DENEYSEL v3 — USB-C önde, anahtar arkada ve alçak
 
-DENEYSEL varyant: **anahtar sade sürümdeki yerinde kaldı (y=32, z=22)**; Deneyap kartın USB-C kanalı/açıklığı **y=63 → y=88**'e (+25 mm) taşındı. Anahtar kesimi ile USB kanalı arası **~33 mm** (duvar açıklığı ile ~39 mm; sade sürümde kanal arası ~8 mm). Kablo fişi payı için USB duvar açıklığı **14×10 → 16×11 mm** büyütüldü. Diğer her şey `node-v3-sade/` ile aynıdır; asıl klasör bozulmadı. (Daha önceki anahtar y=18 varyantı git geçmişinde `6ca6c18` commit'indedir.)
+DENEYSEL v3 varyantı: **USB-C ve anahtar yer değiştirdi** — Deneyap kartın USB-C kanalı/açıklığı **y=63 → y=32**'ye (öne), güç anahtarı **y=32 → y=88**'e (arkaya) alındı. Anahtar ayrıca **z=22 → z=12**'ye indirildi; kesim z **5,5…18,5** olup USB-C açıklığı (z 3…14) seviyesindedir (altta 2,5 mm duvar kalır). Kablo fişi payı için USB duvar açıklığı **14×10 → 16×11 mm**'dir. Anahtar kesimi ile USB kanalı arası **33,1 mm** (duvar açıklığı ile 38,4 mm). Diğer her şey `node-v3-sade/` ile aynıdır; asıl klasör bozulmadı. (Önceki y=18 ve y=88 denemeleri git geçmişinde `6ca6c18` / `251578b`'de.)
 Taban içi boş; içeride **yalnızca 4 köşe vida kulesi** ve **kılavuz tırnaklı USB-C kanalı** var. Parçaları kullanıcı kendi yapıştırır.
 
 Tasarım `node-v1/` sürümünün sadeleştirilmiş, küçültülmüş ve vidalı hâlidir; `node-v1/` tarihsel referans olarak kalır.
@@ -46,7 +46,7 @@ Görsel dil, q-hub referansındaki **minimalist, büyük düz yüzeyli, az sayı
 - Tabanda pilot delik: **Ø2,6 mm, 12 mm derin** (kör, tabana inmez).
 - Kapakta geçiş deliği: **Ø3,3 mm** + vida başı için **Ø6,6 mm, 2 mm havşa**.
 
-## USB-C kanalı + kart oyuğuna oturan kılavuz tırnaklar (x=0 duvarı, DENEYSEL: y=88)
+## USB-C kanalı + kart oyuğuna oturan kılavuz tırnaklar (x=0 duvarı, DENEYSEL v3: y=32)
 
 Deneyap Kart yatay (pimler yukarı) ve USB-C ucu bu duvara bakacak şekilde yerleştirilir.
 **Kapak açıkken kart yukarıdan kanala indirilir** (yana sürülmez).
@@ -67,17 +67,17 @@ Kutu tarafındaki kılavuz tırnaklar bu oyuklara **0,2 mm boşlukla** oturur:
 | Kılavuz tırnak profili | **2,0 mm geniş** (oyuk 2,4 − 2×0,2), **R1,0** yuvarlak uç (oyuk R1,2 − 0,2), 4,0 mm yüksek |
 | Tırnak konumu | duvar iç yüzünden x **5…7** (oyuk 4,8…7,2), merkez hattından y **±10,5…±11,5** |
 | Kablo/konnektör açıklığı | **16 mm geniş × 11 mm yüksek (DENEYSEL kablo fişi payı; sade 14×10)**, taban hizasından (z 3…14), duvar boyunca |
-| Kanal merkezi | **y = 88 (DENEYSEL)**; sade sürümde y = 63 |
+| Kanal merkezi | **y = 32 (DENEYSEL v3)**; sade sürümde y = 63 |
 
 Kart kanala indiğinde PCB tabana (z=3) oturur; PCB ucu duvarın iç yüzüne (x=3) kadar gelir ve
 USB-C konnektörü duvar açıklığının tam karşısına düşer. Tırnaklar oyukların içinde kaldığı için
 kart x/y yönünde kendiliğinden kilitlenir. Kaynakta doğrulandı: kartın STEP'ten çıkarılan
 dış hattı ile tabanın kesişimi **0 mm³**; 1 mm x veya 0,4 mm y kaydırınca tırnaklara çarpar.
 
-**Deneysel konum toleransları (y=88):** kart y 75,3…100,7; kanal y 74,7…101,3. Kanal 26,6 mm
-(kart 25,4 mm) → **her yanda 0,6 mm boşluk**; kılavuz tırnak/oyuk boşluğu 0,2 mm. Arka iç duvara
-22,3 mm, arka köşe vidasına 13,3 mm (takviye bloğuna 9 mm), anahtar kesimine 33,1 mm mesafe var.
-Kart yukarıdan sorunsuz iner; USB-C fişi 16×11 duvar açıklığından rahat geçer.
+**Deneysel v3 konum toleransları (y=32):** kart y 19,3…44,7; kanal y 18,7…45,3. Kanal 26,6 mm
+(kart 25,4 mm) → **her yanda 0,6 mm boşluk**; kılavuz tırnak/oyuk boşluğu 0,2 mm. Ön iç duvara
+16,3 mm, ön köşe vidasına 3,0 mm (takviye bloğu y 15…49, köşe vidası y 4…12), anahtar kesimine
+33,1 mm mesafe var. Kart yukarıdan sorunsuz iner; USB-C fişi 16×11 duvar açıklığından rahat geçer.
 
 ## Açıklıklar — yalnızca bunlar
 
@@ -95,12 +95,13 @@ duvarın dış köşesinden (x 0…186; z tabandan 0…59):
 - **Kapakta hiçbir sensör/havalandırma açıklığı yoktur** (eski MQ-2 Ø26, DHT11 3 × Ø5, LED çerçevesi ve buzzer halkası kaldırıldı). Kapakta yalnızca 4 köşe M3 vida geçiş deliği/havşası ve gömme "Boli Bolingoli Mbombo" yazısı bulunur.
 - **USB-C duvar açıklığı** (**16 × 11 — DENEYSEL kablo fişi payı**, x=0 duvarı), **4 × M3 vida deliği** ve **güç anahtarı kesimi** mekanik zorunlu açıklıklardır; sensör açıklığı sayılmaz.
 
-### Güç anahtarı (KCD1-B1, opsiyonel ama tavsiye)
+### Güç anahtarı (KCD1-B1 — sistemde x4)
 
-- Kesim: **x=0 duvarında, USB kanalının solunda (sade konumu)** — 19,2 × 13 mm panel açıklığı (**merkez y=32**, z=22). USB-C kanalı y=88'e taşındığı için anahtar ile kanal arası **~33 mm** (duvar açıklığı ile ~39 mm).
+- Kesim: **x=0 duvarında, USB kanalının arkasında/sağında** — 19,2 × 13 mm panel açıklığı (**merkez y=88, z=12**; z 5,5…18,5). USB-C kanalı y=32'ye alındığı için anahtar ile kanal arası **33,1 mm** (duvar açıklığı ile 38,4 mm).
+- **Alçaltıldı:** kesim alt kenarı tabandan 2,5 mm yukarıda; USB-C açıklığı (z 3…14) seviyesinde durur, "havada" değildir.
 - Bağlantı: pil **kırmızı (+) kablo → anahtar → JST-PH Pin 1 (VBAT)**; siyah (−) doğrudan Pin 2 (GND).
 - Anahtar **kapalı (iletimde)** iken USB-C takılıysa kart şarj eder; **açık** iken pil tamamen ayrıdır (USB-C kartı yine çalıştırır ama şarj etmez).
-- Gövde içeri ~20 mm girer; kesim merkezi z=22 olduğu için pilin (z≈3…13) üzerinde kalır, çakışma olmaz.
+- Gövde içeri ~20 mm girer (x 3…23); pil bölgesi x 25…75'ten başladığı için çakışmaz.
 
 ## Önerilen iç yerleşim (yapıştırma kılavuzu)
 
@@ -108,55 +109,32 @@ duvarın dış köşesinden (x 0…186; z tabandan 0…59):
 
 | Parça | Konum (x, y) | Not |
 |---|---|---|
-| Deneyap Kart 1A | x 3…66,5 · **y 75,3…100,7** | USB ucu x=3 duvarındaki kanalda (y=88), tırnaklar oyuklarda |
+| Deneyap Kart 1A | x 3…66,5 · **y 19,3…44,7** | USB ucu x=3 duvarındaki kanalda (y=32), tırnaklar oyuklarda |
 | Küçük breadboard (82×55, 400 delik) | x 90…172 · y 4…59 | MQ-2, DHT11, buzzer üstüne |
 | MQ-2 modülü (breadboard üstü) | sensör merkezi (112, 30) | Ön MQ-2 açıklığı x=112 hizasında |
 | DHT11 | merkez (150, 30) | Ön hava girişi x=133; sensör bölgesine yakın |
 | Buzzer | (160, 50) | Ön ses çıkışı x=147; buzzer bölgesine yakın |
-| Pil bölgesi (Micron 103450 Li-Po, 50×34) | x 20…70 · y 10…44 | Kartın altı/önü; anahtar kablosu kısa kalır |
+| Pil bölgesi (Micron 103450 Li-Po, 50×34) | **x 25…75 · y 75…109** | Anahtarın sağında/arka solda; WAGO ile 5 mm boşluk |
 | 3× WAGO 221-415 | **x 80…140 · y 88…118** | Kartın sağında (çakışmaz); klemensler yatık/rahat |
 
 İçeride yükseklik 56 mm: breadboard (8,5) + MQ-2 başlığı (~25) → ~34 mm; üstte ~22 mm boşluk kalır (WAGO ve kablo rahat sığar).
 
-## Pil boyutu karşılaştırması (4×AA vs Li-Po)
+## Pil sistemi (satın alınan — 17.12.2026)
 
-| | 4×AA yuva (2×2 tipik) | Robotistan 1500 mAh 45C (X5C 2.0) | **Micron 103450 2000 mAh (seçilen)** |
+**Bu projede 4×AA / 1N4007 / alkalin pil YOKTUR.** Kullanılan gerçek sistem:
+
+| Bileşen | Model | Adet | Link |
 |---|---|---|---|
-| Boyut (mm) | ~60 × 55 × 15 | 73 × 35 × 10 | 50 × 34 × 10 (103450 kılıf) |
-| Hacim | ~50 cm³ | ~26 cm³ | ~17 cm³ |
-| Ağırlık | ~100–120 g (dolu) | 28,1 g | ~35–40 g (tahmini) |
-| Kapasite / deşarj | 4×AA (6 → 4,4 V) | 1500 mAh / 45C (URL'de 35C yazıyor; sayfa 45C diyor) | 2000 mAh / 7,4 Wh (deşarj 1S standart) |
-| Konnektör | — | X5C 2.0 = **Molex 51005** (JST-DS/Losi) — JST-PH değil | **çıplak kablo uç** → JST-PH 2.0 dişi pigtail lehimlenir |
-| Şarj | Yok (elle değiştirilir) | Kart üzerindeki MCP73831 ile USB-C'den | aynı |
+| Li-Po pil | **Micron 103450 3.7 V 2000 mAh** Li-Polymer | **3** | https://www.trendyol.com/micron/103450-3-7v-2000mah-li-polymer-li-po-sarj-edilebilir-pil-lityum-polimer-batarya-p-1165210138 |
+| Konnektör | **JST-PH 2.0 2 pin kablolu dişi konnektör** | **4** | https://www.motorobit.com/jst-ph-20-2-pin-kablolu-disi-konnektor |
+| Anahtar | **KCD1-B1 on/off anahtar** | **4** | https://www.motorobit.com/kcd1-b1-onoff-anahtar |
 
-**Seçim (2026-12-16):** Trendyol'daki üç aday arasından **Micron 103450 2000 mAh** (334,90 TL) seçildi —
-en yüksek kapasite, en düşük fiyat, ucu çıplak kablo olduğu için konnektör uyumsuzluğu riski yok.
-Diğerleri (ULUVORA 650 mAh 25C, Profuse 950 mAh 40C) RC tipi beyaz fişli, kapasiteleri düşük ve
-fiyatları daha yüksek. 650 mAh ≈ 1–1,5 saat, 950 mAh ≈ 2–2,5 saat, 2000 mAh ≈ 3,5–4,5 saat.
-Alınacak konnektör: **JST-PH 2.0 mm 2 pin dişi konnektörlü kablo (pigtail)**, 2–3 adet yedek.
-Örnek doğrulanmış ürün: Motorobit "JST-PH 2.0 2 Pin Kablolu Dişi Konnektör" (kod KBL.JST.01.000008,
-kablo 10 cm, 4,99 TL, stokta). Pil kabloları **tek tek** kesilip lehimlenir, makaronla kapatılır; polarite multimetreyle doğrulanır.
+3 pil (2 node + 1 hub), 4 JST-PH ve 4 KCD1-B1 (1'er yedek) olarak alındı. 50×34×10 mm pil içeri rahat sığar; 2000 mAh, MQ-2 + ESP32-S3 + DHT11'in ~0,3–0,4 A ortalama tüketimine göre tahminen **~3,5–4,5 saat** dayanır.
 
-**Pil BOM (2 node için):** Micron 103450 2000 mAh 3.7 V pil ×2 (veya ×1 yedek) + JST-PH 2.0 2 pin
-dişi pigtail ×3–4 + 2–3 mm ısı büzüşmeli makaron + havya/lehim. TP4056 ayrı modül gerekmez:
-Deneyap Kart 1A v2'nin üzerinde **MCP73831** Li-Po şarj entegresi vardır, 3,7 V pil JST-PH soketine
-takılıyken USB-C kablosuyla şarj edilir (şarj akımı PROG direnciyle belirlenir, şemadaki değeri
-doğrulanamadı; 1 saatlik test için şarj süresi kritik değildir).
-
-- Deneyap Kart 1A v2'deki Li-Po girişi resmî dokümanda **JST-PH 2.0 mm 2 pin** (Pin 1 = VBAT +, Pin 2 = GND −).
-- **X5C 2.0 ile JST-PH 2.0 aynı konnektör değil.** İkisi de 2,0 mm adımlı 2 pin olduğu için fiş
-  çoğu zaman sokete girer, ama gövde/anahtar geometrisi farklı (X5C = Molex 51005 ailesi): kilit
-  sesi yok, tam oturmaz, **ters de takılabilir**. Ters polarite MCP73831'i ve kartı bozabilir.
-- Bu yüzden: pil **JST-PH 2.0 uçlu** alınır, ya da X5C ucu kesilip JST-PH 2.0 dişi pigtail takılır
-  (kablo tek tek kesilir, kırmızı/siyah korunur). Adaptör (PH 2.0 ↔ Molex 51005) de var ama ek
-  eklem demek; sunum için önerilmez.
-- İlk takıştan önce **zorunlu ölçüm** (kart kapalı, pil takılı değil):
-  1. Multimetre süreklilik: soketin hangi pini kartın GND'sine (USB-C gövdesi) bağlı → o pin **−**.
-  2. Pil fişinde DC voltaj: hangi pin **+** (kırmızı prob) → o pin VBAT'a gidecek.
-  3. Kırmızı = VBAT (Pin 1), siyah = GND (Pin 2). Tersse pimler soketten çıkarılıp yer değiştirilir.
-- Seçilen 50×34×10 mm Micron 103450 pil içeri rahat sığar (bölge x 20…70, y 10…44); 2000 mAh,
-  MQ-2 + ESP32-S3 + DHT11'in ~0,3–0,4 A ortalama tüketimine göre tahminen **~3,5–4,5 saat** dayanır.
-  (Pil bölgesi 4×AA yuva alternatifini de kapsayacak kadar geniştir.)
+- Deneyap Kart 1A v2 Li-Po girişi: **JST-PH 2.0 mm 2 pin** (Pin 1 = VBAT +, Pin 2 = GND −).
+- Bağlantı: pil kırmızı (+) → **KCD1-B1 anahtar** → JST-PH Pin 1 (VBAT); siyah (−) → Pin 2 (GND). Anahtar kapalıyken USB-C takılıysa MCP73831 pili şarj eder; açıkken pil tamamen ayrıdır (USB-C kartı yine çalıştırır, şarj etmez). TP4056 gerekmez; şarj kart üzerindeki **MCP73831**'dedir.
+- İlk takıştan önce polarite multimetreyle doğrulanır: pil fişinde + hangi pin; sokette hangi pin kart GND'sine bağlı. Ters polarite kartı/MCP73831'i bozar.
+- **Pil yüzdesi (Seçenek A — firmware uygulandı; bölücüyü kablola):** VBAT (anahtardan sonra) → **100 kΩ** → **A1 (GPIO5, ADC1_CH4)** → **100 kΩ** → GND; A1–GND arası **100 nF**. 4,2 V → 2,1 V (ADC güvenli aralık), bölücü oranı 1:2. Firmware `readBatteryPct()` 16 örnek ortalar, `analogReadMilliVolts()` × 2 ile VBAT'a çevirir ve Li-Po eğrisine eşler (4,2 V %100; 3,3 V %0). Şarj sırasındaki gerilim yükselmesi nedeniyle ölçüm deşarjdayken anlamlıdır; anahtar kapalıyken A1 ≈ 0 V → %0.
 
 ## Baskı ayarları
 
@@ -196,8 +174,8 @@ Her iki STL de Trimesh ile kontrol edildi: tek gövde, su sızdırmaz (watertigh
 Ek doğrulamalar: 4 köşe vida kulesi + pilot delikleri mevcut; USB kanalı açık üstlü; kartın
 STEP dış hattı kanala indirildiğinde tabanla kesişim 0 (düşey iniş yolu temiz), kaydırılınca
 kılavuz tırnaklarla çakışıyor. Dikey iniş taraması (kart izdüşümü z 3…59) tabanla kesişim vermedi.
-Bu **deneysel** varyantta sade tasarıma göre yalnızca `usb_cy` 63→88, `usb_op_w/h` 14×10→16×11
-değişti; `switch_y=32` sade sürümle aynı. Base STL watertight/tek gövde (179,4 cm³); kapak
+Bu **deneysel v3** varyantta sade tasarıma göre `usb_cy` 63→32, `usb_op_w/h` 14×10→16×11,
+`switch_y` 32→88 ve `switch_z` 22→12 değişti. Base STL watertight/tek gövde (179,4 cm³); kapak
 değişmedi (68,8 cm³). Ön yüzdeki Ø24 MQ-2 + Ø8 DHT11 + Ø10 buzzer açıklıkları aynen duruyor.
 
 Yeniden üretmek için:

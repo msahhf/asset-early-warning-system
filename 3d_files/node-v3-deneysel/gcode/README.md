@@ -1,6 +1,6 @@
 # G-code — Prusa MK4 (DENEYSEL varyant)
 
-DENEYSEL varyant (USB-C kanalı y=88, anahtar y=32) STL'lerinden, **Prusa MK4 (0,4 mm nozul)** profili ile OrcaSlicer 2.5.4 CLI (`--slice --export-statistics`) kullanılarak üretilmiştir.
+DENEYSEL v3 varyant (USB-C kanalı y=32, anahtar y=88 z=12) STL'lerinden, **Prusa MK4 (0,4 mm nozul)** profili ile OrcaSlicer 2.5.4 CLI (`--slice --export-statistics`) kullanılarak üretilmiştir.
 
 | Dosya | Parça | Süre | Filament |
 |---|---|---|---|
@@ -28,7 +28,7 @@ Toplam **≈ 14 sa 3 dk**, **≈ 438 g**.
 ## Yeniden üretme
 
 ```bash
-cd /home/sah/Belgeler/githubprojelerim/assetaydem/3d_files/node-v3-sade
+cd /home/sah/Belgeler/githubprojelerim/assetaydem/3d_files/node-v3-deneysel
 flatpak run com.orcaslicer.OrcaSlicer \
   --load-settings "<profil>/machine.json;<profil>/process.json" \
   --load-filaments "<profil>/filament.json" \

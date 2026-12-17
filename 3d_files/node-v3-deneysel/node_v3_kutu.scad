@@ -1,6 +1,6 @@
-// AssetAydem Node — kutu v3 DENEYSEL (USB-C kanalı sağa/geriye alınmış varyant)
-// İçi boş taban + vidalı kapak. Anahtar sade sürümdeki konumunda (y=32);
-// USB-C kanalı y=63 → y=88'e ötelendi (anahtar-USBC arası ~33 mm boşluk).
+// AssetAydem Node — kutu v3 DENEYSEL v3 (USB-C ve anahtar yeri değiştirildi)
+// İçi boş taban + vidalı kapak. USB-C kanalı öne (y=32), anahtar arkaya (y=88) alındı;
+// anahtar USB-C açıklık seviyesine indirildi (z=12).
 // İç yapı sadece: 4 köşe vida kulesi + USB-C tırnağı (yapıştırma değil).
 // Ayak, breadboard tutucu, WAGO yuvası, kablo kanalı YOK.
 //
@@ -18,8 +18,9 @@
 // Delikler:
 //   • Ön duvar (y=0): MQ-2 Ø24 (x=112), DHT11 Ø8 (x=133), buzzer Ø10 (x=147),
 //     hepsi z=22 merkezli; kenar aralıkları 5 mm
-//   • USB-C duvar açıklığı (16 × 11, DENEYSEL kablo payı) + üstten açık 26,6 mm kanal (y=88)
+//   • USB-C duvar açıklığı (16 × 11, DENEYSEL kablo payı) + üstten açık 26,6 mm kanal (y=32)
 //     + Deneyap Kart 1A v2'nin USB ucundaki iki yan oyuğa oturan kılavuz tırnaklar
+//   • Güç anahtarı KCD1-B1 (19,2 × 13 mm) x=0 duvarında, y=88, z=12 (USB-C seviyesine indirildi)
 //   • M3 vida delikleri (4 köşe)
 //
 // Tüm dış ölçüler tam sayı mm. Deneyap kart yatay (pimler yukarı) monte edilir.
@@ -59,13 +60,13 @@ lid_clear_d = 3.3;    // kapak geçiş deliği
 cbore_d     = 6.6;    // vida başı havşası
 cbore_depth = 2.0;
 
-// ── USB-C kanalı + kılavuz tırnaklar (x=0 duvarı, DENEYSEL: y=88) ────────────
+// ── USB-C kanalı + kılavuz tırnaklar (x=0 duvarı, DENEYSEL v3: y=32) ───────────
 // Deneyap Kart 1A v2 resmî STEP ölçüsü (mm):
 //   Kart 25,4 × 63,5 × 1,6; köşe R1.
 //   USB ucundan 1,80…4,20 mm aralıkta, her iki yan kenardan 2,4 mm derinlikte
 //   R1,2 yuvarlak dipli iki oyuk var (aynı oyuklar arka uçta da var; kutu
 //   yalnızca USB ucundakileri tutar). Tırnaklar oyuğa 0,2 mm boşlukla girer.
-usb_cy       = 88;    // DENEYSEL: duvar ortasından +25 mm geri (sade sürüm 63)
+usb_cy       = 32;    // DENEYSEL v3: öne alındı (sade 63; v2 88)
 usb_slot_w   = 26.6;  // kanal genişliği (kart 25,4 + 0,6 boşluk/yan)
 usb_slot_d   = 5.0;   // kanal derinliği (oyuk 4,2 mm'de bitiyor + pay)
 usb_boss_w   = 34;    // duvar içi takviye bloğu genişliği
@@ -83,25 +84,25 @@ key_r        = notch_r - key_clear;    // 1,0
 key_cx       = notch_x0 + notch_w/2;   // 3,0 (duvar iç yüzünden)
 key_y_off    = pcb_w/2 - notch_r;      // 11,5 (merkez hattından yay merkezi)
 
-// ── Güç anahtarı (KCD1-B1) — x=0 duvarı, SADE konum ─────────────────────────
+// ── Güç anahtarı (KCD1-B1) — x=0 duvarı, arkada ve alçak ─────────────────────
 // SPST rocker; panel kesimi 19,2 × 13 mm, gövde derinliği ~20 mm.
-// DENEYSEL varyantta anahtar sade sürümdeki yerinde kalır (y=32, z=22);
-// USB-C kanalı y=88'e taşındığı için kesimler arası ~33 mm boşluk var.
-// z=22 → anahtar gövdesi pil seviyesinin (z ≈ 3…13) üzerinde kalır.
+// DENEYSEL v3: anahtar y=88'e (arka tarafa), z=12'ye indirildi; kesim z 5,5…18,5
+// (tabandan 2,5 mm sağlam duvar kalır; USB-C açıklığı z 3…14 ile aynı seviyede).
+// USB-C kanalı y=32'ye alındı; kesimler arası ~56 mm boşluk var.
 switch_w     = 19.2;   // panel kesimi genişlik (y yönü)
 switch_h     = 13.0;   // panel kesimi yükseklik (z yönü)
-switch_y     = 32;     // kesim merkezi y (sade sürümle aynı)
-switch_z     = 22;     // kesim merkezi z
+switch_y     = 88;     // kesim merkezi y (DENEYSEL v3: arkaya alındı)
+switch_z     = 12;     // kesim merkezi z (USB-C seviyesine indirildi)
 key_h        = 4.0;   // tabandan tırnak yüksekliği (PCB 1,6 + 2,4 tutuş)
 
 // ── Açıklık merkezleri — ön duvar (y=0), mm ─────────────────────────────────
 // Önerilen iç yerleşim (README'de tablo var):
-//   Deneyap kart: x 3..66,5  y 75,3..100,7 (USB ucu x=3 duvarına girer; DENEYSEL)
+//   Deneyap kart: x 3..66,5  y 19,3..44,7 (USB ucu x=3 duvarına girer; DENEYSEL v3)
 //   Küçük breadboard 82×55: x 90..172  y 4..59
 //   MQ-2 modülü breadboard üstünde: sensör merkezi (112, 30)
 //   DHT11 breadboard üstünde: merkez (150, 30)
 //   Buzzer (160, 50)
-//   Pil (Micron 103450 50×34): x 20..70  y 10..44
+//   Pil (Micron 103450 50×34): x 25..75  y 75..109 (anahtarın sağında, çakışmaz)
 //   3× WAGO klemens: x 80..140  y 88..118 (kartın sağında, çakışmaz)
 // Ön yüzdeki üç açıklık yan yana ve aynı z hizasında; kenar aralıkları 5 mm:
 //   MQ-2  Ø24, x 100..124 (merkez 112)
@@ -200,7 +201,7 @@ module base() {
         translate([-1, usb_cy - usb_op_w/2, floor_t - 0.05])
             cube([wall + usb_slot_d + 1.2, usb_op_w, usb_op_h + 0.05]);
 
-        // Güç anahtarı (KCD1-B1): x=0 duvarında, USB kanalının solunda
+        // Güç anahtarı (KCD1-B1): x=0 duvarında, arkada (y=88), alçak (z=12)
         translate([-0.5, switch_y - switch_w/2, switch_z - switch_h/2])
             cube([wall + 1, switch_w, switch_h]);
 

@@ -5,6 +5,8 @@ This guide brings together the complete process, from wiring the ASSET 2.0 hardw
 > **Revision note (08.11.2026):** The IRF5210 MOSFET has been **removed**. At 3.3 V gate drive it
 > never fully enhanced (datasheet wants V_GS ≈ −10 V). The LED and buzzer are now driven directly
 > from `D1` in active-LOW sink configuration. Firmware logic is unchanged: **LOW = alarm**.
+>
+> **Power revision (17.12.2026):** The power system is **Li-Po**, not 4×AA. Purchased: **3× Micron 103450 3.7 V 2000 mAh**, **4× JST-PH 2.0 2-pin female connectors**, **4× KCD1-B1 ON/OFF switches**. Battery measurement uses **A1 (GPIO5, ADC1_CH4)** with a 100k/100k divider + 100 nF; firmware `readBatteryPct()` is implemented.
 
 ---
 
@@ -12,12 +14,16 @@ This guide brings together the complete process, from wiring the ASSET 2.0 hardw
 
 | # | Component | Model / Specification | Function |
 |---|---|---|---|
-| 1 | Microcontroller | Deneyap Kart 1A (ESP32-D0WD-V3) | BLE advertising, sensor readings, alarm control |
+| 1 | Microcontroller | Deneyap Kart 1A v2 (ESP32-S3) | BLE advertising, sensor readings, alarm control |
 | 2 | Gas/Smoke Sensor | MQ-2 module (4-pin) | Smoke/flammable-gas detection (analog) |
 | 3 | Temperature/Humidity Sensor | DHT11 (4-pin) | ΔT and ΔH detection |
 | 4 | Visual Indicator | 5 mm red LED + 220–330Ω resistor | Local visual alarm |
 | 5 | Audible Indicator | 3.3 V active buzzer | Local audible alarm |
-| 6 | Resistors | 10kΩ ×3, 220–330Ω ×1 | DHT11 pull-up, 10k : 10k divider, LED current limiting |
+| 6 | Resistors | 10kΩ ×3, 220–330Ω ×1, **100kΩ ×2** | DHT11 pull-up, MQ-2 divider, LED current limiting, **battery divider** |
+| 7 | Li-Po battery | **Micron 103450 3.7 V 2000 mAh** | **3** (2 nodes + hub) |
+| 8 | Battery connector | **JST-PH 2.0 mm 2-pin female pigtail** | **4** (one spare) |
+| 9 | Power switch | **KCD1-B1 ON/OFF rocker** | **4** (one spare) |
+| 10 | Capacitor | 100 nF | Battery ADC filter at A1 (plus 100 nF at A0) |
 
 **Removed:** IRF5210 MOSFET (TO-220) and its 10kΩ gate pull-up.
 
@@ -37,6 +43,9 @@ This guide brings together the complete process, from wiring the ASSET 2.0 hardw
 | Red LED | Cathode (−) | D1 | Sink side |
 | Active Buzzer | (+) | 3.3V | |
 | Active Buzzer | (−) | D1 | Sink side |
+| Li-Po battery | (+) red | KCD1-B1 → JST-PH Pin 1 (VBAT) | Switch in series with battery + |
+| Li-Po battery | (−) black | JST-PH Pin 2 (GND) | Common ground |
+| Battery divider | VBAT → 100k → A1 → 100k → GND | A1 (GPIO5, ADC1_CH4) | 1:2 divider; 4.2 V → 2.1 V; 100 nF at A1 |
 
 **Alarm logic (active-low, direct drive):** `D1` is normally `HIGH` (alarm silent). When the alarm
 is triggered, set `D1` to `LOW` → current flows from 3.3 V through the load into the pin → the LED
@@ -63,6 +72,23 @@ The MQ-2 AOUT can reach ~5 V, above the ESP32 ADC's ~3.3 V ceiling. A 10k : 10k 
 The firmware compensates by doubling the ADC value (`smokeCompensated = raw * 2`), so the
 `smokeRaw` value published over BLE and serial is on the **pre-divider** scale. Keep both divider
 resistors equal; changing one silently shifts every threshold.
+
+### Li-Po power, switch and battery measurement
+
+```
+Micron 103450 Li-Po (+) ──► KCD1-B1 ON/OFF ──► JST-PH Pin 1 (VBAT)
+Micron 103450 Li-Po (−) ─────────────────────► JST-PH Pin 2 (GND)
+USB-C ──► MCP73831 (on-board Li-Po charger)
+
+VBAT (after switch) ── 100 kΩ ──┬── A1 (GPIO5, ADC1_CH4)
+                                ├── 100 kΩ ── GND
+                                └── 100 nF ── GND
+```
+
+* **Do not** connect 6 V / 4×AA / alkaline packs to any board pin. Valid power inputs are **USB-C** and the **Li-Po connector (3.3–5.5 V)**.
+* Switch ON + USB-C: board runs and the MCP73831 charges the cell. Switch OFF: battery disconnected; USB-C still powers the board without charging.
+* Verify JST-PH polarity with a multimeter before the first plug-in. Pin 1 = VBAT (+), Pin 2 = GND (−).
+* `readBatteryPct()` (both node sketches) averages `analogReadMilliVolts(A1)`, multiplies by 2, and maps a 1S Li-Po curve. Read on discharge; charging raises terminal voltage. With switch OFF/USB-only, A1 ≈ 0 V → 0 %.
 
 ### Threshold synchronisation
 

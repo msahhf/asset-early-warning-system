@@ -49,27 +49,22 @@ Kartın 5V/3.3V çıkışlarını **henüz bağlamayın**. Sadece board'u ölç�
 
 ---
 
-## C2. Pil ile besleme — 4×AA (6 V) + 1N4007
+## C2. Li-Po pil + KCD1-B1 + MCP73831 (4×AA YOK)
 
-> Ayrıntı: [`GUC_KAYNAGI_4AA.md`](GUC_KAYNAGI_4AA.md). **6 V hiçbir pine doğrudan bağlanmaz.**
+> Ayrıntı: [`GUC_KAYNAGI_LIPO.md`](GUC_KAYNAGI_LIPO.md). **6 V hiçbir pine doğrudan bağlanmaz.**
+> Sistem: 3× Micron 103450 2000 mAh Li-Po, 4× JST-PH 2.0, 4× KCD1-B1.
 
-- [ ] **C2.1.** Diyot yönü: pil **+ (kırmızı)** → **anot** (çizgisiz uç), **katot** (çizgili uç) → kablo **kırmızı** (VBUS).
-- [ ] **C2.2.** Pil **− (siyah)** → kablo **siyah** (GND). Kırmızı ile siyah birbirine değmiyor.
-- [ ] **C2.3.** Kart **bağlı değilken** diyot çıkışını ölçün: **5.4–5.6 V** (taze pil).
-- [ ] **C2.4.** **5.5 V üzerindeyse** 2. diyodu seri ekleyin (veya pilleri birkaç dakika yükte bekletin).
-- [ ] **C2.5.** USB-C ucunu karta takın; kart açılıyor, güç LED'i yanıyor.
-- [ ] **C2.6.** Yükte ölçüm: diyot çıkışı **4.8–5.3 V**, 3V3 pini **3.25–3.35 V**, 5V pini **4.85–5.15 V**.
-- [ ] **C2.7.** USB'den beslerken **pilleri sökün** (iki kaynak çakışmasın).
-- [ ] **C2.8.** 4.4 V altına düşen pilleri değiştirin (3V3 rayı düşer, brown-out riski).
-
-> **Yapmayın:** pil uçlarını **5V/GND** veya **3V3/GND** pinlerine takmayın. 5V pini boost **çıkışı**
-> olduğu için kart açılmaz; 3V3 pini 6 V'u doğrudan ESP32-S3'e verir ve kartı yakar.
-
----
+- [ ] **C2.1.** Li-Po fişi polaritesi: kırmızı = **+**, siyah = **−**. Kart kapalıyken multimetreyle doğrulayın; JST-PH Pin 1 = VBAT (+), Pin 2 = GND (−).
+- [ ] **C2.2.** Anahtar bağlantısı: pil **kırmızı (+)** → **KCD1-B1** → **JST-PH Pin 1 (VBAT)**; **siyah (−)** doğrudan **Pin 2 (GND)**.
+- [ ] **C2.3.** Pil gerilimi (yüksüz): **3.7–4.2 V**; 3.4 V altındaysa önce şarj edin. 4.25 V üzeriyse kullanmayın.
+- [ ] **C2.4.** Pil bölücüsü: VBAT (anahtar sonrası) → **100 kΩ** → **A1 (GPIO5)** → **100 kΩ** → GND; A1–GND arası **100 nF**. Kart kapalıyken A1–GND arası ~**50 kΩ** (100k ∥ 100k) okunur.
+- [ ] **C2.5.** USB-C + anahtar **ON**: kart açılır, MCP73831 pil şarj eder. Anahtar **OFF**: pil ayrılır; USB-C kartı yine besler, şarj etmez.
+- [ ] **C2.6.** Seri çıktıda `batteryPct` makul ve değişken olmalı. Multimetreyle VBAT'ı ölçüp firmware değeriyle karşılaştırın (şarj sırasında değil).
+- [ ] **C2.7.** **Yapmayın:** pil uçlarını **5V/GND** veya **3V3/GND** pinlerine takmayın. 5V pini boost **çıkışı**, 3V3 pini buck **çıkışı**dır; 6 V doğrudan ESP32-S3'e girer ve kartı yakar.
 
 ## D. Sensörleri devreye alma
 
-- [ ] **21.** USB'yi çekin. Kart bağlantılarını takın: 5V, GND, 3.3V, GND, A0, D4, D1.
+- [ ] **21.** USB'yi çekin. Kart bağlantılarını takın: 5V, GND, 3.3V, GND, A0, D4, D1, A1 (pil bölücü).
 - [ ] **22.** Tekrar A–B kontrollerini yapın (kısa devre yok).
 - [ ] **23.** USB'yi takın.
 - [ ] **24.** **MQ-2 ısındı mı?** Modülün arkası 1–2 dakikada ılık olur. Soğuksa VCC 5 V'ta değil.
@@ -89,6 +84,7 @@ Kartın 5V/3.3V çıkışlarını **henüz bağlamayın**. Sadece board'u ölç�
 - [ ] **33.** Eşik: `baseline + 0.35 × (peak − baseline)` = `__________`
 - [ ] **34.** `THRESHOLD:<değer>` gönderin, `THRESHOLD_ACK:<değer>` aldınız.
 - [ ] **35.** Backend `ThresholdConfig.smokeThreshold` aynı değere çekildi.
+- [ ] **36.** Pil: anahtar ON, USB çekili; `batteryPct` multimetreyle VBAT/2 karşılaştırmasıyla tutarlı. Anahtar OFF + USB: `batteryPct` ≈ 0 (beklenen).
 
 ---
 

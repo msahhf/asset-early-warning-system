@@ -5,7 +5,7 @@ Taban içi boş; içeride **yalnızca 4 köşe vida kulesi** ve **kılavuz tırn
 
 Tasarım `node-v1/` sürümünün sadeleştirilmiş, küçültülmüş ve vidalı hâlidir; `node-v1/` tarihsel referans olarak kalır.
 
-**Deneysel varyant (`../node-v3-deneysel/`):** anahtar bu sade sürümdeki yerinde (y=32) kalır; yalnızca USB-C kanalı/açıklığı y=63 → y=88'e (+25 mm) ötelenir ve duvar açıklığı 16×11 mm yapılır. Kart sığma/tolerans hesapları ve ayrı G-code o klasördedir.
+**Deneysel v3 varyantı (`../node-v3-deneysel/`):** USB-C ve anahtar yer değiştirir — USB-C kanalı y=63 → y=32'ye (öne), KCD1-B1 anahtarı y=32 → y=88'e (arkaya) alınır; anahtar z=22 → z=12'ye indirilir (USB-C açıklığı seviyesi). USB duvar açıklığı 16×11 mm olur. Kart sığma/tolerans hesapları ve ayrı G-code o klasördür; bu sade klasör değişmedi.
 Görsel dil, q-hub referansındaki **minimalist, büyük düz yüzeyli, az sayıda temiz yuvarlak açıklıklı** çizgiden hafifçe esinlenir; teknik test cihazı görünümünden uzaklaştırılmıştır.
 
 ## Sade tasarım vurguları (baskı süresini artırmaz)
@@ -92,7 +92,7 @@ duvarın dış köşesinden (x 0…186; z tabandan 0…59):
 - **Kapakta hiçbir sensör/havalandırma açıklığı yoktur** (eski MQ-2 Ø26, DHT11 3 × Ø5, LED çerçevesi ve buzzer halkası kaldırıldı). Kapakta yalnızca 4 köşe M3 vida geçiş deliği/havşası ve gömme "Boli Bolingoli Mbombo" yazısı bulunur.
 - **USB-C duvar açıklığı** (14 × 10, x=0 duvarı), **4 × M3 vida deliği** ve **güç anahtarı kesimi** mekanik zorunlu açıklıklardır; sensör açıklığı sayılmaz.
 
-### Güç anahtarı (KCD1-B1, opsiyonel ama tavsiye)
+### Güç anahtarı (KCD1-B1 — sistemde x4)
 
 - Kesim: **x=0 duvarında, USB kanalının solunda** — 19,2 × 13 mm panel açıklığı (merkez y=32, z=22).
 - Bağlantı: pil **kırmızı (+) kablo → anahtar → JST-PH Pin 1 (VBAT)**; siyah (−) doğrudan Pin 2 (GND).
@@ -115,49 +115,22 @@ duvarın dış köşesinden (x 0…186; z tabandan 0…59):
 
 İçeride yükseklik 56 mm: breadboard (8,5) + MQ-2 başlığı (~25) → ~34 mm; üstte ~22 mm boşluk kalır (WAGO ve kablo rahat sığar).
 
-## Pil boyutu karşılaştırması (4×AA vs Li-Po)
+## Pil sistemi (satın alınan — 17.12.2026)
 
-| | 4×AA yuva (2×2 tipik) | Robotistan 1500 mAh 45C (X5C 2.0) | **Micron 103450 2000 mAh (seçilen)** |
+**Bu projede 4×AA / 1N4007 / alkalin pil YOKTUR.** Kullanılan gerçek sistem:
+
+| Bileşen | Model | Adet | Link |
 |---|---|---|---|
-| Boyut (mm) | ~60 × 55 × 15 | 73 × 35 × 10 | 50 × 34 × 10 (103450 kılıf) |
-| Hacim | ~50 cm³ | ~26 cm³ | ~17 cm³ |
-| Ağırlık | ~100–120 g (dolu) | 28,1 g | ~35–40 g (tahmini) |
-| Kapasite / deşarj | 4×AA (6 → 4,4 V) | 1500 mAh / 45C (URL'de 35C yazıyor; sayfa 45C diyor) | 2000 mAh / 7,4 Wh (deşarj 1S standart) |
-| Konnektör | — | X5C 2.0 = **Molex 51005** (JST-DS/Losi) — JST-PH değil | **çıplak kablo uç** → JST-PH 2.0 dişi pigtail lehimlenir |
-| Şarj | Yok (elle değiştirilir) | Kart üzerindeki MCP73831 ile USB-C'den | aynı |
+| Li-Po pil | **Micron 103450 3.7 V 2000 mAh** Li-Polymer | **3** | https://www.trendyol.com/micron/103450-3-7v-2000mah-li-polymer-li-po-sarj-edilebilir-pil-lityum-polimer-batarya-p-1165210138 |
+| Konnektör | **JST-PH 2.0 2 pin kablolu dişi konnektör** | **4** | https://www.motorobit.com/jst-ph-20-2-pin-kablolu-disi-konnektor |
+| Anahtar | **KCD1-B1 on/off anahtar** | **4** | https://www.motorobit.com/kcd1-b1-onoff-anahtar |
 
-**Seçim (2026-12-16):** Trendyol'daki üç aday arasından **Micron 103450 2000 mAh** (334,90 TL) seçildi —
-en yüksek kapasite, en düşük fiyat, ucu çıplak kablo olduğu için konnektör uyumsuzluğu riski yok.
-Diğerleri (ULUVORA 650 mAh 25C, Profuse 950 mAh 40C) RC tipi beyaz fişli, kapasiteleri düşük ve
-fiyatları daha yüksek. 650 mAh ≈ 1–1,5 saat, 950 mAh ≈ 2–2,5 saat, 2000 mAh ≈ 3,5–4,5 saat.
-Alınacak konnektör: **JST-PH 2.0 mm 2 pin dişi konnektörlü kablo (pigtail)**, 2–3 adet yedek.
-Örnek doğrulanmış ürün: Motorobit "JST-PH 2.0 2 Pin Kablolu Dişi Konnektör" (kod KBL.JST.01.000008,
-kablo 10 cm, 4,99 TL, stokta). Pil kabloları **tek tek** kesilip lehimlenir, makaronla kapatılır; polarite multimetreyle doğrulanır.
+3 pil (2 node + 1 hub), 4 JST-PH ve 4 KCD1-B1 (1'er yedek) olarak alındı. 50×34×10 mm pil içeri rahat sığar (bölge x 20…70, y 10…44); 2000 mAh, MQ-2 + ESP32-S3 + DHT11'in ~0,3–0,4 A ortalama tüketimine göre tahminen **~3,5–4,5 saat** dayanır.
 
-**Pil BOM (2 node için):** Micron 103450 2000 mAh 3.7 V pil ×2 (veya ×1 yedek) + JST-PH 2.0 2 pin
-dişi pigtail ×3–4 + 2–3 mm ısı büzüşmeli makaron + havya/lehim. TP4056 ayrı modül gerekmez:
-Deneyap Kart 1A v2'nin üzerinde **MCP73831** Li-Po şarj entegresi vardır, 3,7 V pil JST-PH soketine
-takılıyken USB-C kablosuyla şarj edilir (şarj akımı PROG direnciyle belirlenir, şemadaki değeri
-doğrulanamadı; 1 saatlik test için şarj süresi kritik değildir).
-
-- Deneyap Kart 1A v2'deki Li-Po girişi resmî dokümanda **JST-PH 2.0 mm 2 pin** (Pin 1 = VBAT +, Pin 2 = GND −).
-- **X5C 2.0 ile JST-PH 2.0 aynı konnektör değil.** İkisi de 2,0 mm adımlı 2 pin olduğu için fiş
-  çoğu zaman sokete girer, ama gövde/anahtar geometrisi farklı (X5C = Molex 51005 ailesi): kilit
-  sesi yok, tam oturmaz, **ters de takılabilir**. Ters polarite MCP73831'i ve kartı bozabilir.
-- Bu yüzden: pil **JST-PH 2.0 uçlu** alınır, ya da X5C ucu kesilip JST-PH 2.0 dişi pigtail takılır
-  (kablo tek tek kesilir, kırmızı/siyah korunur). Adaptör (PH 2.0 ↔ Molex 51005) de var ama ek
-  eklem demek; sunum için önerilmez.
-- İlk takıştan önce **zorunlu ölçüm** (kart kapalı, pil takılı değil):
-  1. Multimetre süreklilik: soketin hangi pini kartın GND'sine (USB-C gövdesi) bağlı → o pin **−**.
-  2. Pil fişinde DC voltaj: hangi pin **+** (kırmızı prob) → o pin VBAT'a gidecek.
-  3. Kırmızı = VBAT (Pin 1), siyah = GND (Pin 2). Tersse pimler soketten çıkarılıp yer değiştirilir.
-- Seçilen 50×34×10 mm Micron 103450 pil içeri rahat sığar (ör. x 96…169, y 65…100); 2000 mAh,
-  MQ-2 + ESP32-S3 + DHT11'in ~0,3–0,4 A ortalama tüketimine göre tahminen **~3,5–4,5 saat** dayanır.
-  (Pil bölgesi 4×AA yuva alternatifini de kapsayacak kadar geniştir.)
-- **Pil seviyesi yüzdesi (henüz uygulanmadı):** firmware'deki `readBatteryPct()` sabit **%95** döndürüyor.
-  Ölçüm için VBAT (anahtardan sonra) → **100k/100k bölücü** (4,2 V → 2,1 V) + 100 nF → boş bir **ADC1**
-  girişi; veya I²C **fuel gauge** (MAX17048/MAX17043/LC709203F). `analogReadMilliVolts()` ile kalibre
-  edilip Li-Po eğrisine eşlenir (4,2 V %100; ~3,0–3,3 V %0); şarj sırasında değil, pilde okunur.
+- Deneyap Kart 1A v2 Li-Po girişi: **JST-PH 2.0 mm 2 pin** (Pin 1 = VBAT +, Pin 2 = GND −).
+- Bağlantı: pil kırmızı (+) → **KCD1-B1 anahtar** → JST-PH Pin 1 (VBAT); siyah (−) → Pin 2 (GND). Anahtar kapalıyken USB-C takılıysa MCP73831 pili şarj eder; açıkken pil tamamen ayrıdır (USB-C kartı yine çalıştırır, şarj etmez). TP4056 gerekmez; şarj kart üzerindeki **MCP73831**'dedir.
+- İlk takıştan önce polarite multimetreyle doğrulanır: pil fişinde + hangi pin; sokette hangi pin kart GND'sine bağlı. Ters polarite kartı/MCP73831'i bozar.
+- **Pil yüzdesi (Seçenek A — firmware uygulandı; bölücüyü kablola):** VBAT (anahtardan sonra) → **100 kΩ** → **A1 (GPIO5, ADC1_CH4)** → **100 kΩ** → GND; A1–GND arası **100 nF**. 4,2 V → 2,1 V (ADC güvenli aralık), bölücü oranı 1:2. Firmware `readBatteryPct()` 16 örnek ortalar, `analogReadMilliVolts()` × 2 ile VBAT'a çevirir ve Li-Po eğrisine eşler (4,2 V %100; 3,3 V %0). Şarj sırasındaki gerilim yükselmesi nedeniyle ölçüm deşarjdayken anlamlıdır; anahtar kapalıyken A1 ≈ 0 V → %0.
 
 ## Baskı ayarları
 

@@ -11,8 +11,8 @@ Bu klasör, düğüm devresini **sıfırdan kurmak** için gereken her şeyi iç
 | 5 | [`BREADBOARD_LAYOUT.md`](BREADBOARD_LAYOUT.md) | Hangi bileşen hangi deliğe |
 | 6 | [`breadboard/`](breadboard/) | Yerleşim görseli |
 | 7 | [`WIRING_GUIDE.md`](WIRING_GUIDE.md) | **Bağlantı tablosu + montaj sırası + ilk testler** |
-| 8 | [`PRE_POWER_CHECKLIST.md`](PRE_POWER_CHECKLIST.md) | **Güç vermeden önce 35 kontrol** |
-| 8b | [`GUC_KAYNAGI_4AA.md`](GUC_KAYNAGI_4AA.md) | **4×AA (6 V) pil + 1N4007 → USB-C bağlantısı** |
+| 8 | [`PRE_POWER_CHECKLIST.md`](PRE_POWER_CHECKLIST.md) | **Güç vermeden önce 36 kontrol** |
+| 8b | [`GUC_KAYNAGI_LIPO.md`](GUC_KAYNAGI_LIPO.md) | **Li-Po + JST-PH + KCD1-B1 anahtar + MCP73831 şarj + pil ölçümü** |
 | 9 | [`PIN_HARITASI.md`](PIN_HARITASI.md) | GPIO referansı, düzeltilen hatalar |
 | 10 | [`arastirma/`](arastirma/) | Donanım ve firmware araştırma raporları (kaynak) |
 
@@ -32,13 +32,15 @@ Bu klasör, düğüm devresini **sıfırdan kurmak** için gereken her şeyi iç
 
 ```
 MQ-2 (5 V) ──AOUT──▶ 10k:10k ──▶ A0 (GPIO4)
+VBAT (anahtar sonrası) ──100k:100k──▶ A1 (GPIO5)   pil %
 DHT11 (3.3 V) ──DATA──▶ 10k pull-up ──▶ D4 (GPIO42)
 3.3 V ── 330 Ω ── LED ──┐
 3.3 V ── buzzer(+) ─────┴──▶ D1 (GPIO2)   active-LOW
-4×AA (6 V) ── 1N4007 ──▶ USB-C VBUS      (6 V hiçbir pine doğrudan girmez)
+Li-Po 3.7 V ── KCD1-B1 ──▶ JST-PH Pin 1 VBAT   (siyah − ──▶ Pin 2 GND)
+USB-C ──▶ MCP73831 şarj                         (6 V hiçbir pine doğrudan girmez)
 ```
 
-**Malzeme:** Deneyap Kart 1A v2 · MQ-2 modülü · DHT11 · 3×10 kΩ · 1×330 Ω · 100 nF · kırmızı LED · aktif buzzer · breadboard · ~22 jumper · **6× WAGO 221-415** (güç dağıtımı)
+**Malzeme:** Deneyap Kart 1A v2 · MQ-2 modülü · DHT11 · 3×10 kΩ · 1×330 Ω · 2×100 kΩ (pil bölücü) · 2×100 nF · kırmızı LED · aktif buzzer · breadboard · ~22 jumper · **6× WAGO 221-415** · **3× Micron 103450 2000 mAh Li-Po** · **4× JST-PH 2.0 dişi konnektör** · **4× KCD1-B1 anahtar**
 
 ## Görselleri yeniden üretmek
 
