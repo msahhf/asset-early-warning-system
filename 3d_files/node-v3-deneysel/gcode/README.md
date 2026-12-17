@@ -1,6 +1,6 @@
 # G-code — Prusa MK4 (DENEYSEL varyant)
 
-DENEYSEL varyant (anahtar y=18) STL'lerinden, **Prusa MK4 (0,4 mm nozul)** profili ile OrcaSlicer 2.5.4 CLI (`--slice --export-statistics`) kullanılarak üretilmiştir.
+DENEYSEL varyant (USB-C kanalı y=88, anahtar y=32) STL'lerinden, **Prusa MK4 (0,4 mm nozul)** profili ile OrcaSlicer 2.5.4 CLI (`--slice --export-statistics`) kullanılarak üretilmiştir.
 
 | Dosya | Parça | Süre | Filament |
 |---|---|---|---|

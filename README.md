@@ -52,7 +52,7 @@ flowchart LR
 | MQ-2 smoke sensor | Analog smoke reading at A0 |
 | DHT11 sensor | Temperature and humidity at D4 |
 | Red LED + active buzzer | Alarm output on D1, direct active-LOW drive (MOSFET removed) |
-| 18650 or equivalent cell | Node power; real battery measurement is not implemented yet |
+| Li-Po 103450 2000 mAh + KCD1-B1 switch | Node power (3.7 V Li-Po via JST-PH 2.0 to VBAT/GND; KCD1-B1 rocker switches the battery + line; MCP73831 charges from USB-C). Never connect 6 V / 4×AA directly to board pins. |
 | PC | Runs the Node.js backend and bridge; MongoDB is required, Redis is optional |
 
 See [`docs/ASSET_2.0_PINOUT.md`](docs/ASSET_2.0_PINOUT.md) and [`docs/ASSET_2.0_PINOUT_V2.md`](docs/ASSET_2.0_PINOUT_V2.md) for pin assignments and wiring notes. Firmware changes require hardware testing; the firmware is maintained separately from routine software changes.
@@ -143,12 +143,14 @@ Never place real keys or credentials in source files, documentation, URLs, or pu
 3. **Notifications:** Email, SMS, and voice-call notifications are not implemented.
 4. **MQ-2 calibration:** Smoke thresholds require field calibration under real outdoor conditions.
 5. **Alarm load:** The LED and buzzer are driven directly from `D1` (~25 mA). The IRF5210 was removed because it did not fully switch at a 3.3 V gate drive.
-6. **3D enclosure fit:** The Node v1 CAD includes clearly marked assumptions for unverified sensor, buzzer, and breadboard variants; check them against the actual hardware before the second print.
+6. **3D enclosure fit:** Current print design is `3d_files/node-v3-sade/` (186×126×62 mm, 3 front openings, plain lid with debossed team name, USB-C dock, KCD1-B1 switch cut and Li-Po/switch layout documented there). `3d_files/node-v3-deneysel/` keeps the switch at the sade position and shifts the Deneyap USB-C dock from y=63 to y=88 with a 16×11 mm cable opening. Check the physical sensor/buzzer/breadboard variants before printing.
 
 ## 3D files
 
-- `3d_files/node-v1/` contains the parametric Node #1/Node #2 enclosure source, base/lid STL, assembly STEP, renders, and fit/print notes. It targets Deneyap Kart 1A v1 and must be checked against the exact sensor/buzzer/breadboard variants before printing.
-- Superseded v1/v2 models are retained under `3d_files/archive/`; no Hub enclosure is part of the current Node enclosure design.
+- **Current design:** `3d_files/node-v3-sade/` — 186×126×62 mm two-part shell (3 mm walls, 4× M3 lid screws, R6 corners); three front openings (MQ-2 Ø24, DHT11 Ø8, buzzer Ø10); plain lid with debossed **“Boli Bolingoli Mbombo”**; Deneyap Kart 1A v2 USB-C dock with guide keys; KCD1-B1 rocker switch cut (19.2×13 mm, y=32, z=22) on the x=0 wall; Li-Po zone and wiring documented in its README (Micron 103450 2000 mAh, JST-PH 2.0; red + → switch → VBAT Pin 1, black − → GND Pin 2). Ready G-code for Prusa MK4 (PETG 245/85 °C and PLA 220/60 °C) is under `gcode/`.
+- **Experimental variant:** `3d_files/node-v3-deneysel/` — same as sade except the USB-C dock/opening is moved **y=63 → y=88** (+25 mm, away from the unchanged y=32 switch) with a 16×11 mm cable opening; card/clearance tolerances are documented there. It also includes its own Prusa MK4 PETG/PLA G-code.
+- `3d_files/node-v1/` is the historical v1 design; superseded models are retained under `3d_files/archive/`. No Hub enclosure is part of the current Node enclosure design.
+- Battery & switch details: see [`3d_files/node-v3-sade/README.md`](3d_files/node-v3-sade/README.md) (battery comparison/BOM, JST-PH polarity check, MCP73831 charging, KCD1-B1 cut/wiring) and [`3d_files/node-v3-deneysel/README.md`](3d_files/node-v3-deneysel/README.md).
 
 ## Repository structure
 

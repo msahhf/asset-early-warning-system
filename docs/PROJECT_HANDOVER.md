@@ -143,7 +143,8 @@ The system consists of five layers:
 ```text
 assetaydem/   (this repository root)
 ├── 3d_files/
-│   ├── node-v3-sade/                # GÜNCEL baskı tasarımı: içi boş kutu + kapak (186×126×62 mm)
+│   ├── node-v3-sade/                # GÜNCEL baskı tasarımı: içi boş kutu + kapak (186×126×62 mm), pil + KCD1 anahtar
+│   ├── node-v3-deneysel/            # DENEYSEL: anahtar y=32'de sabit, USB-C kanalı y=63→88 (kart + toleranslar)
 │   ├── node-v1/                     # Tarihsel iç yapılı kutu tasarımı (.scad / .stl / .step)
 │   ├── asset-aydem-v2/              # Arşiv işaretçisi
 │   └── archive/                     # Eski v1/v2 tasarımları
@@ -282,6 +283,48 @@ volatile int smokeThresholdLocal = 1500;
   - Sensor nodes are **not** connected to a USB port while operating on batteries in the field.
   - Nodes only broadcast one-way over BLE; there is no GATT connection or feedback channel from the Hub to a node.
   - **Result:** While battery-powered, a node **CANNOT** receive threshold changes made in the backend or dashboard over the air. It uses its local startup threshold of `1500` to control its alarm (buzzer/LED). The backend makes consensus decisions using the database threshold, which is also `1500` — so both sides now agree at boot.
+
+### 4.6. Enclosure, Battery and Power Switch (final v3 design, 16–17.12.2026)
+
+**Enclosure geometry (`3d_files/node-v3-sade/`):**
+* Outer **186 × 126 × 62 mm**, inner 180 × 120 × 56 mm, wall/floor/lid 3 mm, R6 corners, 4× M3 lid screws.
+* Front face (y=0) has **only three circular openings** at z=22: MQ-2 Ø24 (x=112), DHT11 Ø8 (x=133), buzzer Ø10 (x=147), 5 mm gaps. Lid has **no sensor/vent holes** — only 4 M3 holes and debossed **“Boli Bolingoli Mbombo”** (0.4 mm deep).
+* USB-C dock with guide keys on the x=0 wall at **y=63 (sade)**; KCD1-B1 rocker switch cut **19.2 × 13 mm** on the same wall at **y=32, z=22**.
+* **Experimental variant (`3d_files/node-v3-deneysel/`):** switch stays at the sade position (y=32); the USB-C dock/opening is moved **y=63 → y=88** (+25 mm away from the switch; ~33 mm edge clearance vs ~8 mm) and the cable opening is enlarged **14×10 → 16×11 mm**. Card footprint at y=88 is 75.3…100.7 mm: 0.6 mm clearance per side in the 26.6 mm channel, 13.3 mm to the rear corner boss, 22.3 mm to the rear inner wall — fits inside the box and remains insertable from above (verified analytically; base STL watertight/single body).
+* Print settings: PETG preferred, 0.4 mm nozzle, 0.20 mm layer, 3 perimeters, 4 top/bottom layers, 15–20 % infill, no supports, 245 °C / 85 °C. Ready G-code for **Prusa MK4** (PETG 245/85 °C and PLA 220/60 °C) is in each folder's `gcode/` subfolder; Prusa profiles emit 35 °C bed by default and exported G-code was patched to 85/60 °C.
+
+**Battery and charging:**
+* Selected battery: **Micron 103450 2000 mAh 3.7 V Li-Po** (50 × 34 × 10 mm), placed in the documented zone **x 20…70, y 10…44**; it does not overlap the Deneyap board, USB dock, switch body (switch is above battery level, z≈15.5…28.5) or other recommended parts.
+* Connector: **JST-PH 2.0 mm 2-pin female pigtail** soldered to the battery leads; **Pin 1 = VBAT (+), Pin 2 = GND (−)**. X5C 2.0 (Molex 51005) is **not** the same connector (can fit reversed) — verify polarity with a multimeter before first connection.
+* Charging uses the Deneyap Kart 1A v2 **MCP73831** on-board charger via USB-C (3.7 V Li-Po plugged into the JST-PH socket). No external TP4056 is needed.
+* **Power safety:** 6 V / 4×AA must **never** be connected directly to any Deneyap pin. Valid power inputs are **USB-C** and the on-board **Li-Po connector (3.3–5.5 V)** only.
+
+**Power switch (KCD1-B1 / KCD1-101 rocker):**
+* SPST rocker, panel cut 19.2 × 13 mm on the x=0 wall at center y=32, z=22; body extends ~20 mm inside, above the battery level.
+* Wiring: battery **red (+) → switch → JST-PH Pin 1 (VBAT)**; battery **black (−) → JST-PH Pin 2 (GND)**.
+* Switch ON (closed): USB-C present charges the battery via MCP73831. Switch OFF (open): battery is completely disconnected; USB-C still powers the board but does not charge the battery.
+
+**Battery percentage measurement status:**
+* Firmware `readBatteryPct()` still returns a fixed **95 %** (both node sketches); there is no voltage-divider circuit wired yet.
+* Recommended implementation: either a resistor divider from battery + (after the switch) to a free **ADC1** input (e.g. 100 kΩ / 100 kΩ, 4.2 V → 2.1 V, plus 100 nF at the ADC pin; or 10 kΩ / 10 kΩ), calibrated with `analogReadMilliVolts()`/ADC attenuation and mapped with a Li-Po curve (≈4.2 V = 100 %, 3.0–3.3 V = 0 %, approximate 4.0→80 %, 3.85→60 %, 3.75→40 %, 3.65→20 %); or an I²C fuel gauge (MAX17048/MAX17043, LC709203F) for a ready-made % estimate. Read on battery discharge (not while charging) and average samples.
+
+
+### 4.6. Current Enclosure (Node v3) — Battery, Power Switch and USB-C
+
+The current printable design is `3d_files/node-v3-sade/` (a simpler sibling `3d_files/node-v3-deneysel/` is described below).
+
+* **Dimensions:** outer **186 × 126 × 62 mm**; interior 180 × 120 × 56 mm; wall/floor/lid 3 mm; R6 corners; 4× M3 self-tapping lid screws (pilot Ø2.6 × 12 mm, lid clearance Ø3.3 mm + Ø6.6 cbore).
+* **Front face (y=0):** only three side-by-side circular openings at z=22 with 5 mm edge gaps: **MQ-2 Ø24 at x=112**, **DHT11 Ø8 at x=133**, **buzzer Ø10 at x=147**.
+* **Lid:** plain — no sensor/vent/LED openings; only 4 M3 holes and debossed team name **“Boli Bolingoli Mbombo”** (0.4 mm deep, 2 layers at 0.20 mm).
+* **USB-C dock:** x=0 wall, open-top 26.6 mm slot + two guide keys (0.2 mm clearance) that engage the notches at the USB end of the Deneyap Kart 1A v2 PCB; wall/connector opening **14×10 mm** in the sade version. The card sits horizontally, pins up, PCB on the floor at z=3.
+* **Power input (HARD RULE):** never connect 6 V / 4×AA directly to any Deneyap pin. Valid power inputs are **USB-C** and the **Li-Po connector (3.3–5.5 V)** only.
+* **Battery:** **Micron 103450 2000 mAh 3.7 V Li-Po** (50 × 34 × 10 mm). Recommended bay in the enclosure: **x 20…70, y 10…44** (no overlap with the board, breadboard, switch body or screw bosses). Connector: **JST-PH 2.0 mm 2-pin** — **Pin 1 = VBAT (+), Pin 2 = GND (−)**; use a JST-PH 2.0 pigtail (X5C/Molex 51005 is NOT the same connector — can fit reversed/loose; measure continuity and pack polarity before first plug-in). Charging is done by the **MCP73831** on the Deneyap board from USB-C; no separate TP4056 module is required.
+* **Power switch:** **KCD1-B1 (or KCD1-101) SPST rocker**, panel cut **19.2 × 13 mm** on the x=0 wall, center **y=32, z=22**; body extends ~20 mm inside above the battery level (z ≈ 3–13), so no collision. Wiring: **battery red (+) → switch → JST-PH Pin 1 (VBAT)**; **battery black (−) → JST-PH Pin 2 (GND)** directly.
+  * Switch **ON/closed** + USB-C plugged: board runs and MCP73831 charges the battery.
+  * Switch **OFF/open**: battery is completely disconnected; USB-C still powers the board without charging the battery.
+* **Printing:** PETG, 0.4 mm nozzle, 0.20 mm layer, 3 perimeters, 4 top/bottom layers, 15–20% infill, no supports, 245 °C nozzle / 85 °C bed, 100% scale (PLA alternative 220 °C / 60 °C exists in `gcode/`, but PETG is preferred near the MQ-2 heater / for heat resistance). Ready Prusa MK4 G-code for base and lid is in each folder's `gcode/` directory (base ≈5 h 14 min / ~163 g PETG; lid ≈1 h 47 min / ~55 g PETG).
+* **Experimental variant (`node-v3-deneysel/`):** the switch stays at the sade position (**y=32**); the whole Deneyap USB-C dock/opening moves **y=63 → y=88** (+25 mm toward the rear wall). The USB-C wall opening is enlarged to **16×11 mm** for cable-plug tolerance. Verified fit: card occupies y 75.3…100.7, slot 74.7…101.3 (0.6 mm clearance per side); 33.1 mm from switch cut to slot; 13.3 mm from card to rear screw boss; 22.3 mm to rear inner wall. The variant has its own STL, renders, layout SVG/PNG and PETG/PLA G-code.
+* **Battery percentage status:** the firmware `readBatteryPct()` in both node sketches still returns a fixed **95**; no battery-sense divider is populated yet. See Priority 2 in Section 11 for the planned measurement circuit.
 
 ---
 
@@ -488,7 +531,12 @@ curl http://localhost:5000/api/health
 | **Tactical NOC Dashboard** | **Complete** | `backend/public/admin.html` | CARTO vector map, Chart.js, and live socket indicators are operational. |
 | **Public Portal and Authentication** | **Complete** | `backend/public/index.html` | Glassmorphism UI, onboarding cards, and JWT auth forms are ready. |
 | **Cloudflare Tunnel Integration** | **Complete** | Cloudflare Tunnel configuration file (`config.yml`) | Live at `<panel-subdomain>.<your-domain>.com` and `<api-subdomain>.<your-domain>.com` (real addresses replaced with generic examples). |
-| **Threshold Sync to Battery-Powered Nodes** | **Incomplete** | `iot/asset_node_ble/asset_node_ble.ino` | A node cannot receive backend thresholds wirelessly while disconnected from USB (it remains at the default 1000). |
+| **Node v3 enclosure (sade + deneysel)** | **Complete** | `3d_files/node-v3-sade/`, `3d_files/node-v3-deneysel/` | 186×126×62 mm, 3 front openings, plain lid + debossed team name, USB-C dock, KCD1-B1 cut, Li-Po zone; STL + Prusa MK4 PETG/PLA G-code. |
+| **Pil + güç anahtarı (KCD1-B1)** | **Complete (donanım); ölçüm eksik** | `3d_files/node-v3-sade/README.md` | Micron 103450 2000 mAh Li-Po, JST-PH 2.0, MCP73831 USB-C şarj, red (+) → anahtar → VBAT Pin 1, black (−) → GND Pin 2. `readBatteryPct()` sabit 95 % döndürüyor. |
+| **Battery percentage measurement** | **Incomplete** | `iot/asset_node_ble/asset_node_ble.ino` | `readBatteryPct()` fixed at 95; divider/fuel-gauge implementation and Li-Po curve calibration remain. |
+| **Node v3 Enclosure + Li-Po + KCD1-B1 Switch** | **Complete (CAD/G-code)** | `3d_files/node-v3-sade/`, `3d_files/node-v3-deneysel/` | 186×126×62 mm; Micron 103450 2000 mAh; JST-PH 2.0; KCD1-B1 switch cut at y=32; deneysel USB-C y=88; PETG/PLA Prusa MK4 G-code included. |
+| **Battery Percentage Measurement** | **Incomplete** | `iot/asset_node_ble/asset_node_ble.ino`, `iot/asset_node2_ble/` | `readBatteryPct()` returns fixed 95; planned divider or I²C fuel gauge (see Section 11, Priority 2). |
+| **Threshold Sync to Battery-Powered Nodes** | **Incomplete** | `iot/asset_node_ble/asset_node_ble.ino` | A node cannot receive backend thresholds wirelessly while disconnected from USB (it remains at the default 1500). |
 | **Physical Drone (UAV) Integration**| **Cancelled** | `backend/public/admin.html:978` | The physical drone was removed; only a visual animation remains in the dashboard. |
 | **FCM Push Notifications** | **Incomplete** | `backend/src/services/notificationService.js` | Infrastructure exists but remains inactive until a Firebase service key is configured. |
 | **Email and SMS Notifications** | **Not started** | `backend/src/services/notificationService.js` | Nodemailer or SMS integration has not been implemented. |
@@ -526,8 +574,10 @@ curl http://localhost:5000/api/health
 * `remotes/origin/main` (remote GitHub branch)
 
 ### 10.2. Recent Commits
-* `5acf30a (HEAD -> main, origin/main)`: *feat(3d): PLA g-code varyantı + PLA ısı uyarısı* (2026-12-16)
+* `6ca6c18`: *feat(3d): DENEYSEL varyant (ilk sürüm — anahtar y=18)* (2026-12-16)
+* `27e6126`, `aaab5ec`, `5acf30a`: *docs(3d): hacim/handover/README düzeltmeleri + PLA g-code varyantı* (2026-12-16)
 * `1d2f4fc`: *feat(3d): Prusa MK4 PETG g-code export + iç yerleşim görseli* (2026-12-16)
+* Sonraki commit: *DENEYSEL v2 — anahtar sade konumu (y=32), USB-C kanalı y=63→88, kablo açıklığı 16×11; pil/anahtar repo dokümanları* (2026-12-17)
 * `5679207`: *feat(3d): KCD1-B1 güç anahtarı açıklığı + Prusa MK4 dilimleme süreleri* (2026-12-16)
 * `c9b82fa`, `1089d0b`: *node v3 sade kutu (ön yüzde 3 açıklık + takım adı) ve web/tünel sağlamlaştırma* (2026-12-16)
 * (önceki v1 nesli: `5b68058` ve öncesi — tarihsel)
@@ -544,7 +594,9 @@ v2 akışı (`bridge/`, `fusionEngine.js`, `ThresholdConfig.js`, `admin.html`, `
 * **Solution:** The Hub should periodically broadcast the backend threshold in BLE advertising data (or use ESP-NOW / a BLE GATT connection), and nodes should wake up and save the threshold to persistent NVS storage.
 
 ### Priority 2: Actual Battery Voltage Measurement
-* Update `readBatteryPct()` in `asset_node_ble.ino` to read the actual Li-ion voltage curve (3.0 V = 0%, 4.2 V = 100%) from a 10k:10k voltage divider connected to the Deneyap Kart's `A1` analog pin.
+* Update `readBatteryPct()` in both node sketches (`asset_node_ble.ino`, `asset_node2_ble.ino`) to read the real battery voltage instead of returning fixed 95 %.
+* Add a resistor divider from battery + (after the KCD1-B1 switch) to a free ADC1 input (e.g. 100k:100k or 10k:10k; keep the ADC node ≤ 3.3 V at 4.2 V battery, add 100 nF to the ADC pin), or use an I²C fuel gauge (MAX17048/MAX17043 or LC709203F).
+* Calibrate with `analogReadMilliVolts()` and map with a Li-Po discharge curve (4.2 V = 100 %, ~3.7 V ≈ 30–50 %, 3.0–3.3 V = 0 %); sample on battery discharge, not while charging.
 
 ### Priority 3: Field Testing and Sensor Calibration
 * Determine the MQ-2's baseline clean-air ADC reading in the workshop; adjust `ThresholdConfig.smokeThreshold` for sunlight and wind conditions.

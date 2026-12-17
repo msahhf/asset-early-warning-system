@@ -4,6 +4,8 @@
 Taban içi boş; içeride **yalnızca 4 köşe vida kulesi** ve **kılavuz tırnaklı USB-C kanalı** var. Parçaları kullanıcı kendi yapıştırır.
 
 Tasarım `node-v1/` sürümünün sadeleştirilmiş, küçültülmüş ve vidalı hâlidir; `node-v1/` tarihsel referans olarak kalır.
+
+**Deneysel varyant (`../node-v3-deneysel/`):** anahtar bu sade sürümdeki yerinde (y=32) kalır; yalnızca USB-C kanalı/açıklığı y=63 → y=88'e (+25 mm) ötelenir ve duvar açıklığı 16×11 mm yapılır. Kart sığma/tolerans hesapları ve ayrı G-code o klasördedir.
 Görsel dil, q-hub referansındaki **minimalist, büyük düz yüzeyli, az sayıda temiz yuvarlak açıklıklı** çizgiden hafifçe esinlenir; teknik test cihazı görünümünden uzaklaştırılmıştır.
 
 ## Sade tasarım vurguları (baskı süresini artırmaz)
@@ -152,6 +154,10 @@ doğrulanamadı; 1 saatlik test için şarj süresi kritik değildir).
 - Seçilen 50×34×10 mm Micron 103450 pil içeri rahat sığar (ör. x 96…169, y 65…100); 2000 mAh,
   MQ-2 + ESP32-S3 + DHT11'in ~0,3–0,4 A ortalama tüketimine göre tahminen **~3,5–4,5 saat** dayanır.
   (Pil bölgesi 4×AA yuva alternatifini de kapsayacak kadar geniştir.)
+- **Pil seviyesi yüzdesi (henüz uygulanmadı):** firmware'deki `readBatteryPct()` sabit **%95** döndürüyor.
+  Ölçüm için VBAT (anahtardan sonra) → **100k/100k bölücü** (4,2 V → 2,1 V) + 100 nF → boş bir **ADC1**
+  girişi; veya I²C **fuel gauge** (MAX17048/MAX17043/LC709203F). `analogReadMilliVolts()` ile kalibre
+  edilip Li-Po eğrisine eşlenir (4,2 V %100; ~3,0–3,3 V %0); şarj sırasında değil, pilde okunur.
 
 ## Baskı ayarları
 
