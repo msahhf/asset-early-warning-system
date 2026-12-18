@@ -11,13 +11,13 @@
 //   • Kapak üstünde 0,4 mm gömme "Boli Bolingoli Mbombo" yazısı
 //   • Ön duvarda yalnızca üç açıklık, yan yana hafif aralıklarla (aynı hizada):
 //       1) MQ-2 sensör başı Ø24 (sensör başı dışarı çıkabilir)
-//       2) DHT11 + buzzer için tek dikdörtgen havalandırma ızgarası
-//          (30×5 mm dış zarf, 3×2 mm dikey bar, 4 slot)
+//       2) DHT11 + buzzer için tek büyük dikdörtgen havalandırma ızgarası
+//          (32×22 mm, 3 adet 2 mm dikey bar)
 //   • Kapakta sensör/havalandırma deliği YOK (yalnızca 4 M3 vida deliği)
 //
 // Delikler:
-//   • Ön duvar (y=0): MQ-2 Ø24 (x=112) + DHT11/buzzer için tek ızgara
-//     (x=126…156, z=19,5…24,5; 4 slot, 3 dikey bar); merkez z=22
+//   • Ön duvar (y=0): MQ-2 Ø24 (x=112) + DHT11/buzzer için tek büyük
+//     dikdörtgen ızgara (x=128…160, z=13…35; 3 dikey bar)
 //   • Micro-B duvar açıklığı (16 × 11, DENEYSEL kablo payı) + üstten açık 26,6 mm kanal (y=38)
 //     + Deneyap Kart 1A V1'nin USB ucundaki iki yan oyuğa oturan kılavuz tırnaklar
 //   • Güç anahtarı KCD1-B1 (19,2 × 13 mm) x=0 duvarında, y=88, z=12 (Micro-B seviyesine indirildi)
@@ -114,17 +114,13 @@ key_h        = 11.5;   // z=3..14.5; kart PCB üstüne kadar iner, pinler yukar�
 //   3× WAGO klemens: x 83..143  y 98..128 (arka servis payı ~9 mm)
 // Ön yüzdeki üç açıklık yan yana ve aynı z hizasında; kenar aralıkları 5 mm:
 //   MQ-2  Ø24, x 100..124 (merkez 112)
-//   DHT11 + buzzer ızgarası: x 126..156, z 19,5..24,5
-//   (4 slot, 3×2 mm dikey bar; DHT11 x=133 ve buzzer x=147 arkada)
+//   DHT11 + buzzer ızgarası: x 128..160, z 13..35
+//   (3×2 mm dikey bar; DHT11 x=133 ve buzzer x=147 arkada)
 
 // ── Ön yüz açıklıkları ──────────────────────────────────────────────────────
 front_z       = 22;    // üç açıklığın ortak merkez yüksekliği
 mq2_front_x   = 112;
 mq2_front_d   = 24;    // MQ-2 sensör başı geçiş açıklığı (baş Ø~19,5)
-// DHT11 + buzzer için tek dikdörtgen ızgara: 30×5 mm dış zarf,
-// 3 adet 2 mm dikey bar, 4 adet yuvarlak uçlu slot.
-front_slots   = [[128,4],[136,8],[146,8],[154,4]]; // [merkez_x, slot_genişliği]
-front_slot_h  = 6;
 logo_text     = "Boli Bolingoli Mbombo";
 logo_size     = 8.0;
 logo_depth    = 0.4;   // 0,20 mm katmanda 2 katman
@@ -144,14 +140,6 @@ module slot_x(length, width, height) {
         translate([-(length-width)/2,0,0]) cylinder(d=width,h=height);
         translate([ (length-width)/2,0,0]) cylinder(d=width,h=height);
     }
-}
-
-// Ön duvarda (y=0) x-z düzleminde yuvarlak uçlu dikdörtgen açıklık.
-module front_slot(cx, w, h, r=1.5) {
-    translate([cx, wall + 1, front_z])
-        rotate([90,0,0])
-            linear_extrude(height=wall + 2)
-                offset(r=r) offset(delta=-r) square([w, h], center=true);
 }
 
 module boss_positions() {
@@ -195,6 +183,13 @@ module usb_dock() {
 module board_supports() {
     translate([3,24.5,10.9]) cube([5,3.8,2]);
     translate([3,47.7,10.9]) cube([5,3.8,2]);
+}
+
+// Izgara barları: büyük dikdörtgen kesiminden sonra base'e geri eklenir.
+// 3 adet 2 mm dikey bar; açıklıklar 6,5 mm; üst/alt duvara 1 mm gömülür.
+module front_grille_bars() {
+    for (x=[134.5, 143.0, 151.5])
+        translate([x, 0, 12]) cube([2, wall, 24]);
 }
 
 // ── Taban ───────────────────────────────────────────────────────────────────
@@ -243,11 +238,10 @@ module base() {
         // MQ-2 sensör başı — Ø24
         translate([mq2_front_x, wall + 1, front_z])
             rotate([90,0,0]) cylinder(d=mq2_front_d, h=wall + 2);
-        // DHT11 + buzzer havalandırma ızgarası — tek büyük dikdörtgen çerçeve
-        // (1 mm derinlik) + 4 slot / 3 dikey bar; "mapushane kapısı" görünümü.
-        translate([126, -0.1, 19])
-            cube([30, 1.1, 6]);
-        for (s=front_slots) front_slot(s[0], s[1], front_slot_h);
+        // DHT11 + buzzer havalandırma ızgarası — tek büyük dikdörtgen açıklık
+        // 32×22 mm, içinde 3 dikey bar (mapushane kapısı görünümü).
+        translate([128, -1, 13])
+            cube([32, wall + 2, 22]);
 
         // Dış çevre V gölge kanalı — 0,2 mm katman basamaklarıyla 45° profil
         // (her katmanda en fazla 0,2 mm içeri girinti → desteksiz, takılma yok)
@@ -264,6 +258,7 @@ module base() {
                 }
         }
     }
+    front_grille_bars();
 }
 
 // ── Kapak ───────────────────────────────────────────────────────────────────

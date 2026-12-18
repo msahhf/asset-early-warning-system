@@ -4,9 +4,9 @@ V1 Micro-B kutusunun yeni STL’lerinden, **Prusa MK4 (0,4 mm nozul)** profiliyl
 
 | Dosya | Parça | Süre | Filament |
 |---|---|---:|---:|
-| `node_v3_base_prusa-mk4_02mm_petg.gcode` | Taban (186×140×59) | **5 sa 39 dk 05 sn** | 174,7 g PETG |
+| `node_v3_base_prusa-mk4_02mm_petg.gcode` | Taban (186×140×59) | **5 sa 40 dk 37 sn** | 173,5 g PETG |
 | `node_v3_lid_prusa-mk4_02mm_petg.gcode` | Kapak (186×140×3) | **2 sa 00 dk 32 sn** | 61,5 g PETG |
-| `node_v3_base_prusa-mk4_02mm_pla.gcode` | Taban | **5 sa 17 dk 57 sn** | 176,0 g PLA |
+| `node_v3_base_prusa-mk4_02mm_pla.gcode` | Taban | **5 sa 19 dk 47 sn** | 174,7 g PLA |
 | `node_v3_lid_prusa-mk4_02mm_pla.gcode` | Kapak | **1 sa 53 dk 59 sn** | 62,0 g PLA |
 
 Yanında `.statistics.json` dosyaları Orca’nın katman/özellik dökümleridir.
@@ -25,7 +25,7 @@ Yanında `.statistics.json` dosyaları Orca’nın katman/özellik dökümleridi
 1. `node_v3_base` ×2 — taban: dış tabanı yatağa, içi yukarı.
 2. `node_v3_lid` ×2 — kapak: düz yüzü yatağa, yazı yukarı.
 
-Toplam: **PETG ≈15 sa 19 dk / 472,5 g**; **PLA ≈14 sa 24 dk / 475,9 g**.
+Toplam: **PETG ≈15 sa 22 dk / 470,0 g**; **PLA ≈14 sa 28 dk / 473,4 g**.
 
 ## Yeniden üretme
 

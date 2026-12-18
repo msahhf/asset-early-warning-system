@@ -4,7 +4,7 @@ Deneyap Kart 1A **V1 (Micro-B / ESP32-WROVER-E)** için güncellenmiş deneysel 
 
 ## Sade tasarım vurguları
 
-- **Ön yüzde iki açıklık:** MQ-2 Ø24 + DHT11/buzzer için tek dikdörtgen havalandırma ızgarası (30×6 mm, 4 slot / 3 dikey bar, 1 mm dış çerçeve).
+- **Ön yüzde iki açıklık:** MQ-2 Ø24 + DHT11/buzzer için tek dikdörtgen havalandırma ızgarası (32×22 mm tek büyük dikdörtgen, 3 adet 2 mm dikey bar).
 - **Kapakta sensör/havalandırma deliği yok:** yalnızca 4 M3 vida deliği ve gömme **“Boli Bolingoli Mbombo”** yazısı.
 - **Micro-B dock:** V1 kartının USB ucundaki oyuklara oturan kılavuz tırnaklar; dış duvarda **18×13×1,5 mm** çevre cebi (duvar 1,5 mm’ye inceltilir), içinde **13×7,5 mm** kablo açıklığı.
 - **Kart yukarıda:** PCB altı **z=12,9**, üstü **z=14,5**; JST fişi için tabana **~4,26 mm** boşluk. Arka post yok; orta alan boş, kart arkası serbest (kullanıcı silikon/destek koyar).
@@ -65,11 +65,11 @@ Micro-B konnektörü z 10,325…13,525’te, 13×7,5 açıklığın içinde kal�
 | Sıra | Öğe | Merkez (x, z) | Açıklık |
 |---|---|---|---|
 | 1 | MQ-2 sensör başı | (112, 22) | **Ø24** (x 100…124) |
-| 2 | DHT11 + buzzer ızgarası | (141, 22) | **30×6 mm** çerçeve (x 126…156, z 19…25), 4 slot / 3×2 mm dikey bar; 1 mm dış çerçeve |
+| 2 | DHT11 + buzzer ızgarası | (144, 24) | **32×22 mm** dikdörtgen (x 128…160, z 13…35), 3 adet 2 mm dikey bar |
 
 - MQ-2 metal gövde Ø19,0±0,2 mm; Ø24 yeterli.
-- DHT11 x=133 (132…140 slotu), buzzer x=147 (142…150 slotu) arkada.
-- Izgara slotları: x 126…130, 132…140, 142…150, 152…156; bar kalınlığı 2 mm.
+- DHT11 x=133 (ilk açıklık), buzzer x=147 (üçüncü açıklık) arkada.
+- Izgara: 4 açıklık / 3 adet 2 mm dikey bar; bar merkezleri x=135,5 / 144 / 152,5; açıklık genişliği 6,5 mm.
 - **Kapakta sensör/havalandırma deliği yoktur.**
 
 ## Güç anahtarı (KCD1-B1, x=0 duvarı)
@@ -118,12 +118,12 @@ Micro-B konnektörü z 10,325…13,525’te, 13×7,5 açıklığın içinde kal�
 
 | Malzeme | Parça | Katman | Süre | Filament |
 |---|---|---:|---:|---:|
-| PETG | Taban | 295 | **5 sa 39 dk 05 sn** | 174,7 g |
+| PETG | Taban | 295 | **5 sa 40 dk 37 sn** | 173,5 g |
 | PETG | Kapak | 15 | **2 sa 00 dk 32 sn** | 61,5 g |
-| PLA | Taban | 295 | **5 sa 17 dk 57 sn** | 176,0 g |
+| PLA | Taban | 295 | **5 sa 19 dk 47 sn** | 174,7 g |
 | PLA | Kapak | 15 | **1 sa 53 dk 59 sn** | 62,0 g |
 
-- 2 takım: **PETG ≈15 sa 19 dk / 472,5 g**; **PLA ≈14 sa 24 dk / 475,9 g**.
+- 2 takım: **PETG ≈15 sa 22 dk / 470,0 g**; **PLA ≈14 sa 28 dk / 473,4 g**.
 - G-code: 0,20 mm, 3 duvar, 4 üst/alt, %15 grid, **destek yok**, **5 mm brim**, PETG 245/85 °C, PLA 220/60 °C; PLA `filament_density=1.24`, ağırlık metadata’sı JSON ile tutarlı.
 - MK4 yatağı 250×210 mm; 186×140 parça tek tek sığar (iki taban yan yana 140+140=280 > 210).
 
@@ -131,7 +131,7 @@ Micro-B konnektörü z 10,325…13,525’te, 13×7,5 açıklığın içinde kal�
 
 | Mesh | Sınır kutusu (mm) | Hacim | Durum |
 |---|---|---|---|
-| `node_v3_base.stl` | 186 × 140 × 59 (z 0…59) | **191,968 cm³** | watertight, tek gövde |
+| `node_v3_base.stl` | 186 × 140 × 59 (z 0…59) | **190,704 cm³** | watertight, tek gövde |
 | `node_v3_lid.stl` | 186 × 140 × 3 (z 0…3) | **76,716 cm³** | watertight, tek gövde |
 
 - V1 resmî STL ile FreeCAD kesişim: PCB **0**, Micro-B konnektör **0**, JST konnektör **0**.
