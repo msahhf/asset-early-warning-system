@@ -144,7 +144,7 @@ The system consists of five layers:
 assetaydem/   (this repository root)
 ├── 3d_files/
 │   ├── node-v3-sade/                # GÜNCEL baskı tasarımı: içi boş kutu + kapak (186×126×62 mm), pil + KCD1 anahtar
-│   ├── node-v3-deneysel/            # DENEYSEL v3: USB-C y=32, anahtar y=88 z=12 (16×11 açıklık; kart + toleranslar)
+│   ├── node-v3-deneysel/            # DENEYSEL v3: USB-C y=38, anahtar y=88 z=12 (16×11 açıklık; kart + toleranslar)
 │   ├── node-v1/                     # Tarihsel iç yapılı kutu tasarımı (.scad / .stl / .step)
 │   ├── asset-aydem-v2/              # Arşiv işaretçisi
 │   └── archive/                     # Eski v1/v2 tasarımları
@@ -301,16 +301,16 @@ volatile int smokeThresholdLocal = 1500;
 * Note: `BAT/A8` is GPIO9 (ADC1_CH8) on the 1A v2; this project keeps the external divider on A1 for a known 1:2 ratio. `A5` is GPIO16 (ADC2), not GPIO9.
 
 **Enclosure geometry (`3d_files/node-v3-sade/` — untouched reference):**
-* Outer **186 × 126 × 62 mm**, inner 180 × 120 × 56 mm, wall/floor/lid 3 mm, R6 corners, 4× M3 lid screws. Front face (y=0): MQ-2 Ø24 (x=100…124), DHT11 12×4 mm rounded-end slot (x=127…139), buzzer 10×5 mm rounded-end slot (x=142…152), all at z=22. Lid has no sensor/vent holes — only 4 M3 holes and debossed **“Boli Bolingoli Mbombo”** (0.4 mm deep).
+* Outer **186 × 126 × 62 mm**, inner 180 × 120 × 56 mm, wall/floor/lid 3 mm, R6 corners, 4× M3 lid screws. Front face (y=0): MQ-2 Ø24 (x=100…124), DHT11 Ø8 (x=129…137), buzzer Ø10 (x=142…152), z=22. Lid has no sensor/vent holes — only 4 M3 holes and debossed **“Boli Bolingoli Mbombo”** (0.4 mm deep).
 * Sade side wall (x=0): USB-C dock with guide keys at **y=63** (14×10 mm opening); KCD1-B1 rocker cut **19.2 × 13 mm** at **y=32, z=22**. Battery zone x 20…70, y 10…44. Base STL watertight/single body (179.5 cm³); lid 68.8 cm³.
 
 **Experimental variant v3 (`3d_files/node-v3-deneysel/`):**
-* USB-C dock/opening moved to **y=32** (front); cable opening **16×11 mm**. Card footprint y 19.3…44.7, slot y 18.7…45.3 (0.6 mm clearance per side), 16.3 mm from front inner wall, 3.0 mm from front corner boss; 33.1 mm from switch cut to slot (38.4 mm to wall opening).
+* USB-C dock/opening at **y=38**; card y 25.3…50.7, channel y 24.7…51.3 (0.6 mm/side), 22.3 mm from front inner wall, 3 mm from front-left boss/gusset to USB block. Switch cut-to-channel gap 27.1 mm (32.4 mm to wall opening). Front: MQ-2 Ø24 plus one 30×5 mm rectangular grille (x126…156; 4 slots/3 bars; DHT11 x133, buzzer x147 behind).
 * KCD1-B1 real dimensions: body **19×13 mm**, bezel **21×15 mm**. Stepped seat at **y=88, z=12**: outer through-cut **19.2×13.2 mm** with 1.2 mm wall lip; inner recess **21.5×15.5×1.8 mm** (x=1.2…3.0), bezel rests outside; insert from outside and snap tabs engage inside. Outer cut z=5.4…18.6; inner recess z=4.25…19.75. Switch-to-rear-corner-boss clearance 16.4 mm. Battery zone **x 28…78, y 75…109** (5 mm from switch body x≤23); WAGO x 83…143, y 88…118.
-* **Pins-up card mount:** Deneyap Kart 1A v2 is flipped (components down, pins up). PCB bottom **z=8.9**, PCB top z=10.5, pin tops ≈18.97; keys **7.5 mm** tall reach the PCB top. Front support shelves x 3…8, z 6.9…8.9 at y 18.5…22.3 and 41.7…45.5; rear Ø3 posts at (63.5, 21.0) and (63.5, 42.9) removed; middle is empty. The board is supported only by the front shelves and cantilevers at the rear, with flex risk under handling/impact. USB-C connector z 5.79…9.95 inside the 16×11 wall opening (z 3…14); JST connector lowest point z=3.32 (0.32 mm above floor). Targeted check with the official flipped STL: no board components in shelf/USB-block/floor volumes; keys pass through the PCB notches with 0.2 mm clearance. (Full 1,700+ part boolean timed out at 120 s; component/region checks were used.)
+* **Pins-up card mount:** Deneyap Kart 1A v2 is flipped (components down, pins up). PCB bottom **z=8.9**, PCB top z=10.5, pin tops ≈18.97; keys **7.5 mm** tall reach the PCB top. Front support shelves x 3…8, z 6.9…8.9 at y 24.5…28.3 and 47.7…51.5; keys y=26.5/49.5; rear Ø3 posts at (63.5, 21.0) and (63.5, 42.9) removed; middle is empty. The board is supported only by the front shelves and cantilevers at the rear, with flex risk under handling/impact. USB-C connector z 5.79…9.95 inside the 16×11 wall opening (z 3…14); JST connector lowest point z=3.32 (0.32 mm above floor). Targeted check with the official flipped STL: no board components in shelf/USB-block/floor volumes; keys pass through the PCB notches with 0.2 mm clearance. (Full 1,700+ part boolean timed out at 120 s; component/region checks were used.)
 * **Screws:** 4× **M3×12 countersunk hex-socket** self-tapping; Ø8 boss + Ø2.6×12 mm pilot; two 2 mm × 10 mm gussets per corner boss; the +Y rib at (8,8) extends 6 mm for board edge clearance (other ribs 8 mm); lid holes Ø3.3 through + **Ø6.9 mm 90° countersink** (replaces cylindrical Ø6.6×2 counterbore).
-* Base STL watertight/single body (**180,099 cm³**); lid **68,946 cm³**. Renders/layout SVG+PNG updated.
-* Print settings: PETG preferred, 0.4 mm nozzle, 0.20 mm layer, 3 perimeters, 4 top/bottom layers, 15–20 % infill, no supports, 245 °C nozzle / 85 °C bed (PLA alternative 220/60 °C in `gcode/`). Ready Prusa MK4 G-code: base PETG 5 h 18 min 58 s / 163.8 g, PLA 4 h 58 min 36 s / 165.7 g; lid PETG 1 h 47 min / 54.8 g, PLA 1 h 41 min / 55.4 g; two-set totals ≈14 h 12 min / 437.3 g PETG and ≈13 h 19 min / 442.2 g PLA.
+* Base STL watertight/single body (**180,037 cm³**); lid **68,946 cm³**. Renders/layout SVG+PNG updated.
+* Print settings: PETG preferred, 0.4 mm nozzle, 0.20 mm layer, 3 perimeters, 4 top/bottom layers, 15–20 % infill, no supports, 245 °C nozzle / 85 °C bed (PLA alternative 220/60 °C in `gcode/`). Ready Prusa MK4 G-code: base PETG 5 h 19 min 11 s / 163.8 g, PLA 4 h 58 min 49 s / 165.6 g; lid PETG 1 h 47 min / 54.8 g, PLA 1 h 41 min / 55.4 g; two-set totals ≈14 h 12 min 22 s / 437.2 g PETG and ≈13 h 19 min 38 s / 442.0 g PLA.
 * Earlier experimental iterations remain in git: `6ca6c18` (switch y=18) and `251578b` (switch y=32, USB y=88).
 
 ---
@@ -518,7 +518,7 @@ curl http://localhost:5000/api/health
 | **Tactical NOC Dashboard** | **Complete** | `backend/public/admin.html` | CARTO vector map, Chart.js, and live socket indicators are operational. |
 | **Public Portal and Authentication** | **Complete** | `backend/public/index.html` | Glassmorphism UI, onboarding cards, and JWT auth forms are ready. |
 | **Cloudflare Tunnel Integration** | **Complete** | Cloudflare Tunnel configuration file (`config.yml`) | Live at `<panel-subdomain>.<your-domain>.com` and `<api-subdomain>.<your-domain>.com` (real addresses replaced with generic examples). |
-| **Node v3 enclosure (sade + deneysel v3)** | **Complete** | `3d_files/node-v3-sade/`, `3d_files/node-v3-deneysel/` | 186×126×62 mm, 3 front openings, plain lid + debossed team name, USB-C dock, KCD1-B1 cut, Li-Po zone; STL + Prusa MK4 PETG/PLA G-code. Deneysel v3: USB y=32, switch y=88 z=12; pins-up card mount (PCB bottom z=8.9, supports, 7.5 mm keys), 4× M3×12 countersunk + 90° lid countersinks + boss gussets. |
+| **Node v3 enclosure (sade + deneysel v3)** | **Complete** | `3d_files/node-v3-sade/`, `3d_files/node-v3-deneysel/` | 186×126×62 mm, front openings (sade: 3 round; deneysel: MQ-2 Ø24 + 30×5 mm vent grille), plain lid + debossed team name, USB-C dock, KCD1-B1 cut, Li-Po zone; STL + Prusa MK4 PETG/PLA G-code. Deneysel v3: USB y=38, switch y=88 z=12; pins-up card mount (PCB bottom z=8.9, front shelves only, 7.5 mm keys), 4× M3×12 countersunk + 90° lid countersinks + boss gussets. |
 | **Pil sistemi (Li-Po + JST-PH + KCD1-B1)** | **Complete (satın alındı: 3 pil, 4 konnektör, 4 anahtar)** | `README.md`, `3d_files/node-v3-sade/README.md`, `3d_files/node-v3-deneysel/README.md` | Micron 103450 2000 mAh ×3, JST-PH 2.0 ×4, KCD1-B1 ×4; MCP73831 USB-C şarj; red (+) → anahtar → VBAT Pin 1, black (−) → GND Pin 2. 4×AA yok. |
 | **Battery percentage measurement (Option A)** | **Firmware implemented; hardware divider + calibration pending** | `iot/asset_node_ble/asset_node_ble.ino`, `iot/asset_node2_ble/` | `readBatteryPct()` reads A1 via 100k/100k divider (1:2) + 100 nF, averages `analogReadMilliVolts()` and maps 1S Li-Po curve; wire divider and calibrate against multimeter. |
 | **Threshold Sync to Battery-Powered Nodes** | **Incomplete** | `iot/asset_node_ble/asset_node_ble.ino` | A node cannot receive backend thresholds wirelessly while disconnected from USB (it remains at the default 1500). |
@@ -563,7 +563,7 @@ curl http://localhost:5000/api/health
 * `27e6126`, `aaab5ec`, `5acf30a`: *docs(3d): hacim/handover/README düzeltmeleri + PLA g-code varyantı* (2026-12-16)
 * `1d2f4fc`: *feat(3d): Prusa MK4 PETG g-code export + iç yerleşim görseli* (2026-12-16)
 * `251578b`: *feat(3d): DENEYSEL v2 — anahtar y=32, USB-C y=88* (2026-12-17)
-* 2026-12-17 revizyonu: *DENEYSEL v3 (USB y=32, anahtar y=88 z=12), Seçenek A pil ölçümü (A1 bölücü), gerçek Li-Po/JST-PH/KCD1-B1 BOM dokümantasyonu*
+* 2026-12-18 revizyonu: *DENEYSEL v3 (USB y=38, anahtar y=88 z=12), Seçenek A pil ölçümü (A1 bölücü), gerçek Li-Po/JST-PH/KCD1-B1 BOM dokümantasyonu*
 * `5679207`: *feat(3d): KCD1-B1 güç anahtarı açıklığı + Prusa MK4 dilimleme süreleri* (2026-12-16)
 * `c9b82fa`, `1089d0b`: *node v3 sade kutu (ön yüzde 3 açıklık + takım adı) ve web/tünel sağlamlaştırma* (2026-12-16)
 * (önceki v1 nesli: `5b68058` ve öncesi — tarihsel)
