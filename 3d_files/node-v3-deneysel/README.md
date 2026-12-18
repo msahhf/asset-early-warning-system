@@ -103,7 +103,9 @@ duvarın dış köşesinden (x 0…186; z tabandan 0…59):
 
 ### Güç anahtarı (KCD1-B1 — sistemde x4)
 
-- Kesim: **x=0 duvarında, USB kanalının arkasında/sağında** — 19,2 × 13 mm panel açıklığı (**merkez y=88, z=12**; z 5,5…18,5). USB-C kanalı y=32'ye alındığı için anahtar ile kanal arası **33,1 mm** (duvar açıklığı ile 38,4 mm).
+Gerçek KCD1-B1 ölçüleri: gövde **19 × 13 mm**, dış bezel **21 × 15 mm**. Dışarıdan takılır ve yan tırnaklarıyla yerine kilitlenir; bezel dış duvara dayanır.
+
+- Basamaklı kesim: **x=0 duvarında, USB kanalının arkasında/sağında**, merkez **y=88, z=12**. Dıştan **19,2 × 13,2 mm** geçiş kesimi (0,1 mm/yan tolerans), dış duvar dudağında **1,2 mm** kalınlık; içeriden **21,5 × 15,5 mm**, **1,8 mm** derinliğinde (x=1,2…3,0) iç yuva. Bezel dış yüzeyde oturur, anahtar dışarıdan içeri takılır ve tırnakları iç yuvaya geçer. Dış kesim z=5,4…18,6; iç yuva z=4,25…19,75. Anahtar merkezi y=88, z=12. USB-C kanalı y=32'ye alındığı için anahtar ile kanal arası **33,1 mm** (duvar açıklığı ile 38,4 mm).
 - **Alçaltıldı:** kesim alt kenarı tabandan 2,5 mm yukarıda; USB-C açıklığı (z 3…14) seviyesinde durur, "havada" değildir.
 - Bağlantı: pil **kırmızı (+) kablo → anahtar → JST-PH Pin 1 (VBAT)**; siyah (−) doğrudan Pin 2 (GND).
 - Anahtar **kapalı (iletimde)** iken USB-C takılıysa kart şarj eder; **açık** iken pil tamamen ayrıdır (USB-C kartı yine çalıştırır ama şarj etmez).
@@ -158,15 +160,15 @@ Profil: `Prusa MK4 0.4 nozzle` + `0.20mm Standard @MK4` + `Generic PETG @Prusa M
 
 | Malzeme | Parça | Katman | Süre | Filament |
 |---|---|---:|---:|---:|
-| PETG | Taban | 295 | 5 sa 19 dk | 163,9 g |
+| PETG | Taban | 295 | 5 sa 20 dk | 163,8 g |
 | PETG | Kapak | 15 | 1 sa 47 dk | 54,8 g |
-| PLA | Taban | 295 | 4 sa 59 dk | 165,8 g |
+| PLA | Taban | 295 | 4 sa 59 dk 44 sn | 165,7 g |
 | PLA | Kapak | 15 | 1 sa 41 dk | 55,4 g |
 
 - MK4 yatağı 250 × 210 mm: her parça **tek tek** basılır (2 taban yan yana 126+126=252 > 250 sığmaz).
 - Değerler OrcaSlicer 2.5.4 CLI (`--slice --export-statistics`) ile elde edilmiştir; duvar/dolgu değişirse süre değişir.
 - **Hazır G-code:** PETG — [`gcode/node_v3_base_prusa-mk4_02mm_petg.gcode`](gcode/node_v3_base_prusa-mk4_02mm_petg.gcode) ve [`gcode/node_v3_lid_prusa-mk4_02mm_petg.gcode`](gcode/node_v3_lid_prusa-mk4_02mm_petg.gcode); **PLA** — [`gcode/node_v3_base_prusa-mk4_02mm_pla.gcode`](gcode/node_v3_base_prusa-mk4_02mm_pla.gcode) ve [`gcode/node_v3_lid_prusa-mk4_02mm_pla.gcode`](gcode/node_v3_lid_prusa-mk4_02mm_pla.gcode). Prusa MK4, 0,20 mm katman, 3 duvar, %15 dolgu, destek yok; PETG 245/85 °C, PLA 220/60 °C (ayarların özeti `gcode/README.md`).
-- **PLA uyarısı (hocada yalnız PLA varsa):** PLA güneşte/güçlü ısıda yumuşar (camsı geçiş ~60 °C). Sunum iç mekânda ve doğrudan güneş görmeyen yerde ise sorun olmaz. MQ-2 ısıtıcılı sensörün başı ön açıklıktan **dışarı taşar**; gövde kısmı duvardan 2–3 mm uzakta kalır. Uzun süreli/yoğun kullanım için PETG tercih edilir; PLA ile baskı süresi kısalır (taban 4 sa 59 dk, kapak 1 sa 41 dk).
+- **PLA uyarısı (hocada yalnız PLA varsa):** PLA güneşte/güçlü ısıda yumuşar (camsı geçiş ~60 °C). Sunum iç mekânda ve doğrudan güneş görmeyen yerde ise sorun olmaz. MQ-2 ısıtıcılı sensörün başı ön açıklıktan **dışarı taşar**; gövde kısmı duvardan 2–3 mm uzakta kalır. Uzun süreli/yoğun kullanım için PETG tercih edilir; PLA ile baskı süresi kısalır (taban 4 sa 59 dk 44 sn, kapak 1 sa 41 dk).
 
 ## Doğrulama
 
@@ -174,7 +176,7 @@ Her iki STL de Trimesh ile kontrol edildi: tek gövde, su sızdırmaz (watertigh
 
 | Mesh | Sınır kutusu (mm) | Hacim |
 |---|---|---|
-| `node_v3_base.stl` | 186 × 126 × 59 (z 0…59) | 180,219 cm³ |
+| `node_v3_base.stl` | 186 × 126 × 59 (z 0…59) | 180,064 cm³ |
 | `node_v3_lid.stl` | 186 × 126 × 3 (z 0…3) | 68,946 cm³ |
 
 Ek doğrulamalar: 4 köşe vida kulesi + Ø2,6×12 mm pilot delikleri; USB kanalı açık üstlü; iki ön
@@ -184,7 +186,7 @@ raf + iki arka post; köşe başına iki adet 2 mm kalın gusset (boss yüzeyind
 0,32 mm). Tam 1.700+ parçalı boolean 120 sn'de tamamlanmadığı için bileşen/bölge bazlı kontrol
 kullanıldı.
 Bu **deneysel v3** varyantta sade tasarıma göre `usb_cy` 63→32, `usb_op_w/h` 14×10→16×11,
-`switch_y` 32→88 ve `switch_z` 22→12 değişti. Base STL watertight/tek gövde (**180,219 cm³**);
+`switch_y` 32→88 ve `switch_z` 22→12 değişti. Base STL watertight/tek gövde (**180,064 cm³**);
 kapak (**68,946 cm³**) aynı dış ölçüde. Ön yüzdeki Ø24 MQ-2 + Ø8 DHT11 + Ø10 buzzer açıklıkları
 aynen duruyor.
 

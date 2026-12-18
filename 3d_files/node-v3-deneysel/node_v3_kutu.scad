@@ -85,14 +85,18 @@ key_cx       = notch_x0 + notch_w/2;   // 3,0 (duvar iç yüzünden)
 key_y_off    = pcb_w/2 - notch_r;      // 11,5 (merkez hattından yay merkezi)
 
 // ── Güç anahtarı (KCD1-B1) — x=0 duvarı, arkada ve alçak ─────────────────────
-// SPST rocker; panel kesimi 19,2 × 13 mm, gövde derinliği ~20 mm.
-// DENEYSEL v3: anahtar y=88'e (arka tarafa), z=12'ye indirildi; kesim z 5,5…18,5
-// (tabandan 2,5 mm sağlam duvar kalır; USB-C açıklığı z 3…14 ile aynı seviyede).
+// SPST rocker; gövde 19×13, dış bezel 21×15, panel kesimi 19×13 (bizde 19,2×13,2).
+// DENEYSEL v3: anahtar y=88'e (arka tarafa), z=12'ye indirildi; dış geçiş
+// z 5,4…18,6, iç yuva z 4,25…19,75 (tabanda ~1,25 mm duvar kalır; USB-C
+// açıklığı z 3…14 ile aynı seviyede).
 // USB-C kanalı y=32'ye alındı; kesimler arası ~56 mm boşluk var.
-switch_w     = 19.2;   // panel kesimi genişlik (y yönü)
-switch_h     = 13.0;   // panel kesimi yükseklik (z yönü)
-switch_y     = 88;     // kesim merkezi y (DENEYSEL v3: arkaya alındı)
-switch_z     = 12;     // kesim merkezi z (USB-C seviyesine indirildi)
+switch_w       = 19.2; // dış geçiş genişliği (gövde 19×13 + 0,2 mm tolerans)
+switch_h       = 13.2; // dış geçiş yüksekliği
+switch_lip     = 1.2;  // dış duvar dudak kalınlığı (snap tırnakları burada kilitlenir)
+switch_recess_w = 21.5; // iç yuva genişliği (21×15 bezel/snap payı)
+switch_recess_h = 15.5; // iç yuva yüksekliği
+switch_y       = 88;   // kesim merkezi y (DENEYSEL v3: arkaya alındı)
+switch_z       = 12;   // kesim merkezi z (USB-C seviyesine indirildi)
 key_h        = 7.5;   // z=3..10.5; kart PCB üstüne kadar iner, pinler yukarı bakar
 
 // ── Açıklık merkezleri — ön duvar (y=0), mm ─────────────────────────────────
@@ -237,9 +241,14 @@ module base() {
         translate([-1, usb_cy - usb_op_w/2, floor_t - 0.05])
             cube([wall + usb_slot_d + 1.2, usb_op_w, usb_op_h + 0.05]);
 
-        // Güç anahtarı (KCD1-B1): x=0 duvarında, arkada (y=88), alçak (z=12)
+        // Güç anahtarı (KCD1-B1): x=0 duvarında, arkada (y=88), alçak (z=12).
+        // Dış geçiş 19,2×13,2 mm; 1,2 mm dış dudak. 21×15 mm bezel dış yüzeye
+        // oturur; içerideki 21,5×15,5×1,8 mm yuva snap tırnaklarının kilitlemesini
+        // sağlar. Böylece anahtar dışarıdan sokulur, dış yüzeyde durur.
         translate([-0.5, switch_y - switch_w/2, switch_z - switch_h/2])
-            cube([wall + 1, switch_w, switch_h]);
+            cube([switch_lip + 0.5, switch_w, switch_h]);
+        translate([switch_lip, switch_y - switch_recess_w/2, switch_z - switch_recess_h/2])
+            cube([wall - switch_lip + 0.5, switch_recess_w, switch_recess_h]);
 
         // Ön yüz (y=0): yalnızca üç açıklık, yan yana hafif aralıklarla
         // MQ-2 sensör başı — Ø24
