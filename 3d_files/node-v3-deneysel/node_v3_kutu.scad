@@ -1,7 +1,7 @@
-// AssetAydem Node — kutu v3 DENEYSEL v3 (USB-C ve anahtar yeri değiştirildi)
-// İçi boş taban + vidalı kapak. USB-C kanalı öne (y=38), anahtar arkaya (y=88) alındı;
-// anahtar USB-C açıklık seviyesine indirildi (z=12).
-// İç yapı: 4 vida kulesi + USB-C tırnakları + kart destekleri ve köşe gussetleri.
+// AssetAydem Node — kutu v3 DENEYSEL v3 (Micro-B ve anahtar yeri değiştirildi)
+// İçi boş taban + vidalı kapak. Micro-B kanalı öne (y=38), anahtar arkaya (y=88) alındı;
+// anahtar Micro-B açıklık seviyesine indirildi (z=12).
+// İç yapı: 4 vida kulesi + Micro-B tırnakları + iki ön kart desteği.
 // Ayak, breadboard tutucu, WAGO yuvası, kablo kanalı YOK.
 //
 // Sade tasarım vurguları (baskı süresini artırmayan, malzemeyi azaltan detaylar):
@@ -18,21 +18,21 @@
 // Delikler:
 //   • Ön duvar (y=0): MQ-2 Ø24 (x=112) + DHT11/buzzer için tek ızgara
 //     (x=126…156, z=19,5…24,5; 4 slot, 3 dikey bar); merkez z=22
-//   • USB-C duvar açıklığı (16 × 11, DENEYSEL kablo payı) + üstten açık 26,6 mm kanal (y=38)
-//     + Deneyap Kart 1A v2'nin USB ucundaki iki yan oyuğa oturan kılavuz tırnaklar
-//   • Güç anahtarı KCD1-B1 (19,2 × 13 mm) x=0 duvarında, y=88, z=12 (USB-C seviyesine indirildi)
+//   • Micro-B duvar açıklığı (16 × 11, DENEYSEL kablo payı) + üstten açık 26,6 mm kanal (y=38)
+//     + Deneyap Kart 1A V1'nin USB ucundaki iki yan oyuğa oturan kılavuz tırnaklar
+//   • Güç anahtarı KCD1-B1 (19,2 × 13 mm) x=0 duvarında, y=88, z=12 (Micro-B seviyesine indirildi)
 //   • M3 vida delikleri (4 köşe)
 //
 // Tüm dış ölçüler tam sayı mm. Deneyap kart yatay (pimler yukarı) monte edilir.
 // Kart, kapak açıkken yukarıdan kanala indirilir; kılavuz tırnaklar kartın
-// USB-C ucundaki oyuklara girer (STEP'ten ölçüldü, bkz. USB bölümü).
+// Micro-B ucundaki oyuklara girer (STEP'ten ölçüldü, bkz. USB bölümü).
 // Önerilen baskı: PETG, 0,4 mm nozul, 0,20 mm katman, 3 duvar, %15–20 dolgu.
 
 part = "assembly"; // "base" | "lid" | "assembly" | "exploded"
 
 // ── Dış ölçüler — tam sayı mm ───────────────────────────────────────────────
 outer_x  = 186;   // uzunluk
-outer_y  = 126;   // genişlik / derinlik
+outer_y  = 140;   // genişlik / derinlik
 outer_z  = 62;    // taban + kapak toplam yükseklik
 wall     = 3;     // yan duvar kalınlığı
 floor_t  = 3;     // taban kalınlığı
@@ -48,7 +48,7 @@ groove_h    = 2.4;   // kanal yüksekliği (45° V: 1,2 mm iner + 1,2 mm çıkar
 groove_step = 0.2;   // katman adımı — V profil katmanlarla kendinden destekli
 
 inner_x = outer_x - 2*wall;           // 180
-inner_y = outer_y - 2*wall;           // 120
+inner_y = outer_y - 2*wall;           // 134
 inner_z = outer_z - floor_t - lid_t;  // 56
 z_lid   = floor_t + inner_z;          // 59 — kapağın oturduğu düzlem
 
@@ -60,44 +60,48 @@ lid_clear_d = 3.3;    // kapak geçiş deliği
 csk_d       = 6.9;    // M3 90° havşa
 csk_depth   = (csk_d - lid_clear_d)/2;
 
-// ── USB-C kanalı + kılavuz tırnaklar (x=0 duvarı, DENEYSEL v3: y=38) ───────────
-// Deneyap Kart 1A v2 resmî STEP ölçüsü (mm):
-//   Kart 25,4 × 63,5 × 1,6; köşe R1.
-//   USB ucundan 1,80…4,20 mm aralıkta, her iki yan kenardan 2,4 mm derinlikte
-//   R1,2 yuvarlak dipli iki oyuk var (aynı oyuklar arka uçta da var; kutu
-//   yalnızca USB ucundakileri tutar). Tırnaklar oyuğa 0,2 mm boşlukla girer.
+// ── Micro-B kanalı + kılavuz tırnaklar (x=0 duvarı, DENEYSEL v3: y=38) ───────────
+// Deneyap Kart 1A V1 resmî STEP ölçüsü (mm):
+//   Kart 25,414 × 63,5 × 1,6; köşe R1.
+//   USB ucundan 1,05…3,30 mm aralıkta, her iki yan kenardan 2,27 mm derinlikte
+//   R1,125 yuvarlak dipli iki oyuk var (aynı oyuklar arka uçta da var; kutu
+//   yalnızca USB ucundakileri tutar). Tırnaklar oyuğa 0,4 mm/yan boşlukla girer.
 usb_cy       = 38;    // DENEYSEL v3: ön köşe vidasından uzaklaştırıldı (32 → 38)
 usb_slot_w   = 26.6;  // kanal genişliği (kart 25,4 + 0,6 boşluk/yan)
 usb_slot_d   = 5.0;   // kanal derinliği (oyuk 4,2 mm'de bitiyor + pay)
 usb_boss_w   = 34;    // duvar içi takviye bloğu genişliği
-usb_boss_h   = 16;    // takviye yüksekliği (tabandan itibaren)
-usb_op_w     = 16.0;  // DENEYSEL: kablo fişi payı (14 → 16 mm)
-usb_op_h     = 11.0;  // DENEYSEL: kablo fişi payı (10 → 11 mm)
-pcb_w        = 25.4;  // Deneyap Kart 1A v2 genişlik
-pcb_t        = 1.6;   // PCB kalınlığı (alt yüz z=8.9, üst yüz z=10.5)
-notch_w      = 2.4;   // yan oyuk ağız genişliği (kart uzunluğu boyunca)
-notch_r      = 1.2;   // yan oyuk yuvarlak dip yarıçapı
-notch_x0     = 1.8;   // USB ucu kenarından oyuk başlangıcı
-key_clear    = 0.2;   // tırnak/oyuk boşluğu
-key_w        = notch_w - 2*key_clear;  // 2,0
-key_r        = notch_r - key_clear;    // 1,0
-key_cx       = notch_x0 + notch_w/2;   // 3,0 (duvar iç yüzünden)
-key_y_off    = pcb_w/2 - notch_r;      // 11,5 (merkez hattından yay merkezi)
+usb_boss_h   = 21;    // takviye yüksekliği (tabandan itibaren)
+usb_op_w     = 13.0;  // Micro-B fiş/overmold payı
+usb_op_h     = 7.5;   // Micro-B fiş/overmold payı
+usb_recess_w = 18.0;  // dış çevre cebi (duvarı 1.5 mm'ye inceltir)
+usb_recess_h = 13.0;
+usb_recess_d = 1.5;
+pcb_w        = 25.414;  // Deneyap Kart 1A V1 genişlik
+pcb_t        = 1.6;   // PCB kalınlığı (alt yüz z=12.9, üst yüz z=14.5)
+notch_w      = 2.0;   // V1 STL yan oyuk ağız genişliği (2,5…4,5 mm)
+notch_r      = 1.0;   // V1 yan oyuk yuvarlak dip yarıçapı
+notch_x0     = 1.175; // USB ucu kenarından oyuk başlangıcı
+key_clear    = 0.4;   // tırnak/oyuk boşluğu (esnek; kullanıcı zımpara yapmasın)
+key_w        = notch_w - 2*key_clear;  // 1,2
+key_r        = notch_r - key_clear;    // 0,6
+key_cx       = notch_x0 + notch_w/2;   // 2,175 (duvar iç yüzünden)
+notch_depth  = 2.27;
+key_y_off    = pcb_w/2 - notch_depth/2;      // 11,572
 
 // ── Güç anahtarı (KCD1-B1) — x=0 duvarı, arkada ve alçak ─────────────────────
 // SPST rocker; gövde 19×13, dış bezel 21×15, panel kesimi 19×13 (bizde 19,2×13,2).
 // DENEYSEL v3: anahtar y=88'e (arka tarafa), z=12'ye indirildi; dış geçiş
-// z 5,4…18,6, iç yuva z 4,25…19,75 (tabanda ~1,25 mm duvar kalır; USB-C
+// z 5,4…18,6, iç yuva z 4,25…19,75 (tabanda ~1,25 mm duvar kalır; Micro-B
 // açıklığı z 3…14 ile aynı seviyede).
-// USB-C kanalı y=38'e alındı; anahtar kesimi ile arasında ~23 mm boşluk var.
-switch_w       = 19.2; // dış geçiş genişliği (gövde 19×13 + 0,2 mm tolerans)
-switch_h       = 13.2; // dış geçiş yüksekliği
+// Micro-B kanalı y=38'e alındı; anahtar kesimi ile arasında ~23 mm boşluk var.
+switch_w       = 19.6; // dış geçiş genişliği (gövde 19×13 + 0,2 mm tolerans)
+switch_h       = 13.6; // dış geçiş yüksekliği
 switch_lip     = 1.2;  // dış duvar dudak kalınlığı (snap tırnakları burada kilitlenir)
 switch_recess_w = 21.5; // iç yuva genişliği (21×15 bezel/snap payı)
 switch_recess_h = 15.5; // iç yuva yüksekliği
 switch_y       = 88;   // kesim merkezi y (DENEYSEL v3: arkaya alındı)
-switch_z       = 12;   // kesim merkezi z (USB-C seviyesine indirildi)
-key_h        = 7.5;   // z=3..10.5; kart PCB üstüne kadar iner, pinler yukarı bakar
+switch_z       = 12;   // kesim merkezi z (Micro-B seviyesine indirildi)
+key_h        = 11.5;   // z=3..14.5; kart PCB üstüne kadar iner, pinler yukarı bakar
 
 // ── Açıklık merkezleri — ön duvar (y=0), mm ─────────────────────────────────
 // Önerilen iç yerleşim (README'de tablo var):
@@ -107,7 +111,7 @@ key_h        = 7.5;   // z=3..10.5; kart PCB üstüne kadar iner, pinler yukarı
 //   DHT11 breadboard üstünde: merkez (150, 30)
 //   Buzzer (160, 50)
 //   Pil (Micron 103450 50×34): x 28..78  y 75..109 (anahtar gövdesinden 5 mm uzak)
-//   3× WAGO klemens: x 83..143  y 88..118 (kartın sağında, çakışmaz)
+//   3× WAGO klemens: x 83..143  y 98..128 (arka servis payı ~9 mm)
 // Ön yüzdeki üç açıklık yan yana ve aynı z hizasında; kenar aralıkları 5 mm:
 //   MQ-2  Ø24, x 100..124 (merkez 112)
 //   DHT11 + buzzer ızgarası: x 126..156, z 19,5..24,5
@@ -120,12 +124,12 @@ mq2_front_d   = 24;    // MQ-2 sensör başı geçiş açıklığı (baş Ø~19,
 // DHT11 + buzzer için tek dikdörtgen ızgara: 30×5 mm dış zarf,
 // 3 adet 2 mm dikey bar, 4 adet yuvarlak uçlu slot.
 front_slots   = [[128,4],[136,8],[146,8],[154,4]]; // [merkez_x, slot_genişliği]
-front_slot_h  = 5;
+front_slot_h  = 6;
 logo_text     = "Boli Bolingoli Mbombo";
 logo_size     = 8.0;
 logo_depth    = 0.4;   // 0,20 mm katmanda 2 katman
 logo_x        = 93;    // kapak ortası
-logo_y        = 63;
+logo_y        = 70;
 
 $fn = 64;
 
@@ -155,9 +159,9 @@ module boss_positions() {
         translate([p[0],p[1],0]) children();
 }
 
-// ── USB-C takviye bloğu + kılavuz tırnaklar ─────────────────────────────────
-// Tırnak 2D profili = kart oyuğuyla eşleşen, her yönden 0,2 mm küçültülmüş
-// "dil" (dikdörtgen gövde + R1,0 yuvarlak uç). +y tarafı:
+// ── Micro-B takviye bloğu + kılavuz tırnaklar ─────────────────────────────────
+// Tırnak 2D profili = V1 oyuğuyla eşleşen, her yönden 0,4 mm küçültülmüş
+// "dil" (dikdörtgen gövde + R0,6 yuvarlak uç). +y tarafı:
 module usb_key(side) {
     x0     = wall + notch_x0 + key_clear;        // kartın oyuk başlangıcı + boşluk
     y_wall = usb_cy + side * usb_slot_w/2;       // kanal yan duvarı (13,3)
@@ -186,37 +190,11 @@ module usb_dock() {
     usb_key(-1);
 }
 
-// Kart destekleri: yalnızca iki ön raf; PCB altı z=8.9.
+// Kart destekleri: yalnızca iki ön raf; PCB altı z=12.9.
 // Orta alan boş bırakılır (kullanıcı isteği); kart arkası serbest cantilever.
 module board_supports() {
-    translate([3,usb_cy-13.5,6.9]) cube([5,3.8,2]);
-    translate([3,usb_cy+9.7,6.9]) cube([5,3.8,2]);
-}
-
-// İç tarafa bakan, 2 mm kalınlıklı dikey gussetler.
-// Boss yüzeyinde 10 mm yüksek; boss yüzeyinden 8 mm dışarıda sıfıra iner.
-// İlk 4 mm boss silindirinin içinde kalır (birleşme için), dışarıda görünen
-// kısım 10 mm yüksekliğinde üçgen bir takviyedir.
-module rib_x(len, h=10, t=2) {
-    sign = len < 0 ? -1 : 1;
-    L = abs(len);
-    br = boss_d/2;
-    rotate([90,0,0])
-        linear_extrude(height=t, center=true)
-            polygon([[0,0],[0,h],[sign*br,h],[sign*(br+L),0]]);
-}
-
-module boss_gussets() {
-    // [x, y, dx, dy, x_rib_len, y_rib_len]
-    // (8,8) köşesinin +y rib'i USB kanalına (y=21) çarpmaması için
-    // 8 mm yerine 6 mm dışa uzatılır; uç y=18'de kalır (3 mm boşluk).
-    for (p=[[8,8,1,1,8,6],[178,8,-1,1,8,8],
-            [8,118,1,-1,8,8],[178,118,-1,-1,8,8]]) {
-        // X yönündeki rib (gusset düzlemi XZ, kalınlık Y).
-        translate([p[0],p[1],floor_t]) rib_x(p[2]*p[4]);
-        // Y yönündeki rib (aynı kesit 90° döndürülmüş).
-        translate([p[0],p[1],floor_t]) rotate([0,0,90]) rib_x(p[3]*p[5]);
-    }
+    translate([3,24.5,10.9]) cube([5,3.8,2]);
+    translate([3,47.7,10.9]) cube([5,3.8,2]);
 }
 
 // ── Taban ───────────────────────────────────────────────────────────────────
@@ -235,9 +213,8 @@ module base() {
                 cylinder(d=boss_d, h=inner_z);
 
             board_supports();
-            boss_gussets();
 
-            // USB-C takviye bloğu + oyuk kılavuz tırnakları
+            // Micro-B takviye bloğu + oyuk kılavuz tırnakları
             usb_dock();
         }
 
@@ -245,9 +222,13 @@ module base() {
         boss_positions() translate([0,0,z_lid - pilot_depth])
             cylinder(d=pilot_d, h=pilot_depth + 1);
 
-        // USB-C: duvar + takviye boyunca kablo/konnektör açıklığı
-        translate([-1, usb_cy - usb_op_w/2, floor_t - 0.05])
+        // Micro-B: duvar + takviye boyunca kablo/konnektör açıklığı
+        translate([-1, usb_cy - usb_op_w/2, 8.125])
             cube([wall + usb_slot_d + 1.2, usb_op_w, usb_op_h + 0.05]);
+        // Micro-B dış çevre cebi: duvarı 1.5 mm'ye inceltir; fiş ucu
+        // konnektöre rahat yetişir (q-hub'daki manuel inceltme sorunu).
+        translate([-0.1, usb_cy - usb_recess_w/2, 11.925 - usb_recess_h/2])
+            cube([usb_recess_d + 0.1, usb_recess_w, usb_recess_h]);
 
         // Güç anahtarı (KCD1-B1): x=0 duvarında, arkada (y=88), alçak (z=12).
         // Dış geçiş 19,2×13,2 mm; 1,2 mm dış dudak. 21×15 mm bezel dış yüzeye
@@ -262,7 +243,10 @@ module base() {
         // MQ-2 sensör başı — Ø24
         translate([mq2_front_x, wall + 1, front_z])
             rotate([90,0,0]) cylinder(d=mq2_front_d, h=wall + 2);
-        // DHT11 + buzzer havalandırma ızgarası — 4 slot, 3 dikey bar
+        // DHT11 + buzzer havalandırma ızgarası — tek büyük dikdörtgen çerçeve
+        // (1 mm derinlik) + 4 slot / 3 dikey bar; "mapushane kapısı" görünümü.
+        translate([126, -0.1, 19])
+            cube([30, 1.1, 6]);
         for (s=front_slots) front_slot(s[0], s[1], front_slot_h);
 
         // Dış çevre V gölge kanalı — 0,2 mm katman basamaklarıyla 45° profil
