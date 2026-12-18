@@ -27,7 +27,7 @@ flowchart LR
 
 - **Sensor nodes** (`iot/asset_node_ble`, `iot/asset_node2_ble`): Deneyap/ESP32-S3 boards with an MQ-2 smoke sensor, DHT11 temperature/humidity sensor, and a local buzzer/LED alarm output.
 - **Hub** (`iot/asset_hub_ble`): Collects BLE node packets and forwards them to the PC over USB serial.
-- **Bridge** (`backend/bridge/bridge.js`): Reads serial packets, validates the packet CRC, and sends accepted readings to the backend. It can use a detected serial hub or run in mock mode.
+- **Bridge** (`backend/bridge/bridge.js`): Reads serial packets, validates the packet CRC, and sends accepted readings to the backend. It runs **live** on the detected serial hub/node; mock is only for explicit manual tests (`--mock`) and is never selected automatically by the service.
 - **Backend** (`backend/`): Express API, MongoDB persistence, optional Redis cache, sensor fusion and alert handling, and Socket.IO event delivery.
 - **Admin dashboard** (`backend/public/admin.html`): Authenticated node monitoring, alert, and threshold-management interface.
 - **Public portal** (`backend/public/index.html`): Displays a limited fire-status summary. It does not receive node identifiers or sensor measurements.
@@ -83,7 +83,7 @@ cd ..
 ./asset-control.sh status
 ```
 
-The control script starts the backend and selects live serial mode when it detects a single supported hub. If no hub is detected, it starts the bridge in mock mode. Ambiguous or failed live-hub startup is reported; the script does not silently switch a failed hardware connection to mock mode.
+The control script starts the backend and selects **live serial mode** when it detects one or more supported serial devices. If no hub/node serial device is detected, the bridge is **not started** and the backend stays up; it does **not** fall back to mock. Mock is only available with an explicit `--mock` argument for manual tests. A failed live-hub startup is reported; the script never silently switches a hardware connection to mock.
 
 Stop the processes started by the script with:
 
@@ -107,7 +107,7 @@ cd backend && npm run dev
 # Terminal 2: live bridge
 cd backend && node bridge/bridge.js
 
-# Or run a mock data stream without the hub
+# Or run a mock data stream without the hub (manual test only; the service never does this automatically)
 cd backend && node bridge/bridge.js --mock
 ```
 

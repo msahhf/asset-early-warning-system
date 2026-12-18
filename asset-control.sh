@@ -17,10 +17,9 @@
 #          Hub detection exactly matches the rule in the bridge code
 #          (bridge.js ~321-327, auto-detect; OR rules):
 #          path ttyUSB | path ttyACM | vendorId 10c4 (CP210x). Then:
-#             no hub              -> bridge --mock
-#             exactly one candidate -> bridge --port=<path> (live)
-#             multiple candidates -> no random selection; report ambiguity
-#                                     (user selects explicitly with --port=)
+#             no hub               -> bridge NOT started; MOCK only with explicit --mock
+#             exactly one candidate -> bridge --port=<path> (LIVE)
+#             multiple candidates  -> bridge opens all of them LIVE (no random choice)
 #             hub cannot be opened -> no silent fallback to mock; report the reason
 #   stop : ONLY stops processes recorded in this script's pid files (their own
 #          setsid process group). No pgrep/pkill; without a recorded
@@ -60,7 +59,7 @@ say()  { printf '%s\n' "$*"; }
 fail() { printf '%s\n' "ERROR: $*" >&2; exit "${2:-1}"; }
 note() { printf '%s\n' "WARNING: $*" >&2; }
 
-for t in bash curl node setsid flock grep awk sed tail; do
+for t in bash curl node setsid flock grep awk sed tail paste; do
   command -v "$t" >/dev/null 2>&1 || fail "Required tool not found: $t" 127
 done
 
@@ -303,9 +302,14 @@ cmd_start() {
     local cmd mode
     cmd="$(bridge_cmdline)"
     mode="$(bridge_mode_from_cmdline "$cmd")"
-    say "RPT: Bridge is already running (pid $(read_pid "$BR_PID_FILE"), mode: $mode)."
-    say "Done."
-    return 0
+    if [ "$mode" = "mock" ] && [ -z "$force_mock" ]; then
+      say "INF: Existing MOCK bridge found; stopping it (MOCK requires explicit --mock)."
+      stop_group "Bridge " "$BR_PID_FILE" "bridge/bridge.js" >/dev/null 2>&1 || true
+    else
+      say "RPT: Bridge is already running (pid $(read_pid "$BR_PID_FILE"), mode: $mode)."
+      say "Done."
+      return 0
+    fi
   fi
 
   local mode port=""
@@ -323,18 +327,19 @@ cmd_start() {
     if [ -n "$force_port" ]; then
       mode="live:$force_port"
     else
-      local count
-      count="$(printf '%s' "$candidates" | sed '/^$/d' | wc -l | tr -d ' ')"
+      local count joined
+      count="$(printf '%s\n' "$candidates" | sed '/^$/d' | wc -l | tr -d ' ')"
       if [ "$count" = "0" ]; then
-        mode="mock"
+        say "ERR: No serial hub/node candidate found; bridge NOT started (MOCK is only allowed with explicit --mock)."
+        say "     Backend remains running (pid $(read_pid "$BE_PID_FILE"))."
+        say "     Connect the hub/node USB or select a port: ./asset-control.sh start --port=/dev/ttyUSB0"
+        exit 8
       elif [ "$count" = "1" ]; then
         mode="live:$candidates"
       else
-        say "ERR: Ambiguous hub detection - multiple possible hub candidates found; no random selection will be made."
-        printf '%s\n' "$candidates" | sed '/^$/d; s/^/     - /'
-        say "     To select explicitly: ./asset-control.sh start --port=/dev/ttyUSB0"
-        say "     (Backend remains running, pid $(read_pid "$BE_PID_FILE"); bridge not started.)"
-        exit 7
+        joined="$(printf '%s\n' "$candidates" | sed '/^$/d' | paste -sd, -)"
+        say "INF: Multiple serial candidates found -> starting LIVE bridge on all: $joined"
+        mode="live:$joined"
       fi
     fi
   fi
