@@ -1,13 +1,13 @@
 # G-code — Prusa MK4 (DENEYSEL varyant)
 
-DENEYSEL v3 varyant (USB-C kanalı y=32, anahtar y=88 z=12) STL'lerinden, **Prusa MK4 (0,4 mm nozul)** profili ile OrcaSlicer 2.5.4 CLI (`--slice --export-statistics`) kullanılarak üretilmiştir.
+DENEYSEL v3 pins-up + q-hub screw güncellemesi (yeni STL’lerden yeniden dilimlenmiştir). DENEYSEL v3 varyant (USB-C kanalı y=32, anahtar y=88 z=12) STL'lerinden, **Prusa MK4 (0,4 mm nozul)** profili ile OrcaSlicer 2.5.4 CLI (`--slice --export-statistics`) kullanılarak üretilmiştir.
 
 | Dosya | Parça | Süre | Filament |
 |---|---|---|---|
-| `node_v3_base_prusa-mk4_02mm_petg.gcode` | Taban (186×126×59) | **5 sa 14 dk** | ~163 g PETG |
-| `node_v3_lid_prusa-mk4_02mm_petg.gcode` | Kapak (186×126×3) | **1 sa 47 dk** | ~55 g PETG |
-| `node_v3_base_prusa-mk4_02mm_pla.gcode` | Taban | **4 sa 54 dk** | ~165 g PLA |
-| `node_v3_lid_prusa-mk4_02mm_pla.gcode` | Kapak | **1 sa 41 dk** | ~55 g PLA |
+| `node_v3_base_prusa-mk4_02mm_petg.gcode` | Taban (186×126×59) | **5 sa 19 dk** | 163,9 g PETG |
+| `node_v3_lid_prusa-mk4_02mm_petg.gcode` | Kapak (186×126×3) | **1 sa 47 dk** | 54,8 g PETG |
+| `node_v3_base_prusa-mk4_02mm_pla.gcode` | Taban | **4 sa 59 dk** | 165,8 g PLA |
+| `node_v3_lid_prusa-mk4_02mm_pla.gcode` | Kapak | **1 sa 41 dk** | 55,4 g PLA |
 
 Yanında `.statistics.json` dosyaları Orca'nın katman/özellik dökümleridir (kanıt).
 
@@ -21,9 +21,9 @@ Yanında `.statistics.json` dosyaları Orca'nın katman/özellik dökümleridir 
 
 ## Baskı sırası (2 takım)
 
-1. `node_v3_base` ×2 (süre 2×5 sa 14 dk) — taban: dış tabanı yatağa, içi yukarı.
-2. `node_v3_lid` ×2 (2×1 sa 47 dk) — kapak: düz yüzü yatağa, yazı yukarı.
-Toplam **≈ 14 sa 3 dk**, **≈ 438 g**.
+1. `node_v3_base` ×2 (süre 2×5 sa 19 dk PETG / 2×4 sa 59 dk PLA) — taban: dış tabanı yatağa, içi yukarı.
+2. `node_v3_lid` ×2 (2×1 sa 47 dk PETG / 2×1 sa 41 dk PLA) — kapak: düz yüzü yatağa, yazı yukarı.
+Toplam **≈ 14 sa 13 dk PETG** (**≈ 437,4 g**) / **≈ 13 sa 20 dk PLA** (**≈ 442,3 g**).
 
 ## Yeniden üretme
 

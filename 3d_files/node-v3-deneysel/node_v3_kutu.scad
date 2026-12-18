@@ -1,7 +1,7 @@
 // AssetAydem Node — kutu v3 DENEYSEL v3 (USB-C ve anahtar yeri değiştirildi)
 // İçi boş taban + vidalı kapak. USB-C kanalı öne (y=32), anahtar arkaya (y=88) alındı;
 // anahtar USB-C açıklık seviyesine indirildi (z=12).
-// İç yapı sadece: 4 köşe vida kulesi + USB-C tırnağı (yapıştırma değil).
+// İç yapı: 4 vida kulesi + USB-C tırnakları + kart destekleri ve köşe gussetleri.
 // Ayak, breadboard tutucu, WAGO yuvası, kablo kanalı YOK.
 //
 // Sade tasarım vurguları (baskı süresini artırmayan, malzemeyi azaltan detaylar):
@@ -57,8 +57,8 @@ boss_d      = 8;      // vida kulesi çapı
 pilot_d     = 2.6;    // M3 kendinden kılavuz pilot
 pilot_depth = 12;
 lid_clear_d = 3.3;    // kapak geçiş deliği
-cbore_d     = 6.6;    // vida başı havşası
-cbore_depth = 2.0;
+csk_d       = 6.9;    // M3 90° havşa
+csk_depth   = (csk_d - lid_clear_d)/2;
 
 // ── USB-C kanalı + kılavuz tırnaklar (x=0 duvarı, DENEYSEL v3: y=32) ───────────
 // Deneyap Kart 1A v2 resmî STEP ölçüsü (mm):
@@ -74,7 +74,7 @@ usb_boss_h   = 16;    // takviye yüksekliği (tabandan itibaren)
 usb_op_w     = 16.0;  // DENEYSEL: kablo fişi payı (14 → 16 mm)
 usb_op_h     = 11.0;  // DENEYSEL: kablo fişi payı (10 → 11 mm)
 pcb_w        = 25.4;  // Deneyap Kart 1A v2 genişlik
-pcb_t        = 1.6;   // PCB kalınlığı (kart tabana oturur: z = floor_t)
+pcb_t        = 1.6;   // PCB kalınlığı (alt yüz z=8.9, üst yüz z=10.5)
 notch_w      = 2.4;   // yan oyuk ağız genişliği (kart uzunluğu boyunca)
 notch_r      = 1.2;   // yan oyuk yuvarlak dip yarıçapı
 notch_x0     = 1.8;   // USB ucu kenarından oyuk başlangıcı
@@ -93,7 +93,7 @@ switch_w     = 19.2;   // panel kesimi genişlik (y yönü)
 switch_h     = 13.0;   // panel kesimi yükseklik (z yönü)
 switch_y     = 88;     // kesim merkezi y (DENEYSEL v3: arkaya alındı)
 switch_z     = 12;     // kesim merkezi z (USB-C seviyesine indirildi)
-key_h        = 4.0;   // tabandan tırnak yüksekliği (PCB 1,6 + 2,4 tutuş)
+key_h        = 7.5;   // z=3..10.5; kart PCB üstüne kadar iner, pinler yukarı bakar
 
 // ── Açıklık merkezleri — ön duvar (y=0), mm ─────────────────────────────────
 // Önerilen iç yerleşim (README'de tablo var):
@@ -174,6 +174,39 @@ module usb_dock() {
     usb_key(-1);
 }
 
+// Kart destekleri: iki ön raf ve iki arka Ø3 post; PCB altı z=8.9.
+module board_supports() {
+    translate([3,18.5,6.9]) cube([5,3.8,2]);
+    translate([3,41.7,6.9]) cube([5,3.8,2]);
+    for (y=[21.0,42.9]) translate([63.5,y,3]) cylinder(d=3,h=5.9);
+}
+
+// İç tarafa bakan, 2 mm kalınlıklı dikey gussetler.
+// Boss yüzeyinde 10 mm yüksek; boss yüzeyinden 8 mm dışarıda sıfıra iner.
+// İlk 4 mm boss silindirinin içinde kalır (birleşme için), dışarıda görünen
+// kısım 10 mm yüksekliğinde üçgen bir takviyedir.
+module rib_x(len, h=10, t=2) {
+    sign = len < 0 ? -1 : 1;
+    L = abs(len);
+    br = boss_d/2;
+    rotate([90,0,0])
+        linear_extrude(height=t, center=true)
+            polygon([[0,0],[0,h],[sign*br,h],[sign*(br+L),0]]);
+}
+
+module boss_gussets() {
+    // [x, y, dx, dy, x_rib_len, y_rib_len]
+    // (8,8) köşesinin +y rib'i kartın sol kenarına (y=19,3) çarpmaması için
+    // 8 mm yerine 6 mm dışa uzatılır; uç y=18'de kalır (1,3 mm boşluk).
+    for (p=[[8,8,1,1,8,6],[178,8,-1,1,8,8],
+            [8,118,1,-1,8,8],[178,118,-1,-1,8,8]]) {
+        // X yönündeki rib (gusset düzlemi XZ, kalınlık Y).
+        translate([p[0],p[1],floor_t]) rib_x(p[2]*p[4]);
+        // Y yönündeki rib (aynı kesit 90° döndürülmüş).
+        translate([p[0],p[1],floor_t]) rotate([0,0,90]) rib_x(p[3]*p[5]);
+    }
+}
+
 // ── Taban ───────────────────────────────────────────────────────────────────
 module base() {
     difference() {
@@ -188,6 +221,9 @@ module base() {
             // 4 köşe vida kulesi (tepe noktası kapak düzlemine tam oturur)
             boss_positions() translate([0, 0, floor_t])
                 cylinder(d=boss_d, h=inner_z);
+
+            board_supports();
+            boss_gussets();
 
             // USB-C takviye bloğu + oyuk kılavuz tırnakları
             usb_dock();
@@ -251,8 +287,8 @@ module lid() {
         // Vida geçiş delikleri + havşalar
         boss_positions() {
             translate([0,0,z_lid - 1]) cylinder(d=lid_clear_d, h=lid_t + 2);
-            translate([0,0,z_lid + lid_t - cbore_depth])
-                cylinder(d=cbore_d, h=cbore_depth + 1);
+            translate([0,0,z_lid + lid_t - csk_depth])
+                cylinder(d1=lid_clear_d, d2=csk_d, h=csk_depth + 0.05);
         }
 
         // Kapakta sensör/havalandırma açıklığı yok; yalnızca gömme takım adı.
