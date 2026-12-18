@@ -11,8 +11,8 @@
 //   • Kapak üstünde 0,4 mm gömme "Boli Bolingoli Mbombo" yazısı
 //   • Ön duvarda yalnızca üç açıklık, yan yana hafif aralıklarla (aynı hizada):
 //       1) MQ-2 sensör başı Ø24 (sensör başı dışarı çıkabilir)
-//       2) DHT11 hava girişi Ø8
-//       3) Buzzer ses/hava çıkışı Ø10
+//       2) DHT11 hava girişi — 12×4 mm yuvarlak uçlu dikdörtgen slot
+//       3) Buzzer ses/hava çıkışı — 10×5 mm yuvarlak uçlu dikdörtgen slot
 //   • Kapakta sensör/havalandırma deliği YOK (yalnızca 4 M3 vida deliği)
 //
 // Delikler:
@@ -106,21 +106,23 @@ key_h        = 7.5;   // z=3..10.5; kart PCB üstüne kadar iner, pinler yukarı
 //   MQ-2 modülü breadboard üstünde: sensör merkezi (112, 30)
 //   DHT11 breadboard üstünde: merkez (150, 30)
 //   Buzzer (160, 50)
-//   Pil (Micron 103450 50×34): x 25..75  y 75..109 (anahtarın sağında, çakışmaz)
-//   3× WAGO klemens: x 80..140  y 88..118 (kartın sağında, çakışmaz)
+//   Pil (Micron 103450 50×34): x 28..78  y 75..109 (anahtar gövdesinden 5 mm uzak)
+//   3× WAGO klemens: x 83..143  y 88..118 (kartın sağında, çakışmaz)
 // Ön yüzdeki üç açıklık yan yana ve aynı z hizasında; kenar aralıkları 5 mm:
 //   MQ-2  Ø24, x 100..124 (merkez 112)
-//   DHT11 Ø8,  x 129..137 (merkez 133)
-//   Buzzer Ø10, x 142..152 (merkez 147)
+//   DHT11 12×4 slot, x 127..139 (merkez 133)
+//   Buzzer 10×5 slot, x 142..152 (merkez 147)
 
 // ── Ön yüz açıklıkları ──────────────────────────────────────────────────────
 front_z       = 22;    // üç açıklığın ortak merkez yüksekliği
 mq2_front_x   = 112;
 mq2_front_d   = 24;    // MQ-2 sensör başı geçiş açıklığı (baş Ø~19,5)
 dht_front_x   = 133;
-dht_front_d   = 8;     // DHT11 hava girişi
+dht_front_w   = 12;    // DHT11 hava girişi — yuvarlak uçlu dikdörtgen slot
+dht_front_h   = 4;
 buz_front_x   = 147;
-buz_front_d   = 10;    // buzzer ses/hava çıkışı
+buz_front_w   = 10;    // buzzer ses/hava çıkışı — yuvarlak uçlu dikdörtgen slot
+buz_front_h   = 5;
 logo_text     = "Boli Bolingoli Mbombo";
 logo_size     = 8.0;
 logo_depth    = 0.4;   // 0,20 mm katmanda 2 katman
@@ -140,6 +142,17 @@ module slot_x(length, width, height) {
         translate([-(length-width)/2,0,0]) cylinder(d=width,h=height);
         translate([ (length-width)/2,0,0]) cylinder(d=width,h=height);
     }
+}
+
+// Ön duvarda (y=0) x-z düzleminde yuvarlak uçlu dikdörtgen açıklık.
+module front_slot(cx, w, h) {
+    translate([cx, wall + 1, front_z])
+        rotate([90,0,0])
+            linear_extrude(height=wall + 2)
+                hull() {
+                    translate([-(w-h)/2, 0]) circle(d=h);
+                    translate([ (w-h)/2, 0]) circle(d=h);
+                }
 }
 
 module boss_positions() {
@@ -178,11 +191,11 @@ module usb_dock() {
     usb_key(-1);
 }
 
-// Kart destekleri: iki ön raf ve iki arka Ø3 post; PCB altı z=8.9.
+// Kart destekleri: yalnızca iki ön raf; PCB altı z=8.9.
+// Orta alan boş bırakılır (kullanıcı isteği); kart arkası serbest cantilever.
 module board_supports() {
     translate([3,18.5,6.9]) cube([5,3.8,2]);
     translate([3,41.7,6.9]) cube([5,3.8,2]);
-    for (y=[21.0,42.9]) translate([63.5,y,3]) cylinder(d=3,h=5.9);
 }
 
 // İç tarafa bakan, 2 mm kalınlıklı dikey gussetler.
@@ -254,12 +267,10 @@ module base() {
         // MQ-2 sensör başı — Ø24
         translate([mq2_front_x, wall + 1, front_z])
             rotate([90,0,0]) cylinder(d=mq2_front_d, h=wall + 2);
-        // DHT11 hava girişi — Ø8
-        translate([dht_front_x, wall + 1, front_z])
-            rotate([90,0,0]) cylinder(d=dht_front_d, h=wall + 2);
-        // Buzzer ses/hava çıkışı — Ø10
-        translate([buz_front_x, wall + 1, front_z])
-            rotate([90,0,0]) cylinder(d=buz_front_d, h=wall + 2);
+        // DHT11 hava girişi — 12×4 mm yuvarlak uçlu slot
+        front_slot(dht_front_x, dht_front_w, dht_front_h);
+        // Buzzer ses/hava çıkışı — 10×5 mm yuvarlak uçlu slot
+        front_slot(buz_front_x, buz_front_w, buz_front_h);
 
         // Dış çevre V gölge kanalı — 0,2 mm katman basamaklarıyla 45° profil
         // (her katmanda en fazla 0,2 mm içeri girinti → desteksiz, takılma yok)
