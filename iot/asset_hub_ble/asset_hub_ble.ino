@@ -156,12 +156,14 @@ class MyAdvertisedDeviceCallbacks: public BLEAdvertisedDeviceCallbacks {
                   packet->device_id, tempBuf, humBuf, smokeRaw,
                   packet->boot_counter, seqNo, batteryPct,
                   advertisedDevice.getRSSI(), hexBuf);
-    if (lineLen > 0) {
-      bool locked = (serialMutex == nullptr) || (xSemaphoreTake(serialMutex, pdMS_TO_TICKS(100)) == pdTRUE);
-      if (locked) {
+    if (lineLen > 0 && lineLen < (int)sizeof(lineBuf)) {
+      // Mutex oluşturulamadıysa kilitsiz yazıp satırları karıştırmak yerine
+      // bu paketi seri çıktıdan atla; BLE/telemetri akışı devam eder.
+      if (serialMutex == nullptr) return;
+      if (xSemaphoreTake(serialMutex, pdMS_TO_TICKS(100)) == pdTRUE) {
         Serial.println(lineBuf);
         Serial.flush();
-        if (serialMutex != nullptr) xSemaphoreGive(serialMutex);
+        xSemaphoreGive(serialMutex);
       }
     }
   }

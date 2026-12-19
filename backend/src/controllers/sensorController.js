@@ -450,38 +450,85 @@ exports.getSensorHistory = async (req, res, next) => {
       return res.status(400).json({ success: false, message: "date must be YYYY-MM-DD." });
     }
     const deviceId = req.query.deviceId ? String(req.query.deviceId) : null;
-    const filter = {
+    const baseFilter = {
       timestamp: { $gte: day.start, $lt: day.end },
       source: "hardware",
     };
-    if (deviceId) filter.deviceId = deviceId;
+    if (deviceId) baseFilter.deviceId = deviceId;
 
-    const rows = await SensorLog.find(filter)
-      .select("deviceId timestamp smokeRaw tempC humidityPct movingAvgSmoke")
-      .sort({ timestamp: 1 })
-      .lean();
-
-    const byNode = new Map();
-    for (const row of rows) {
-      const id = String(row.deviceId);
-      if (!byNode.has(id)) byNode.set(id, []);
-      byNode.get(id).push({
-        t: row.timestamp,
-        smokeRaw: row.smokeRaw,
-        tempC: row.tempC,
-        humidityPct: row.humidityPct,
-        movingAvgSmoke: row.movingAvgSmoke,
-      });
-    }
-
+    const nodeIds = deviceId
+      ? [deviceId]
+      : Object.keys(NODE_POSITIONS);
     const nodes = [];
-    for (const [id, points] of byNode.entries()) {
-      const count = points.length;
-      const step = Math.max(1, Math.ceil(count / HISTORY_MAX_POINTS_PER_NODE));
-      const sampled = [];
-      for (let i = 0; i < count; i += step) sampled.push(points[i]);
-      if (sampled[sampled.length - 1] !== points[count - 1]) sampled.push(points[count - 1]);
-      nodes.push({ deviceId: id, count, step, points: sampled });
+
+    for (const id of nodeIds) {
+      const filter = { ...baseFilter, deviceId: id };
+      const count = await SensorLog.countDocuments(filter);
+      if (count === 0) continue;
+
+      let points;
+      if (count <= HISTORY_MAX_POINTS_PER_NODE) {
+        const rows = await SensorLog.find(filter)
+          .select("timestamp smokeRaw tempC humidityPct movingAvgSmoke")
+          .sort({ timestamp: 1 })
+          .lean();
+        points = rows.map((row) => ({
+          t: row.timestamp,
+          smokeRaw: row.smokeRaw,
+          tempC: row.tempC,
+          humidityPct: row.humidityPct,
+          movingAvgSmoke: row.movingAvgSmoke,
+        }));
+      } else {
+        // Do the downsampling in MongoDB: never load a full day of raw rows into
+        // the Node process when only ~900 chart points are needed.
+        const bucketCount = Math.max(1, Math.min(HISTORY_MAX_POINTS_PER_NODE, count));
+        const buckets = await SensorLog.aggregate([
+          { $match: filter },
+          { $sort: { timestamp: 1 } },
+          {
+            $project: {
+              _id: 0,
+              timestamp: 1,
+              smokeRaw: 1,
+              tempC: 1,
+              humidityPct: 1,
+              movingAvgSmoke: 1,
+            },
+          },
+          {
+            $bucketAuto: {
+              groupBy: "$timestamp",
+              buckets: bucketCount,
+              output: {
+                timestamp: { $min: "$timestamp" },
+                smokeRaw: { $avg: "$smokeRaw" },
+                tempC: { $avg: "$tempC" },
+                humidityPct: { $avg: "$humidityPct" },
+                movingAvgSmoke: { $avg: "$movingAvgSmoke" },
+                bucketSize: { $sum: 1 },
+              },
+            },
+          },
+          { $sort: { timestamp: 1 } },
+          { $project: { _id: 0 } },
+        ]);
+        points = buckets.map((row) => ({
+          t: row.timestamp,
+          smokeRaw: row.smokeRaw === null ? null : Math.round(row.smokeRaw),
+          tempC: row.tempC === null ? null : Math.round(row.tempC * 10) / 10,
+          humidityPct: row.humidityPct === null ? null : Math.round(row.humidityPct),
+          movingAvgSmoke: row.movingAvgSmoke === null ? null : Math.round(row.movingAvgSmoke),
+          bucketSize: row.bucketSize,
+        }));
+      }
+
+      nodes.push({
+        deviceId: id,
+        count,
+        step: count <= HISTORY_MAX_POINTS_PER_NODE ? 1 : Math.ceil(count / HISTORY_MAX_POINTS_PER_NODE),
+        points,
+      });
     }
     nodes.sort((a, b) => Number(a.deviceId) - Number(b.deviceId));
 
