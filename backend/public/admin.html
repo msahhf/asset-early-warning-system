@@ -1563,7 +1563,7 @@
           <div class="panel-header">
             <h3>Canlı Telemetri</h3>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <select id="chartRange" class="key-input" onchange="onChartRangeChange()"><option value="2m" selected>Son 2 dk</option><option value="5m">Son 5 dk</option><option value="10m">Son 10 dk</option><option value="15m">Son 15 dk</option><option value="30m">Son 30 dk</option><option value="45m">Son 45 dk</option><option value="1h">Son 1 saat</option><option value="3h">Son 3 saat</option><option value="7h">Son 7 saat</option><option value="1d">Son 1 gün</option><option value="4d">Son 4 gün</option><option value="7d">Son 7 gün</option><option value="day">Seçili gün</option><option value="all">Tüm zamanlar</option></select>
+              <select id="chartRange" class="key-input" onchange="onChartRangeChange()"><option value="5m" selected>Son 5 dk</option><option value="30m">Son 30 dk</option><option value="1h">Son 1 saat</option><option value="5h">Son 5 saat</option><option value="1d">Son 1 gün</option><option value="3d">Son 3 gün</option><option value="7d">Son 7 gün</option><option value="day">Seçili gün</option><option value="all">Tüm zamanlar</option></select>
               <select id="chartDate" class="key-input"
                 style="width:auto;min-width:135px;padding:5px 7px;font-size:12px;"
                 aria-label="Grafik günü" onchange="onDataDayChange()"></select>
@@ -2483,17 +2483,12 @@
 
     // ── 3a. Day/range-scoped history (chart) ──
     const CHART_RANGE_LABELS = {
-      '2m': 'Son 2 dk',
       '5m': 'Son 5 dk',
-      '10m': 'Son 10 dk',
-      '15m': 'Son 15 dk',
       '30m': 'Son 30 dk',
-      '45m': 'Son 45 dk',
       '1h': 'Son 1 saat',
-      '3h': 'Son 3 saat',
-      '7h': 'Son 7 saat',
+      '5h': 'Son 5 saat',
       '1d': 'Son 1 gün',
-      '4d': 'Son 4 gün',
+      '3d': 'Son 3 gün',
       '7d': 'Son 7 gün',
       day: 'Seçili gün',
       all: 'Tüm zamanlar',
@@ -2592,7 +2587,7 @@
       else await loadHistoryForRange(v);
     }
 
-    let chartRange = '2m';
+    let chartRange = '5m';
     async function loadHistoryDays() {
       try {
         const res = await adminFetch('/api/history/days');

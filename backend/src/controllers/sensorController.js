@@ -433,8 +433,10 @@ const HISTORY_RANGE_MINUTES = {
   "3h": 180,
   "7h": 420,
   "1d": 1440,
+  "3d": 4320,
   "4d": 5760,
   "7d": 10080,
+  "5h": 300,
 };
 
 function localDateKey(value) {
