@@ -1774,6 +1774,12 @@
       rssiPathLossExponent: 2.0,
     };
     let baseViewInitialized = false;
+    let nodeDisplayMeta = {};
+    let livePcFix = null;
+    let baseConfigLoaded = false;
+    let pendingLiveFix = null;
+    let basePushPending = false;
+    let liveBaseStarted = false;
     let zoneHighlightLayer = null;
     let lastPacketAtMs = null;
     let droneMarker = null;
@@ -1854,7 +1860,7 @@
       map = L.map('tacticalMap', {
         zoomControl: false,
         attributionControl: false,
-      }).setView([VENUE_BASE.lat, VENUE_BASE.lng], 17);
+      }).setView([0, 0], 2);
 
       // Initialize the vector basemap for the selected theme; applyMapTheme uses this reference for live switching.
       vectorBaseLayer = L.maplibreGL({
@@ -1876,16 +1882,17 @@
       });
       L.marker(HANGAR_POS, { icon: hangarIcon }).addTo(map).bindPopup("<b>ASSET DRONE HANGAR</b><br>Status: Standby");
 
-      // Hub base control: the base location comes from the PC (Geolocation) or manual entry.
+      // Hub base control: the base location comes live from the PC (Geolocation).
+      // Bottom-left keeps it clear of the network/coordinate chip at top-left.
       const BaseControl = L.Control.extend({
-        options: { position: 'topleft' },
+        options: { position: 'bottomleft' },
         onAdd() {
           const div = L.DomUtil.create('div', 'leaflet-bar base-control');
           div.style.cssText = "padding:6px 8px;background:rgba(20,26,23,.86);color:#e8efe9;font-family:'JetBrains Mono',monospace;font-size:11px;border-radius:6px;";
-          div.innerHTML = '<div id="baseInfo">Base: not set</div>';
+          div.innerHTML = '<div id="baseInfo">Base: not set</div><div id="pcLocInfo" style="margin-top:2px;max-width:230px;white-space:normal;opacity:.85;">PC canlı: bekleniyor…</div>';
           const btn = L.DomUtil.create('button', '', div);
           btn.type = 'button';
-          btn.textContent = '📍 Use my location';
+          btn.textContent = '📍 Canlı konumu kullan';
           btn.style.cssText = 'margin-top:4px;cursor:pointer;font:inherit;padding:2px 6px;';
           L.DomEvent.disableClickPropagation(div);
           L.DomEvent.on(btn, 'click', (e) => { L.DomEvent.stop(e); useMyLocation(); });
@@ -1893,6 +1900,11 @@
         },
       });
       map.addControl(new BaseControl());
+      // Display positions depend on zoom (constant pixel spacing around the hub).
+      map.on('zoomend', () => {
+        nodeDisplayMeta = computeNodeDisplayPositions();
+        applyDisplayPositions();
+      });
 
       // Safety check: refresh in case the container size changed during initialization.
       setTimeout(() => { try { map.invalidateSize({ pan: false }); } catch (_) { } }, 80);
@@ -1942,6 +1954,105 @@
       el.style.color = sec > 30 ? 'var(--c-warn)' : 'var(--c-safe)';
     }
 
+    // Visual declutter: true node coordinates come from the hub + RSSI distance +
+    // bearing, which can put nodes within a metre of the hub (sub-pixel at map
+    // zoom). Keep the real coordinates in data/popups, but draw such nodes on a
+    // small fan around the hub so every marker stays visible and draggable.
+    const NODE_DISPLAY_MIN_R_PX = 42;
+    const NODE_DISPLAY_MIN_SEP_PX = 38;
+    function normDeg(d) { return ((d % 360) + 360) % 360; }
+    function angleDiffDeg(a, b) { return ((b - a + 540) % 360) - 180; }
+
+    function computeNodeDisplayPositions() {
+      const out = {};
+      if (!map) return out;
+      const base = siteConfig.baseCoordinates || {};
+      const hasBase = typeof base.lat === 'number' && typeof base.lng === 'number';
+      if (!hasBase) {
+        Object.keys(nodesData).forEach((id) => {
+          const c = nodesData[id]?.coordinates;
+          if (typeof c?.lat === 'number' && typeof c?.lng === 'number') out[id] = { lat: c.lat, lng: c.lng, spread: false };
+        });
+        return out;
+      }
+      const basePt = map.latLngToLayerPoint(L.latLng(base.lat, base.lng));
+      const items = [];
+      Object.keys(nodesData).forEach((id) => {
+        const n = nodesData[id];
+        const c = n && n.coordinates;
+        if (!n || typeof c?.lat !== 'number' || typeof c?.lng !== 'number') return;
+        const derived = n.coordinatesDerived === true || n.positionMode === 'rssi';
+        if (!derived) { out[id] = { lat: c.lat, lng: c.lng, spread: false }; return; }
+        const truePt = map.latLngToLayerPoint(L.latLng(c.lat, c.lng));
+        const dx = truePt.x - basePt.x, dy = truePt.y - basePt.y;
+        const truePx = Math.hypot(dx, dy);
+        const bearingRaw = Number(n.bearingDeg);
+        const bearing = Number.isFinite(bearingRaw)
+          ? normDeg(bearingRaw)
+          : normDeg(Math.atan2(dx, -dy) * 180 / Math.PI);
+        const distM = Number.isFinite(Number(n.estimatedDistanceM)) ? Math.max(0, Number(n.estimatedDistanceM)) : 0;
+        const minR = NODE_DISPLAY_MIN_R_PX + Math.min(36, distM * 10);
+        items.push({
+          id, bearing,
+          radius: Math.max(truePx, minR),
+          truePx,
+          spread: truePx < minR,
+          trueLat: c.lat, trueLng: c.lng,
+        });
+      });
+
+      // Fan out markers that would still overlap each other on screen.
+      for (let pass = 0; pass < 4; pass++) {
+        let moved = false;
+        for (let i = 0; i < items.length; i++) {
+          for (let j = i + 1; j < items.length; j++) {
+            const a = items[i], b = items[j];
+            const ax = a.radius * Math.sin(a.bearing * Math.PI / 180);
+            const ay = -a.radius * Math.cos(a.bearing * Math.PI / 180);
+            const bx = b.radius * Math.sin(b.bearing * Math.PI / 180);
+            const by = -b.radius * Math.cos(b.bearing * Math.PI / 180);
+            if (Math.hypot(ax - bx, ay - by) >= NODE_DISPLAY_MIN_SEP_PX) continue;
+            const diff = angleDiffDeg(a.bearing, b.bearing);
+            const rMin = Math.min(a.radius, b.radius);
+            const needAng = Math.min(120, 2 * Math.asin(Math.min(1, NODE_DISPLAY_MIN_SEP_PX / (2 * rMin))) * 180 / Math.PI);
+            if (Math.abs(diff) >= needAng) continue;
+            const need = needAng - Math.abs(diff);
+            const dir = diff < 0 ? -1 : 1; // equal bearings: push b clockwise of a
+            a.bearing = normDeg(a.bearing - dir * need / 2);
+            b.bearing = normDeg(b.bearing + dir * need / 2);
+            a.spread = true; b.spread = true; moved = true;
+          }
+        }
+        if (!moved) break;
+      }
+
+      items.forEach((it) => {
+        if (!it.spread) { out[it.id] = { lat: it.trueLat, lng: it.trueLng, spread: false }; return; }
+        const rad = it.bearing * Math.PI / 180;
+        const pt = L.point(basePt.x + it.radius * Math.sin(rad), basePt.y - it.radius * Math.cos(rad));
+        const ll = map.layerPointToLatLng(pt);
+        out[it.id] = { lat: ll.lat, lng: ll.lng, spread: true };
+      });
+      return out;
+    }
+
+    // Leaflet exposes the Draggable on marker.dragging._draggable; the handler
+    // itself has no moving() method.
+    function isMarkerDragging(marker) {
+      const d = marker && marker.dragging && marker.dragging._draggable;
+      return !!(d && typeof d.moving === 'function' && d.moving());
+    }
+
+    function applyDisplayPositions() {
+      if (!map) return;
+      Object.keys(nodeMarkers).forEach((id) => {
+        const d = nodeDisplayMeta[id];
+        if (!d) return;
+        const marker = nodeMarkers[id];
+        if (!isMarkerDragging(marker)) marker.setLatLng([d.lat, d.lng]);
+      });
+    }
+
     function updateNodeMarker(deviceId, node) {
       const hasCoords = typeof node.coordinates?.lat === 'number' && typeof node.coordinates?.lng === 'number';
       if (!hasCoords) {
@@ -1950,11 +2061,15 @@
           try { map.removeLayer(nodeMarkers[deviceId]); } catch (_) { }
           delete nodeMarkers[deviceId];
         }
+        delete nodeDisplayMeta[deviceId];
         return;
       }
 
-      const lat = node.coordinates.lat;
-      const lng = node.coordinates.lng;
+      // Layout uses all nodes at once (fan-out); refresh before binding the popup.
+      nodeDisplayMeta = computeNodeDisplayPositions();
+      const disp = nodeDisplayMeta[deviceId] || { lat: node.coordinates.lat, lng: node.coordinates.lng, spread: false };
+      const lat = disp.lat;
+      const lng = disp.lng;
       const status = node.status || 'online';
 
       let color = '#1e8a54';
@@ -1982,8 +2097,7 @@
         nodeMarkers[deviceId].on('dragend', (e) => setNodeBearingFromLatLng(deviceId, e.target.getLatLng()));
       } else {
         nodeMarkers[deviceId].setIcon(icon);
-        const dragging = nodeMarkers[deviceId].dragging && nodeMarkers[deviceId].dragging.moving();
-        if (!dragging) nodeMarkers[deviceId].setLatLng([lat, lng]);
+        if (!isMarkerDragging(nodeMarkers[deviceId])) nodeMarkers[deviceId].setLatLng([lat, lng]);
       }
 
       const rssiVal = node.rssi ?? node.lastRssi;
@@ -1991,6 +2105,7 @@
       const distText = typeof node.estimatedDistanceM === 'number' ? `≈ ${node.estimatedDistanceM} m` : '—';
       const batText = node.batteryPct !== null && node.batteryPct !== undefined ? `~%${node.batteryPct}` : '—';
       const degradedLine = node.sensorDegraded ? '<br><b style="color:#a86612;">DHT SENSÖR ARIZASI</b>' : '';
+      const spreadLine = disp.spread ? '<br><span style="color:#a86612;">Görsel: üst üste binmeyi önlemek için ayrık (RSSI)</span>' : '';
 
       nodeMarkers[deviceId].bindPopup(`
         <div style="font-family: 'JetBrains Mono'; font-size: 12px;">
@@ -2000,8 +2115,11 @@
           Sinyal (RSSI): ${escapeHtml(rssiText)}<br>
           Mesafe: ${escapeHtml(distText)}<br>
           Batarya: ${escapeHtml(batText)}<br>
-          Güncellendi: ${escapeHtml(formatAge(node.lastSeen))}
+          Güncellendi: ${escapeHtml(formatAge(node.lastSeen))}${spreadLine}
         </div>`);
+
+      // Move the other markers too (fan-out can shift both nodes).
+      applyDisplayPositions();
     }
 
     function bearingDegBetween(a, b) {
@@ -2031,7 +2149,10 @@
           baseMarker.setLatLng([c.lat, c.lng]);
           baseMarker.setIcon(icon);
         }
-        baseMarker.bindPopup(`<b>${escapeHtml(siteConfig.baseLabel || 'Hub / Base Station')}</b><br>${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}`);
+        let liveNote = '';
+        if (livePcFix && livePcFix.accepted) liveNote = `<br>PC canlı · ${formatAccuracy(livePcFix.accuracy)}`;
+        else if (livePcFix && livePcFix.provisional) liveNote = `<br>PC yaklaşık · ${formatAccuracy(livePcFix.accuracy)}`;
+        baseMarker.bindPopup(`<b>${escapeHtml(siteConfig.baseLabel || 'Hub / Base Station')}</b><br>${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}${liveNote}`);
       } else if (baseMarker) {
         try { map.removeLayer(baseMarker); } catch (_) { }
         baseMarker = null;
@@ -2042,34 +2163,31 @@
           ? `Base: ${c.lat.toFixed(4)}, ${c.lng.toFixed(4)}`
           : 'Base: not set';
       }
+      // Base moved → recompute the node display fan around it.
+      nodeDisplayMeta = computeNodeDisplayPositions();
+      applyDisplayPositions();
+      updateBaseControlMeta();
     }
 
     function useMyLocation() {
       if (!navigator.geolocation) { toast('error', 'Bu tarayıcı konum (Geolocation) desteklemiyor.'); return; }
-      toast('info', 'Konumunuz isteniyor…');
-      navigator.geolocation.getCurrentPosition(async (pos) => {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        try {
-          const res = await adminFetch('/api/config/site', {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ baseCoordinates: { lat, lng } }),
-          });
-          if (res && res.ok) {
-            siteConfig = { ...siteConfig, baseCoordinates: { lat, lng } };
-            renderBaseMarker();
-            if (map) map.setView([lat, lng], Math.max(map.getZoom(), 17));
-            toast('success', `Hub baz konumu PC'den alındı: ${lat.toFixed(5)}, ${lng.toFixed(5)} (±${Math.round(pos.coords.accuracy || 0)} m)`);
-          } else {
-            toast('error', 'Baz konumu kaydedilemedi.');
-          }
-        } catch (err) {
-          toast('error', 'Baz konumu kaydedilemedi: ' + err.message);
+      toast('info', 'PC konumu isteniyor…');
+      navigator.geolocation.getCurrentPosition((pos) => {
+        const fix = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        const accuracy = Number.isFinite(Number(pos.coords.accuracy)) ? Number(pos.coords.accuracy) : Infinity;
+        const accepted = applyLiveFix(fix, accuracy);
+        if (accepted) {
+          toast('success', `Hub baz konumu PC'den canlı alındı: ${fix.lat.toFixed(5)}, ${fix.lng.toFixed(5)} (${formatAccuracy(accuracy)})`);
+        } else if (livePcFix && livePcFix.provisional) {
+          toast('info', `PC konumu ${formatAccuracy(accuracy)} ile yaklaşık gösteriliyor; hassas fix bekleniyor.`);
+        } else if (livePcFix && livePcFix.pending) {
+          toast('info', 'PC konumu alındı; baz yüklenince uygulanacak.');
+        } else {
+          toast('error', `PC konumu yetersiz (${formatAccuracy(accuracy)} > ±${LIVE_FIX_MAX_ACCURACY_M} m); mevcut baz korundu.`);
         }
       }, (err) => {
         toast('error', 'Konum alınamadı: ' + (err.message || 'izin verilmedi'));
-      }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
     }
 
     async function setNodeBearingFromLatLng(deviceId, latlng) {
@@ -2086,6 +2204,12 @@
           body: JSON.stringify({ mode: 'rssi', bearingDeg }),
         });
         if (res && res.ok) {
+          if (nodesData[deviceId]) {
+            nodesData[deviceId].bearingDeg = bearingDeg;
+            nodesData[deviceId].positionMode = 'rssi';
+            nodesData[deviceId].coordinatesDerived = true;
+            updateNodeMarker(deviceId, nodesData[deviceId]);
+          }
           toast('success', `Node #${deviceId} açısı ${bearingDeg.toFixed(0)}° olarak ayarlandı.`);
         } else {
           toast('error', 'Node açısı ayarlanamadı.');
@@ -2123,13 +2247,13 @@
       }
     }
 
-    // Hub base comes from the PC. A known venue default is used until a plausible
-    // browser location arrives, because Linux network geolocation (GeoClue) often
-    // resolves to the ISP/city centre instead of the actual address. Readings more
-    // than 3 km from the venue are ignored so a wrong network fix cannot move the
-    // hub. Venue: Lalezar Sitesi, Çamlık Mah., Pendik, İstanbul.
-    const VENUE_BASE = { lat: 40.9250072, lng: 29.2856698 };
-    const VENUE_LABEL = 'Lalezar Sitesi — Çamlık Mah., Pendik';
+    // Hub base is LIVE from the PC: watchPosition streams browser fixes and the
+    // server stores the last accurate base. Browser geolocation on Linux goes
+    // through GeoClue (BeaconDB/IP) and can be tens of kilometres off (e.g.
+    // Pendik centre ±25 km); fixes with accuracy > 200 m are shown in the status
+    // but never move the hub base. Accurate fixes update and persist automatically.
+    const LIVE_FIX_MAX_ACCURACY_M = 200;
+    let lastBasePushAt = 0;
     function haversineM(a, b) {
       const R = 6371000;
       const toRad = (d) => (d * Math.PI) / 180;
@@ -2138,32 +2262,90 @@
       const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
       return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
     }
+    function formatAccuracy(acc) {
+      return Number.isFinite(acc) ? `±${Math.round(acc)} m` : '±? m';
+    }
     function pushBaseToServer(coords) {
+      basePushPending = true;
       return adminFetch('/api/config/site', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ baseCoordinates: coords }),
-      }).catch(() => null);
+      }).then((res) => {
+        if (res && res.ok) lastBasePushAt = Date.now();
+        return res;
+      }).catch(() => null).finally(() => {
+        basePushPending = false;
+      });
     }
-    function autoLocate() {
-      const c = siteConfig.baseCoordinates || {};
-      if (typeof c.lat !== 'number' || typeof c.lng !== 'number') {
-        siteConfig = { ...siteConfig, baseCoordinates: VENUE_BASE, baseLabel: siteConfig.baseLabel || VENUE_LABEL };
-        renderBaseMarker();
-        if (map) map.setView([VENUE_BASE.lat, VENUE_BASE.lng], 17);
-        pushBaseToServer(VENUE_BASE);
+    function updateBaseControlMeta() {
+      const el = document.getElementById('pcLocInfo');
+      if (!el) return;
+      if (!navigator.geolocation) { el.innerText = 'PC canlı: tarayıcı desteklemiyor'; return; }
+      if (!livePcFix) { el.innerText = 'PC canlı: bekleniyor…'; return; }
+      const acc = Number.isFinite(livePcFix.accuracy) ? ` ±${Math.round(livePcFix.accuracy)} m` : '';
+      const coords = `${livePcFix.lat.toFixed(4)}, ${livePcFix.lng.toFixed(4)}`;
+      let suffix = '';
+      if (livePcFix.pending) suffix = ' (baz yükleniyor…)';
+      else if (livePcFix.accepted) suffix = ' ✓';
+      else if (livePcFix.provisional) suffix = ' (yaklaşık; hassas fix bekleniyor)';
+      else suffix = ' (yetersiz; baz korundu)';
+      el.innerText = `PC canlı: ${coords}${acc}${suffix}`;
+    }
+    function applyLiveFix(fix, accuracy) {
+      // Wait for the first overview so a coarse startup fix cannot overwrite the
+      // base stored on the server (watchPosition often fires before the poll).
+      if (!baseConfigLoaded) {
+        pendingLiveFix = { fix, accuracy };
+        livePcFix = { ...fix, accuracy, accepted: false, pending: true, at: Date.now() };
+        updateBaseControlMeta();
+        return false;
       }
+      const good = Number.isFinite(accuracy) && accuracy <= LIVE_FIX_MAX_ACCURACY_M;
+      const current = siteConfig.baseCoordinates || {};
+      const hasBase = typeof current.lat === 'number' && typeof current.lng === 'number';
+      // Only an accurate fix may become/persist the hub base. If the server has
+      // no base at all, show a coarse fix provisionally (local only, not saved).
+      const accepted = good;
+      const provisional = !accepted && !hasBase;
+      livePcFix = { ...fix, accuracy, accepted, provisional, at: Date.now() };
+      if (!accepted && !provisional) {
+        updateBaseControlMeta();
+        return false;
+      }
+      const moved = hasBase ? haversineM(current, fix) : Infinity;
+      siteConfig = { ...siteConfig, baseCoordinates: { lat: fix.lat, lng: fix.lng } };
+      renderBaseMarker();
+      if (!baseViewInitialized && map) {
+        map.setView([fix.lat, fix.lng], Math.max(map.getZoom(), 17));
+        baseViewInitialized = true;
+      }
+      if (accepted) {
+        const now = Date.now();
+        const shouldPush = !hasBase || (now - lastBasePushAt > 15000) || (moved > 3 && now - lastBasePushAt > 3000);
+        if (shouldPush) {
+          lastBasePushAt = now;
+          pushBaseToServer({ lat: fix.lat, lng: fix.lng }).then((res) => {
+            if (res && res.ok) setTimeout(() => fetchInitialOverview(true), 300);
+          });
+        }
+      }
+      updateBaseControlMeta();
+      return accepted;
+    }
+    function startLiveBaseLocation() {
+      if (liveBaseStarted) return;
+      liveBaseStarted = true;
+      updateBaseControlMeta();
       if (!navigator.geolocation) return;
       navigator.geolocation.watchPosition((pos) => {
-        const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        // Accept only a plausible fix near the known venue; otherwise keep the
-        // stored base (Linux network geolocation is frequently far off).
-        if (haversineM(VENUE_BASE, coords) <= 3000) {
-          siteConfig = { ...siteConfig, baseCoordinates: coords };
-          renderBaseMarker();
-          pushBaseToServer(coords);
-        }
-      }, () => { }, { enableHighAccuracy: true, maximumAge: 15000, timeout: 12000 });
+        const fix = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        const accuracy = Number.isFinite(Number(pos.coords.accuracy)) ? Number(pos.coords.accuracy) : Infinity;
+        applyLiveFix(fix, accuracy);
+      }, (err) => {
+        const el = document.getElementById('pcLocInfo');
+        if (el) el.innerText = 'PC canlı: ' + (err.message || 'konum izni yok');
+      }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 12000 });
     }
 
     function initChart() {
@@ -2719,15 +2901,27 @@
           const local = siteConfig.baseCoordinates || {};
           const hasLocal = typeof local.lat === 'number' && typeof local.lng === 'number';
           siteConfig = { ...siteConfig, ...data.site };
-          // Keep the venue default until the server has a real base; a poll that
-          // raced the first PUT must not clear the marker.
-          if (!hasIncoming && hasLocal) siteConfig.baseCoordinates = local;
+          // A just-accepted live fix can beat the next poll; don't let a stale
+          // poll overwrite it. Also keep the local base until the server has one.
+          const liveFresh = livePcFix && livePcFix.accepted && (basePushPending || Date.now() - livePcFix.at < 5000);
+          if (liveFresh) {
+            siteConfig.baseCoordinates = { lat: livePcFix.lat, lng: livePcFix.lng };
+          } else if (!hasIncoming && hasLocal) {
+            siteConfig.baseCoordinates = local;
+          }
+          const firstLoad = !baseConfigLoaded;
+          baseConfigLoaded = true;
           renderBaseMarker();
           // Centre the map on the stored base once, without fighting user panning.
           const c = siteConfig.baseCoordinates || {};
           if (!baseViewInitialized && map && typeof c.lat === 'number' && typeof c.lng === 'number') {
             map.setView([c.lat, c.lng], Math.max(map.getZoom(), 17));
             baseViewInitialized = true;
+          }
+          if (firstLoad && pendingLiveFix) {
+            const p = pendingLiveFix;
+            pendingLiveFix = null;
+            applyLiveFix(p.fix, p.accuracy);
           }
         }
 
@@ -3461,7 +3655,7 @@
       // Keep the panel fresh even if a socket event is missed (real data cadence
       // is still driven by the node beacon rate).
       setInterval(() => { if (document.body.classList.contains('gate-mode')) return; fetchInitialOverview(true); }, 3000);
-      autoLocate();
+      startLiveBaseLocation();
       connectAdminSocket(); // connect the protected socket with the verified key only after the gate opens
       setInterval(() => { updateFreshnessLabel(); }, 1000);
     }
