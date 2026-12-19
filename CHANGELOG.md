@@ -4,6 +4,13 @@ All notable changes to ASSET are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to
 follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2026-12-19
+
+### Changed
+
+- **Final Node v3 Deneysel (V1 Micro-B) enclosure:** 186×140×62 mm; base 186×140×59,5, lid 186×140×5,5; q-hub-style inset lid (186×140×2,5 top + 179×133×3 lip, 0,5 mm/side), M3×12 with Ø6,9×1,87 counterbores; MQ-2 Ø21 at x=103 z=22 with 4 q-hub posts (Ø2,8×4,59); 26×22 grille with 4 equal 5 mm slots; official V1 USB notch keys (2,25 mm / R1,125 slot, 1,45 mm / R0,725 key, 0,4 mm/side); breadboard moved back to y=12…67.
+- **Final PLA G-code (Prusa MK4, 0,4 mm):** `3d_files/node-v3-deneysel/hocayagonderdiklerim/` — base 5h19m59s / 175,9 g, lid 1h57m26s / 63,4 g; 0,20 mm, 3 walls, 4/4, 15% grid, no support, 5 mm brim, 220/60 °C. Old `gcode/` marked legacy.
+
 ## [2.1.0] - 2026-12-13
 
 First public source release. ASSET remains a prototype; field calibration and

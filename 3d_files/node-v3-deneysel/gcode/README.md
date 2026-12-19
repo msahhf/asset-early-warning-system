@@ -1,5 +1,7 @@
 # G-code — Prusa MK4 (DENEYSEL v3, V1 Micro-B, 186×140)
 
+> **LEGACY:** Bu klasördeki G-code'lar önceki geometriye (eski MQ-2/ızgara/kapak) aittir; güncel STL'lerle kullanılmaz. Güncel final PLA G-code: [`../hocayagonderdiklerim/`](../hocayagonderdiklerim/).
+
 V1 Micro-B kutusunun yeni STL’lerinden, **Prusa MK4 (0,4 mm nozul)** profiliyle OrcaSlicer CLI kullanılarak üretilmiştir.
 
 | Dosya | Parça | Süre | Filament |

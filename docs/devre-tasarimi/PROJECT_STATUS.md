@@ -1,6 +1,6 @@
 # PROJECT_STATUS — ASSET 2.1
 
-**Tarih:** 23 Kasım 2026 · **Revizyon:** 17 Aralık 2026
+**Tarih:** 23 Kasım 2026 · **Revizyon:** 19 Aralık 2026
 **Kapsam:** Depo analizi + sensör düğümü devre tasarımı, Li-Po güç sistemi, pil ölçümü ve breadboard kurulum paketi
 **Kod durumu:** 17.12.2026'da `readBatteryPct()` her iki node sketch'inde Seçenek A (A1 / 100k:100k) olarak güncellendi.
 
@@ -61,6 +61,8 @@ Detay: [`PIN_HARITASI.md`](PIN_HARITASI.md)
 | [`PRE_POWER_CHECKLIST.md`](PRE_POWER_CHECKLIST.md) | 35 maddelik güç öncesi kontrol |
 
 **Devre özeti:** MQ-2 (5 V) → 10k:10k bölücü → A0. DHT11 (3.3 V) → 10 kΩ pull-up → D4. 3.3 V → 330 Ω → LED → D1; 3.3 V → buzzer(+) , buzzer(−) → D1. MOSFET yok.
+
+**Final 3D muhafaza (19.12.2026):** `3d_files/node-v3-deneysel/` — V1 Micro-B, 186×140×62 mm; MQ-2 Ø21 (x=103, z=22) + 4 q-hub tutma pimi; 26×22 mm ızgara (4×5 mm bölme); q-hub tarzı içe geçmeli kapak (186×140×2,5 üst plaka + 179×133×3 dudak); güncel PLA G-code `3d_files/node-v3-deneysel/hocayagonderdiklerim/` altında (Prusa MK4 0,4 mm, 0,20 mm, PLA 220/60 °C).
 
 ---
 

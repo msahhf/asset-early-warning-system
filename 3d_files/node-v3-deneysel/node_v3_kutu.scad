@@ -33,32 +33,35 @@ part = "assembly"; // "base" | "lid" | "assembly" | "exploded"
 // ── Dış ölçüler — tam sayı mm ───────────────────────────────────────────────
 outer_x  = 186;   // uzunluk
 outer_y  = 140;   // genişlik / derinlik
-outer_z  = 62;    // taban + kapak toplam yükseklik
+outer_z  = 62;    // toplam yükseklik
 wall     = 3;     // yan duvar kalınlığı
 floor_t  = 3;     // taban kalınlığı
-lid_t    = 3;     // kapak kalınlığı
+lid_plate_t = 2.5; // q-hub gibi kapak üst plakası (tam dış ölçü)
+lid_lip_h   = 3.0; // içe giren dudak yüksekliği
+lid_gap     = 0.5; // dudak–iç duvar boşluğu
+lid_lip_wall= 2.0; // dudak et kalınlığı
 corner_r = 6;     // dış köşe yarıçapı
 
 // ── Sade tasarım rötuşları (dış ölçüyü değiştirmez) ─────────────────────────
-lid_lower_t = 1.5;   // kapağın tam boy alt basamağı
-lid_inset   = 1.0;   // üst basamağın kenardan içeri girintisi (basamak = 1 mm)
-groove_d    = 1.2;   // tabandaki dış çevre V gölge kanalı derinliği
-groove_z    = 55.3;  // kanal alt kotu
-groove_h    = 2.4;   // kanal yüksekliği (45° V: 1,2 mm iner + 1,2 mm çıkar)
-groove_step = 0.2;   // katman adımı — V profil katmanlarla kendinden destekli
+groove_d    = 1.2;
+groove_z    = 55.3;
+groove_h    = 2.4;
+groove_step = 0.2;
 
 inner_x = outer_x - 2*wall;           // 180
 inner_y = outer_y - 2*wall;           // 134
-inner_z = outer_z - floor_t - lid_t;  // 56
-z_lid   = floor_t + inner_z;          // 59 — kapağın oturduğu düzlem
+z_lid   = outer_z - lid_plate_t;      // 59.5 — taban üst kotu / plaka alt kotu
+inner_z = z_lid - floor_t;            // 56.5
+lid_lip_bottom = z_lid - lid_lip_h;   // 56.5 — dudak alt kotu
+boss_top_z = lid_lip_bottom - 0.5;    // 56.0 — q-hub gibi dudak altından 0.5 mm aşağıda
 
-// ── M3 vidalar (4 köşe) ─────────────────────────────────────────────────────
+// ── M3 vidalar (4 köşe) — q-hub tarzı içine göçmeli ──────────────────────────
 boss_d      = 8;      // vida kulesi çapı
 pilot_d     = 2.6;    // M3 kendinden kılavuz pilot
 pilot_depth = 12;
 lid_clear_d = 3.3;    // kapak geçiş deliği
-csk_d       = 6.9;    // M3 90° havşa
-csk_depth   = (csk_d - lid_clear_d)/2;
+cbore_d     = 6.9;    // vida başı gömme cebi (q-hub: Ø6.94)
+cbore_depth = 1.87;   // gömme derinliği (q-hub: 1.87 mm)
 
 // ── Micro-B kanalı + kılavuz tırnaklar (x=0 duvarı, DENEYSEL v3: y=38) ───────────
 // Deneyap Kart 1A V1 resmî STEP ölçüsü (mm):
@@ -78,15 +81,15 @@ usb_recess_h = 13.0;
 usb_recess_d = 1.5;
 pcb_w        = 25.414;  // Deneyap Kart 1A V1 genişlik
 pcb_t        = 1.6;   // PCB kalınlığı (alt yüz z=12.9, üst yüz z=14.5)
-notch_w      = 2.0;   // V1 STL yan oyuk ağız genişliği (2,5…4,5 mm)
-notch_r      = 1.0;   // V1 yan oyuk yuvarlak dip yarıçapı
-notch_x0     = 1.175; // USB ucu kenarından oyuk başlangıcı
-key_clear    = 0.4;   // tırnak/oyuk boşluğu (esnek; kullanıcı zımpara yapmasın)
-key_w        = notch_w - 2*key_clear;  // 1,2
-key_r        = notch_r - key_clear;    // 0,6
-key_cx       = notch_x0 + notch_w/2;   // 2,175 (duvar iç yüzünden)
+notch_w      = 2.25;  // V1 resmi ölçü: USB ucundan 1.05..3.30 mm aralık
+notch_r      = 1.125; // V1 resmi ölçü: R1.125 yuvarlak dip
+notch_x0     = 1.05;  // USB ucu kenarından oyuk başlangıcı
+key_clear    = 0.4;   // tırnak/oyuk boşluğu (0.4 mm/yan)
+key_w        = notch_w - 2*key_clear;  // 1,45
+key_r        = notch_r - key_clear;    // 0,725
+key_cx       = notch_x0 + notch_w/2;   // 2,175 (duvar iç yüzünden; merkez aynı)
 notch_depth  = 2.27;
-key_y_off    = pcb_w/2 - notch_depth/2;      // 11,572
+key_y_off    = pcb_w/2 - notch_depth + notch_r; // 11,562 (yay merkezi)
 
 // ── Güç anahtarı (KCD1-B1) — x=0 duvarı, arkada ve alçak ─────────────────────
 // SPST rocker; gövde 19×13, dış bezel 21×15, panel kesimi 19×13 (bizde 19,2×13,2).
@@ -118,10 +121,27 @@ key_h        = 11.5;   // z=3..14.5; kart PCB üstüne kadar iner, pinler yukar�
 //   (3×2 mm dikey bar; DHT11 x=133 ve buzzer x=147 arkada)
 
 // ── Ön yüz açıklıkları ──────────────────────────────────────────────────────
-front_z       = 22;    // üç açıklığın ortak merkez yüksekliği
-mq2_front_x   = 112;
-mq2_front_d   = 24;    // MQ-2 sensör başı geçiş açıklığı (baş Ø~19,5)
-logo_text     = "Boli Bolingoli Mbombo";
+// Breadboard (830 delik) kutu tabanı üzerinde duruyor:
+//   taban üstü z = floor_t = 3 mm
+//   breadboard üstü z = 3 + bb_t = 11.5 mm (bb_t = 8,5 mm; ölçülürse düzelt)
+// MQ-2 bacakları breadboard dayanığında, sensör başı merkezi breadboard üstünden
+// mq2_head_center_above_bb mm yüksekteyse (TAHMİN = 10,5 mm, kalibre et):
+//   mq2_front_z = floor_t + bb_t + mq2_head_center_above_bb ≈ 22 mm
+bb_t                          = 8.5;       // breadboard kalınlığı (mm)
+mq2_head_center_above_bb      = 10.5;      // TAHMİNI: MQ-2 baş merkezi / breadboard üstü (mm)
+mq2_front_z                   = floor_t + bb_t + mq2_head_center_above_bb; // ≈22
+front_z                       = mq2_front_z; // DHT11/ızgara yüksekliği ayrı
+mq2_front_x                   = 103;       // ızgara genişleyince 1 mm sola alındı; boşluk yine 16 mm
+mq2_front_d                   = 21;        // Ø22'de alt pim delik kenarına 0.3 mm kalıyordu; Ø21 ile boşluk ~0.8 mm (qhub görünümü)
+// MQ-2 tutma pimleri — q-hub gerçek ölçüsü (q-hub_1.STL'den):
+// Ø2.8 mm, içe doğru 4.59 mm; açıklık merkezine göre dx=±7.65,
+// dikey ofset: alt -10.15, üst +17.15 (q-hub'da desen merkezi +3.5 mm yukarıda)
+mq2_post_d     = 2.8;
+mq2_post_len   = 4.59;
+mq2_post_dx    = 7.65;
+mq2_post_dz_low= 10.15;  // alt çift yuvarlak başa yakın (headerlar yukarıda)
+mq2_post_dz_up = 17.15;  // üst çift başlıktan uzak
+logo_text                     = "Boli Bolingoli Mbombo";
 logo_size     = 8.0;
 logo_depth    = 0.4;   // 0,20 mm katmanda 2 katman
 logo_x        = 93;    // kapak ortası
@@ -185,10 +205,20 @@ module board_supports() {
     translate([3,47.7,10.9]) cube([5,3.8,2]);
 }
 
-// Izgara barları: büyük dikdörtgen kesiminden sonra base'e geri eklenir.
-// 3 adet 2 mm dikey bar; açıklıklar 6,5 mm; üst/alt duvara 1 mm gömülür.
+// MQ-2 tutma pimleri: ön iç duvardan (y=wall) içe doğru, q-hub ölçüsünde.
+module mq2_posts() {
+    for (sx=[-1,1]) {
+        translate([mq2_front_x + sx*mq2_post_dx, wall, mq2_front_z - mq2_post_dz_low])
+            rotate([-90,0,0]) cylinder(d=mq2_post_d, h=mq2_post_len);
+        translate([mq2_front_x + sx*mq2_post_dx, wall, mq2_front_z + mq2_post_dz_up])
+            rotate([-90,0,0]) cylinder(d=mq2_post_d, h=mq2_post_len);
+    }
+}
+
+// Izgara barları: 3 adet 2 mm dikey bar, z=12..36; 4 eşit bölme (her biri 5 mm).
+// x=130..156: 4×5 + 3×2 = 26 mm; bar merkezleri 136 / 143 / 150.
 module front_grille_bars() {
-    for (x=[134.5, 143.0, 151.5])
+    for (x=[136.0, 143.0, 150.0])
         translate([x, 0, 12]) cube([2, wall, 24]);
 }
 
@@ -196,25 +226,28 @@ module front_grille_bars() {
 module base() {
     difference() {
         union() {
-            // Dış kabuk — içi oyulmuş
+            // Dış kabuk — üstte açık; kapak plakası üstüne oturur, dudak içine girer
             difference() {
-                rounded_box(outer_x, outer_y, floor_t + inner_z, corner_r);
+                rounded_box(outer_x, outer_y, z_lid, corner_r);
                 translate([wall, wall, floor_t])
                     rounded_box(inner_x, inner_y, inner_z + 1, corner_r - wall);
             }
 
-            // 4 köşe vida kulesi (tepe noktası kapak düzlemine tam oturur)
+            // 4 köşe vida kulesi — dudak altından 0.5 mm aşağıda
             boss_positions() translate([0, 0, floor_t])
-                cylinder(d=boss_d, h=inner_z);
+                cylinder(d=boss_d, h=boss_top_z - floor_t);
 
             board_supports();
 
             // Micro-B takviye bloğu + oyuk kılavuz tırnakları
             usb_dock();
+
+            // MQ-2 tutma pimleri (iç ön duvar)
+            mq2_posts();
         }
 
         // Vida pilot delikleri (kör, tabana kadar inmez)
-        boss_positions() translate([0,0,z_lid - pilot_depth])
+        boss_positions() translate([0,0,boss_top_z - pilot_depth])
             cylinder(d=pilot_d, h=pilot_depth + 1);
 
         // Micro-B: duvar + takviye boyunca kablo/konnektör açıklığı
@@ -234,14 +267,14 @@ module base() {
         translate([switch_lip, switch_y - switch_recess_w/2, switch_z - switch_recess_h/2])
             cube([wall - switch_lip + 0.5, switch_recess_w, switch_recess_h]);
 
-        // Ön yüz (y=0): yalnızca üç açıklık, yan yana hafif aralıklarla
-        // MQ-2 sensör başı — Ø24
+        // Ön yüz (y=0): MQ-2 Ø22 + kısaltılmış ızgara
+        // MQ-2 sensör başı — Ø22 (x=112, z=22); 4 tutma pimi iç duvarda (mq2_posts)
         translate([mq2_front_x, wall + 1, front_z])
             rotate([90,0,0]) cylinder(d=mq2_front_d, h=wall + 2);
-        // DHT11 + buzzer havalandırma ızgarası — tek büyük dikdörtgen açıklık
-        // 32×22 mm, içinde 3 dikey bar (mapushane kapısı görünümü).
-        translate([128, -1, 13])
-            cube([32, wall + 2, 22]);
+        // DHT11 + buzzer ızgarası — yükseklik 22 mm, x 26 mm; 4 eşit bölme (5 mm)
+        // 3 adet 2 mm dikey bar z 12…36 (bar merkezleri 136/143/150).
+        translate([130, -1, 13])
+            cube([26, wall + 2, 22]);
 
         // Dış çevre V gölge kanalı — 0,2 mm katman basamaklarıyla 45° profil
         // (her katmanda en fazla 0,2 mm içeri girinti → desteksiz, takılma yok)
@@ -261,32 +294,40 @@ module base() {
     front_grille_bars();
 }
 
-// ── Kapak ───────────────────────────────────────────────────────────────────
+// ── Kapak (q-hub tarzı: tam boy üst plaka + içe giren dudak) ───────────────
 module lid_solid() {
-    // Alt basamak: tam boy (kapak oturma yüzeyi düz kalır)
+    // Üst plaka: tam dış ölçü (186×140), z=59.5…62 — dışarıda boşluk/taşma yok
     translate([0, 0, z_lid])
-        rounded_box(outer_x, outer_y, lid_lower_t, corner_r);
-    // Üst basamak: 1 mm içeriden girintili, sade çerçeve görünümü
-    translate([lid_inset, lid_inset, z_lid + lid_lower_t])
-        rounded_box(outer_x - 2*lid_inset, outer_y - 2*lid_inset,
-                    lid_t - lid_lower_t, corner_r - lid_inset);
+        rounded_box(outer_x, outer_y, lid_plate_t, corner_r);
+    // İçe giren dudak çerçevesi: 179×133, z=56.5…59.5
+    lip_x = inner_x - 2*lid_gap;
+    lip_y = inner_y - 2*lid_gap;
+    lip_r = corner_r - wall - lid_gap;
+    lip_in_x = lip_x - 2*lid_lip_wall;
+    lip_in_y = lip_y - 2*lid_lip_wall;
+    lip_in_r = max(1, lip_r - lid_lip_wall);
+    translate([(outer_x - lip_x)/2, (outer_y - lip_y)/2, lid_lip_bottom])
+        difference() {
+            rounded_box(lip_x, lip_y, lid_lip_h, lip_r);
+            translate([lid_lip_wall, lid_lip_wall, -0.01])
+                rounded_box(lip_in_x, lip_in_y, lid_lip_h + 0.02, lip_in_r);
+        }
 }
 
 module lid() {
     difference() {
         lid_solid();
 
-        // Vida geçiş delikleri + havşalar
+        // Vida geçiş delikleri + q-hub tarzı gömme cebi
         boss_positions() {
-            translate([0,0,z_lid - 1]) cylinder(d=lid_clear_d, h=lid_t + 2);
-            translate([0,0,z_lid + lid_t - csk_depth])
-                cylinder(d1=lid_clear_d, d2=csk_d, h=csk_depth + 0.05);
+            translate([0,0,z_lid - 0.1])
+                cylinder(d=lid_clear_d, h=lid_plate_t + 0.2);
+            translate([0,0,outer_z - cbore_depth])
+                cylinder(d=cbore_d, h=cbore_depth + 0.1);
         }
 
-        // Kapakta sensör/havalandırma açıklığı yok; yalnızca gömme takım adı.
-
-        // Gömme "Boli Bolingoli Mbombo" yazısı (dış ölçü 62 mm'de kalır)
-        translate([logo_x, logo_y, z_lid + lid_t - logo_depth])
+        // Gömme "Boli Bolingoli Mbombo" yazısı
+        translate([logo_x, logo_y, outer_z - logo_depth])
             linear_extrude(height=logo_depth + 0.5)
                 text(logo_text, size=logo_size,
                      font="Liberation Sans:style=Bold",
@@ -302,7 +343,8 @@ module assembled() {
 
 if (part == "base") color([0.16, 0.18, 0.20]) base();
 if (part == "lid") color([0.74, 0.77, 0.80])
-    translate([0, 0, -z_lid]) lid();  // baskı için z = 0…3
+    // Desteksiz, yüzüstü baskı: üst plaka yatağa, dudak yukarı bakar (z=0…5,5)
+    translate([0, outer_y, outer_z]) rotate([180,0,0]) lid();
 if (part == "assembly") assembled();
 if (part == "exploded") {
     color([0.16, 0.18, 0.20]) base();

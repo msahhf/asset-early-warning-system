@@ -88,6 +88,18 @@ Renk koduna uymak, ileride hata ararken zaman kazandırır.
 
 ---
 
+## 6. MQ-2 yerleşimi ve ön açıklık uyumu (FINAL — 19.12.2026)
+
+Final kutuda (`3d_files/node-v3-deneysel/`) MQ-2 breadboard'a değil, **ön duvardaki 4 q-hub tutma pimine** takılır. Breadboard devre testi için E6–E9 yerleşimi geçerlidir; kutu içinde breadboard geriye çekilir.
+
+- Kutuda MQ-2 açıklık merkezi: **(x=103, z=22)**, çap **Ø21** (x 92,5…113,5). Metal gövde Ø19,0±0,2 → ~0,9 mm radial temizleme.
+- 4 tutma pimi (q-hub gerçek ölçüsü): **Ø2,8 mm × 4,59 mm**, açıklık merkezine göre dx=±7,65, dikey **-10,15 / +17,15** → z=11,85 ve 39,15. En dar pim–delik boşluğu **0,81 mm**. Header tarafı yukarıda; pinler dikey yukarı bakar, dişi jumper yukarıdan takılır (üstte kapağa ~18 mm boşluk).
+- Ön yüz ızgarası: **26×22 mm** (x=130…156, z=13…35), **4 eşit 5 mm bölme**, 3 adet 2 mm dikey bar (merkezler 136/143/150). DHT11 x=133, buzzer x=147 arkada. MQ-2 açıklığı ile ızgara arası **16 mm**.
+- **Breadboard:** x=90…172, **y=12…67** (eski y=4…59 MQ-2 pimleriyle çakışır; yeni konumda 4,4 mm boşluk).
+- Kapak q-hub tarzı içe geçmeli: üst plaka 186×140×2,5 (z=59,5…62) + dudak 179×133×3 (z=56,5…59,5, 0,5 mm/yan boşluk); toplam yükseklik 62.
+
+---
+
 ## 5. Çizimi yeniden üretmek
 
 ```bash
