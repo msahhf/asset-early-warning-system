@@ -1773,6 +1773,7 @@
       rssiTxPowerAt1m: -59,
       rssiPathLossExponent: 2.0,
     };
+    let baseViewInitialized = false;
     let zoneHighlightLayer = null;
     let lastPacketAtMs = null;
     let droneMarker = null;
@@ -1853,7 +1854,7 @@
       map = L.map('tacticalMap', {
         zoomControl: false,
         attributionControl: false,
-      }).setView([39.9205, 32.8542], 16);
+      }).setView([VENUE_BASE.lat, VENUE_BASE.lng], 17);
 
       // Initialize the vector basemap for the selected theme; applyMapTheme uses this reference for live switching.
       vectorBaseLayer = L.maplibreGL({
@@ -2123,8 +2124,12 @@
     }
 
     // Hub base comes from the PC. A known venue default is used until a plausible
-    // browser location arrives, because Linux network geolocation is often wrong.
-    const VENUE_BASE = { lat: 40.9770, lng: 29.0894 };
+    // browser location arrives, because Linux network geolocation (GeoClue) often
+    // resolves to the ISP/city centre instead of the actual address. Readings more
+    // than 3 km from the venue are ignored so a wrong network fix cannot move the
+    // hub. Venue: Lalezar Sitesi, Çamlık Mah., Pendik, İstanbul.
+    const VENUE_BASE = { lat: 40.9250072, lng: 29.2856698 };
+    const VENUE_LABEL = 'Lalezar Sitesi — Çamlık Mah., Pendik';
     function haversineM(a, b) {
       const R = 6371000;
       const toRad = (d) => (d * Math.PI) / 180;
@@ -2143,7 +2148,7 @@
     function autoLocate() {
       const c = siteConfig.baseCoordinates || {};
       if (typeof c.lat !== 'number' || typeof c.lng !== 'number') {
-        siteConfig = { ...siteConfig, baseCoordinates: VENUE_BASE };
+        siteConfig = { ...siteConfig, baseCoordinates: VENUE_BASE, baseLabel: siteConfig.baseLabel || VENUE_LABEL };
         renderBaseMarker();
         if (map) map.setView([VENUE_BASE.lat, VENUE_BASE.lng], 17);
         pushBaseToServer(VENUE_BASE);
@@ -2151,6 +2156,8 @@
       if (!navigator.geolocation) return;
       navigator.geolocation.watchPosition((pos) => {
         const coords = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        // Accept only a plausible fix near the known venue; otherwise keep the
+        // stored base (Linux network geolocation is frequently far off).
         if (haversineM(VENUE_BASE, coords) <= 3000) {
           siteConfig = { ...siteConfig, baseCoordinates: coords };
           renderBaseMarker();
@@ -2707,8 +2714,21 @@
         }
 
         if (data.site) {
+          const incoming = data.site.baseCoordinates || {};
+          const hasIncoming = typeof incoming.lat === 'number' && typeof incoming.lng === 'number';
+          const local = siteConfig.baseCoordinates || {};
+          const hasLocal = typeof local.lat === 'number' && typeof local.lng === 'number';
           siteConfig = { ...siteConfig, ...data.site };
+          // Keep the venue default until the server has a real base; a poll that
+          // raced the first PUT must not clear the marker.
+          if (!hasIncoming && hasLocal) siteConfig.baseCoordinates = local;
           renderBaseMarker();
+          // Centre the map on the stored base once, without fighting user panning.
+          const c = siteConfig.baseCoordinates || {};
+          if (!baseViewInitialized && map && typeof c.lat === 'number' && typeof c.lng === 'number') {
+            map.setView([c.lat, c.lng], Math.max(map.getZoom(), 17));
+            baseViewInitialized = true;
+          }
         }
 
         // Seed the Events view with persisted alert history (fires/warnings that
