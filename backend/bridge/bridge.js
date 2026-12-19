@@ -10,8 +10,29 @@
  */
 
 const path = require("path");
+const fs = require("fs");
 require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
 const http = require("http");
+
+// Durable, daily raw serial logs on the PC: every line received from the Hub /
+// Node ports is appended to logs/bridge-YYYY-MM-DD.ndjson (local date).
+const LOG_DIR = process.env.ASSET_LOG_DIR || path.join(__dirname, "..", "..", "logs");
+function localDayKey(d = new Date()) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+function writeBridgeLog(type, fields = {}) {
+  try {
+    fs.mkdirSync(LOG_DIR, { recursive: true });
+    const now = new Date();
+    const file = path.join(LOG_DIR, `bridge-${localDayKey(now)}.ndjson`);
+    fs.appendFileSync(file, JSON.stringify({ ts: now.toISOString(), type, ...fields }) + "\n");
+  } catch (e) {
+    // Logging must never stop telemetry ingestion.
+  }
+}
 
 const {
   BLE_SCHEMA_V3,
@@ -402,19 +423,32 @@ function sendToBackend(entry) {
       res.on("end", () => {
         if (res.statusCode >= 200 && res.statusCode < 300) {
           console.log(
-            `✅ [Forwarded] Node #${devId} (${portName}): Schema=v${meta.schemaVersion || "?"}, Boot=${boot}, Seq=${seq}, Smoke=${meta.smokeRaw ?? payload.smokeRaw}, Temp=${meta.tempC ?? payload.tempC}°C`
+            `${new Date().toISOString()} ✅ [Forwarded] Node #${devId} (${portName}): Schema=v${meta.schemaVersion || "?"}, Boot=${boot}, Seq=${seq}, Smoke=${meta.smokeRaw ?? payload.smokeRaw}, Temp=${meta.tempC ?? payload.tempC}°C`
           );
+          writeBridgeLog("forwarded", {
+            port: portName,
+            deviceId: String(devId),
+            bootCounter: boot,
+            seqNo: seq,
+            smokeRaw: meta.smokeRaw ?? payload.smokeRaw,
+            tempC: meta.tempC ?? payload.tempC,
+            schemaVersion: meta.schemaVersion || null,
+          });
           resolve();
         } else {
           const error = new Error(`backend_status_${res.statusCode}: ${body.slice(0, 512)}`);
           error.retryable = res.statusCode >= 500 || res.statusCode === 429;
+          writeBridgeLog("forward_error", { port: portName, deviceId: String(devId), seqNo: seq, status: res.statusCode, body: body.slice(0, 300) });
           reject(error);
         }
       });
     });
     req.setTimeout(8000, () => req.destroy(new Error("backend_request_timeout")));
 
-    req.on("error", reject);
+    req.on("error", (err) => {
+      writeBridgeLog("forward_error", { port: portName, deviceId: String(devId), seqNo: seq, error: err.message });
+      reject(err);
+    });
     req.write(postData);
     req.end();
   });
@@ -448,7 +482,11 @@ function fetchAndSendThreshold(isMock) {
           const data = JSON.parse(body);
           const threshold = data?.data?.smokeThreshold;
           if (threshold !== undefined) {
-            broadcastThreshold(threshold, isMock);
+            writeBridgeLog("threshold_config", {
+              smokeThreshold: threshold,
+              nodeSmokeThresholds: data?.data?.nodeSmokeThresholds || {},
+            });
+            broadcastThreshold(threshold, isMock, data?.data?.nodeSmokeThresholds || {});
           } else {
             console.warn("⚠️ [Threshold Sync] Could not retrieve smokeThreshold:", body);
           }
@@ -464,23 +502,29 @@ function fetchAndSendThreshold(isMock) {
   req.end();
 }
 
-function broadcastThreshold(value, isMock) {
-  const cmd = `THRESHOLD:${value}\n`;
+function broadcastThreshold(value, isMock, perNode = {}) {
+  const cmdFor = (nodeId) => {
+    const per = nodeId != null && perNode && perNode[nodeId] !== undefined ? perNode[nodeId] : value;
+    return `THRESHOLD:${per}\n`;
+  };
   if (isMock) {
-    console.log(`[Threshold Sync][MOCK] Command to send to firmware: ${cmd.trim()}`);
+    console.log(`[Threshold Sync][MOCK] Command to send to firmware: ${cmdFor(null).trim()}`);
     return;
   }
   if (openSerialPorts.length === 0) {
     console.warn("⚠️ [Threshold Sync] No open serial ports found.");
     return;
   }
-  openSerialPorts.forEach(({ path: portPath, port }) => {
+  openSerialPorts.forEach(({ path: portPath, port, nodeId }) => {
     if (port && port.isOpen) {
+      const cmd = cmdFor(nodeId);
       port.write(cmd, (err) => {
         if (err) {
           console.error(`❌ [Threshold Sync] (${portPath}) Write error: ${err.message}`);
+          writeBridgeLog("threshold_write_error", { port: portPath, nodeId, error: err.message });
         } else {
-          console.log(`🔧 [Threshold Sync] (${portPath}) Sent: ${cmd.trim()}`);
+          console.log(`🔧 [Threshold Sync] (${portPath}${nodeId ? ` Node #${nodeId}` : ""}) Sent: ${cmd.trim()}`);
+          writeBridgeLog("threshold_sent", { port: portPath, nodeId: nodeId || null, command: cmd.trim() });
         }
       });
     }
@@ -512,7 +556,7 @@ function connectSocketForThresholdSync(isMock) {
     socket.on("config:updated", (newConfig) => {
       const threshold = newConfig?.smokeThreshold;
       if (threshold !== undefined) {
-        broadcastThreshold(threshold, isMock);
+        broadcastThreshold(threshold, isMock, newConfig?.nodeSmokeThresholds || {});
       }
     });
   } catch (e) {
@@ -572,59 +616,105 @@ if (require.main === module) {
         const { ReadlineParser } = require("@serialport/parser-readline");
 
         let portPaths = [];
+        let autoDetect = false;
+        const listCandidates = async () => {
+          const availablePorts = await SerialPort.list();
+          return availablePorts
+            .filter(
+              (p) =>
+                p.path.includes("ttyUSB") ||
+                p.path.includes("ttyACM") ||
+                (p.vendorId && p.vendorId.toLowerCase() === "10c4")
+            )
+            .map((p) => p.path);
+        };
+
         if (rawPortArg) {
           portPaths = rawPortArg.split(",").map((p) => p.trim()).filter(Boolean);
         } else {
-          const availablePorts = await SerialPort.list();
-          const usbPorts = availablePorts.filter(
-            (p) =>
-              p.path.includes("ttyUSB") ||
-              p.path.includes("ttyACM") ||
-              (p.vendorId && p.vendorId.toLowerCase() === "10c4")
-          );
-          portPaths = usbPorts.map((p) => p.path);
+          autoDetect = true;
+          portPaths = await listCandidates();
           if (portPaths.length === 0) portPaths = ["/dev/ttyUSB0"];
         }
 
         console.log(`🛰️ ASSET 2.1 Bridge listening on: ${portPaths.join(", ")} (@ ${baudRate} baud)`);
+        writeBridgeLog("bridge_start", { ports: portPaths, baudRate, logDir: LOG_DIR });
         connectSocketForThresholdSync(false);
 
         const serialSupervisor = createSerialPortSupervisor({
           createPort: (portPath) => new SerialPort({ path: portPath, baudRate }),
           onPort: (port, portPath) => {
             console.log(`✅ Serial port opened: ${portPath}`);
+            writeBridgeLog("port_open", { port: portPath });
             port.set({ dtr: true, rts: true }, (err) => {
               if (err) console.warn(`⚠️ (${portPath}) DTR/RTS warning: ${err.message}`);
             });
-            openSerialPorts.push({ path: portPath, port });
+            const portEntry = { path: portPath, port, nodeId: null };
+            // A port that errors without a close event must not accumulate entries.
+            const staleIdx = openSerialPorts.findIndex((entry) => entry.path === portPath);
+            if (staleIdx !== -1) openSerialPorts.splice(staleIdx, 1);
+            openSerialPorts.push(portEntry);
             if (global.thresholdSyncTimeout) clearTimeout(global.thresholdSyncTimeout);
             global.thresholdSyncTimeout = setTimeout(() => fetchAndSendThreshold(false), 800);
 
             const parser = port.pipe(new ReadlineParser({ delimiter: "\n" }));
             let lastDetectedNodeId = null;
             parser.on("data", (line) => {
+              const rawLine = String(line).replace(/[\r\n]+$/g, "");
+              if (rawLine.trim()) writeBridgeLog("serial_line", { port: portPath, line: rawLine });
               const initMatch = String(line).match(/Node\s*#(\d+)/i);
-              if (initMatch) lastDetectedNodeId = initMatch[1];
+              if (initMatch) { lastDetectedNodeId = initMatch[1]; portEntry.nodeId = initMatch[1]; }
 
               const result = parseSerialLine(line, { lastDetectedNodeId });
               if (result.action === "ack") {
                 console.log(`📟 [Firmware][${portPath}]: ${result.message}`);
+                writeBridgeLog("firmware_ack", { port: portPath, message: result.message });
               } else if (result.action === "reject") {
                 console.warn(`🚫 [Rejected][${portPath}]: ${result.reason}`);
+                writeBridgeLog("rejected", { port: portPath, reason: result.reason });
               } else if (result.action === "forward") {
-                if (result.meta?.deviceId) lastDetectedNodeId = String(result.meta.deviceId);
+                const wasUnknown = !portEntry.nodeId;
+                if (result.meta?.deviceId) { lastDetectedNodeId = String(result.meta.deviceId); portEntry.nodeId = lastDetectedNodeId; }
+                // First packet identifies the node on this port: re-sync so the
+                // per-node threshold (not the shared one) reaches the firmware.
+                if (wasUnknown && portEntry.nodeId) setTimeout(() => fetchAndSendThreshold(false), 200);
                 forwardToBackend(result.payload, result.meta, portPath);
               }
             });
           },
           onClose: (port, portPath) => {
             console.warn(`🔌 Serial port closed: ${portPath}; reconnect scheduled.`);
+            writeBridgeLog("port_close", { port: portPath });
             const index = openSerialPorts.findIndex((entry) => entry.port === port);
             if (index !== -1) openSerialPorts.splice(index, 1);
           },
-          onError: (error, portPath) => console.error(`❌ Serial port error (${portPath}): ${error.message}`),
+          onError: (error, portPath) => {
+            console.error(`❌ Serial port error (${portPath}): ${error.message}`);
+            writeBridgeLog("port_error", { port: portPath, error: error.message });
+          },
         });
         portPaths.forEach((portPath) => serialSupervisor.start(portPath));
+
+        // Hot-plug: a node or the hub can be plugged in after the service started.
+        // Re-scan periodically and attach newly appeared candidates (existing ports are
+        // ignored by the supervisor, and duplicate packets are deduplicated by the queue).
+        if (autoDetect) {
+          const rescanMs = Math.max(5000, Number.parseInt(process.env.BRIDGE_RESCAN_MS || "15000", 10) || 15000);
+          setInterval(async () => {
+            try {
+              const found = await listCandidates();
+              for (const portPath of found) {
+                if (!openSerialPorts.some((entry) => entry.path === portPath)) {
+                  console.log(`🔎 [Hot-plug] New serial candidate: ${portPath}`);
+                  writeBridgeLog("hot_plug", { port: portPath });
+                  serialSupervisor.start(portPath);
+                }
+              }
+            } catch (error) {
+              console.warn(`⚠️ [Hot-plug] Serial rescan failed: ${error.message}`);
+            }
+          }, rescanMs).unref();
+        }
       } catch (e) {
         console.warn(`⚠️ Could not start serial port: ${e.message}`);
       }

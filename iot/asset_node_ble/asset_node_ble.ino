@@ -54,7 +54,7 @@
 #define BATTERY_DIVIDER_RATIO 2.0f  // 100k / 100k = 1:2; pin gerilimi × 2 = VBAT
 #define BATTERY_OVERSAMPLE 16  // gerilim okuma başına örnek (ortalama)
 
-#define BLE_BEACON_INTERVAL_MS   2000 // 2 saniyede bir BLE/Serial yayın (demo: daha sık veri)
+#define BLE_BEACON_INTERVAL_MS   1000 // 1 saniyede bir BLE/Serial yayın (alarm geçişinde ek anında paket)
 #define SMOKE_SAMPLE_INTERVAL_MS 500  // 500 ms'de bir MQ-2 örnekleme ve lokal alarm kontrolü
 
 // ── Ölçüm / filtre ayarları ──
@@ -64,14 +64,15 @@
 #define ALARM_MIN_DWELL_MS 1000  // durum değişimi arasındaki en kısa süre
 
 // ── Eşik Değeri (Runtime'da bridge üzerinden güncellenebilir) ──
-// Node 2'nin temiz ortam 10 dakika ölçümü sonrası varsayılanı 2000 seçildi;
-// diğer düğümlerin varsayılanı 1500 olarak kalır. Değer x2 bölücü telafili ADC.
-// Bridge bağlantısında backend'in ortak smokeThreshold değeri bu varsayılanı
-// runtime'da değiştirebilir; kalıcı per-node eşik backend'de henüz yoktur.
+// 19.12.2026 temiz hava gözlemine göre node bazlı varsayılanlar:
+// 15 dk gözlemde Node 1 max ~996, Node 2 max ~946; yanlış alarmı önlemek için
+// Node 1 1200, Node 2 1100 seçildi (gaz olayında değerler 1500+ çıkıyor).
+// Bridge bağlantısında backend'in nodeSmokeThresholds değeri bu varsayılanı
+// runtime'da güncelleyebilir (THRESHOLD:<N>). Değer x2 bölücü telafili ADC.
 #if NODE_DEVICE_ID == 2
-volatile int smokeThresholdLocal = 2000;
+volatile int smokeThresholdLocal = 1100;
 #else
-volatile int smokeThresholdLocal = 1500;
+volatile int smokeThresholdLocal = 1200;
 #endif
 
 // ── Seri Port Komut Tamponu (sabit boyutlu, heap parçalanması yok) ──
@@ -88,6 +89,7 @@ bool     alarmOn          = false;
 uint32_t lastAlarmChange  = 0;
 uint32_t lastSmokeSampleMs = 0;
 uint32_t lastBeaconMs     = 0;
+bool     immediateTxPending = false;
 
 // ── 24 Baytlık Kimlik Doğrulamalı Paketlenmiş Struct (Schema v3, 80-bit HMAC) ──
 #define INVALID_TEMP_X10    0x7FFF
@@ -197,11 +199,12 @@ uint8_t readBatteryPct() {
  * Alarm çıkışını sürer (active-LOW). Sadece durum değiştiğinde yazar,
  * böylece hem gereksiz anahtarlama hem de hat gürültüsü önlenir.
  */
-void setAlarm(bool on) {
-  if (on == alarmOn) return;
+bool setAlarm(bool on) {
+  if (on == alarmOn) return false;
   alarmOn = on;
   lastAlarmChange = millis();
   digitalWrite(ALARM_PIN, on ? LOW : HIGH);
+  return true;
 }
 
 /**
@@ -315,7 +318,7 @@ void setup() {
   pAdvertising->setMaxPreferred(0x12);
   pAdvertising->start(); // BLE reklamını setup içinde bir kez başlat (döngüde sürekli aç/kapa yapılmaz)
 
-  Serial.println("✅ BLE Advertising Hazır. 5 saniyede bir veri güncellenecek.");
+  Serial.println("✅ BLE Advertising Hazır. 1 saniyede bir veri güncellenecek (alarm geçişinde anında).");
 }
 
 void updateSmokeAndAlarm() {
@@ -326,7 +329,7 @@ void updateSmokeAndAlarm() {
   bool want = alarmOn ? (latestSmokeComp > offThreshold)
                       : (latestSmokeComp > smokeThresholdLocal);
   if (want != alarmOn && (millis() - lastAlarmChange) >= ALARM_MIN_DWELL_MS) {
-    setAlarm(want);
+    if (setAlarm(want)) immediateTxPending = true; // eşik geçişi: imzalı paketi hemen gönder
   }
 }
 
@@ -343,11 +346,13 @@ void loop() {
     updateSmokeAndAlarm();
   }
 
-  // ── BLE & Seri Port Telemetri Yayını (5000 ms periyot) ──
-  if (initialized && (now - lastBeaconMs) < BLE_BEACON_INTERVAL_MS) {
+  // ── BLE & Seri Port Telemetri Yayını (1 s periyot; alarm geçişinde anında) ──
+  bool beaconDue = !initialized || (now - lastBeaconMs) >= BLE_BEACON_INTERVAL_MS;
+  if (!beaconDue && !immediateTxPending) {
     delay(20);
     return;
   }
+  immediateTxPending = false;
   initialized = true;
   lastBeaconMs = now;
 

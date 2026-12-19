@@ -19,9 +19,9 @@ const thresholdConfigSchema = new mongoose.Schema(
       required: true,
     },
     // 1b. Per-node smoke threshold overrides (deviceId -> MQ-2 ADC value).
-    //     Nodes ship with different clean-air baselines (Node #1 ~1500,
-    //     Node #2 ~2000), so the fusion engine must judge each node against
-    //     its own threshold. Keys with no entry fall back to smokeThreshold.
+    //     19.12.2026 clean-air observation: Node #1 max ~996, Node #2 max ~946;
+    //     configured overrides are 1200 / 1100 (fallback 1500 for unknown nodes).
+    //     Keys with no entry fall back to smokeThreshold.
     //     Note: this only changes the backend decision; a battery-powered node
     //     still uses its own firmware-local threshold for the local buzzer/LED.
     nodeSmokeThresholds: {

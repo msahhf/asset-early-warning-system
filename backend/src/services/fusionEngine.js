@@ -95,7 +95,7 @@ class FusionEngine {
    * 2. Heat rise rate (Delta T / Delta t)
    * 3. Sudden humidity drop
    */
-  _analyzeNodeFusion(buffer, config) {
+  _analyzeNodeFusion(buffer, config, wasWarning = false) {
     const n = buffer.length;
     if (n === 0) {
       return {
@@ -113,8 +113,17 @@ class FusionEngine {
     const sumSmoke = recentSamples.reduce((acc, s) => acc + s.smokeRaw, 0);
     const movingAvgSmoke = Math.round(sumSmoke / windowSize);
 
-    // Smoke flag: was the threshold exceeded in recent samples?
-    const smokeFlag = movingAvgSmoke >= config.smokeThreshold;
+    // Smoke flag: current filtered sample OR moving average crossing the node's
+    // threshold. The node firmware already averages 200 ADC samples + EMA, so a
+    // single filtered sample at/above threshold is a real warning; waiting for
+    // heat/humidity changes or extra samples caused the 4-10 s UI/buzzer mismatch.
+    // 10% hysteresis on release matches the node firmware's ALARM_HYST_PCT.
+    const smokeThreshold = Number(config.smokeThreshold) || 1500;
+    const releaseThreshold = Math.round(smokeThreshold * 0.9);
+    const latestSample = buffer[n - 1];
+    const latestSmoke = Number.isFinite(latestSample?.smokeRaw) ? latestSample.smokeRaw : 0;
+    const effectiveThreshold = wasWarning ? releaseThreshold : smokeThreshold;
+    const smokeFlag = latestSmoke >= effectiveThreshold || movingAvgSmoke >= effectiveThreshold;
 
     // 2. Heat rise rate (Delta T / Delta t - °C / second) over valid temp samples in active window
     let heatRateFlag = false;
@@ -152,14 +161,9 @@ class FusionEngine {
     // Independent high-smoke override (1.5x threshold) even if heat/humidity haven't shifted yet
     const highSmokeOverride = movingAvgSmoke >= Math.round(config.smokeThreshold * 1.5);
 
-    // Node-level WARNING rule:
-    // Normal: smoke_flag && (heat_rate_flag || humidity_drop_flag)
-    // Degraded (DHT failed): smoke_flag alone triggers WARNING
-    // High-smoke override: >= 1.5x smokeThreshold triggers WARNING
-    const isWarning =
-      (smokeFlag && (heatRateFlag || humidityDropFlag)) ||
-      (sensorDegraded && smokeFlag) ||
-      highSmokeOverride;
+    // Node-level WARNING rule: the node's own threshold crossing is sufficient.
+    // This keeps the local LED/buzzer decision and the backend/UI warning in sync.
+    const isWarning = smokeFlag;
 
     return {
       movingAvgSmoke,
@@ -320,8 +324,9 @@ class FusionEngine {
     } else {
       // Fire conditions are no longer met, or the fire has ended/returned to normal
       const activeAlert = this.activeZoneFireAlerts.get(zoneId);
-      if (activeAlert && !isInCooldown) {
-        // Cooldown ended and consensus dropped -> return to normal (RESOLVED)
+      if (activeAlert) {
+        // Consensus dropped -> return to normal immediately. Cooldown still
+        // prevents a new fire alert from opening; it must not prolong an old one.
         const resolvedAt = new Date();
         activeAlert.resolved = true;
         activeAlert.resolvedAt = resolvedAt;
@@ -459,7 +464,7 @@ class FusionEngine {
         $inc: { totalPacketsReceived: 1 },
       };
 
-      const prevDoc = await Device.findOneAndUpdate(atomicFilter, atomicUpdate, { new: false });
+      const prevDoc = await Device.findOneAndUpdate(atomicFilter, atomicUpdate, { returnDocument: "before" });
       if (prevDoc) {
         device = prevDoc;
         prevBoot = prevDoc.lastBootCounter || 0;
@@ -500,7 +505,7 @@ class FusionEngine {
           isNewDevice = true;
         } catch (err) {
           if (err && err.code === 11000) {
-            const retryPrev = await Device.findOneAndUpdate(atomicFilter, atomicUpdate, { new: false });
+            const retryPrev = await Device.findOneAndUpdate(atomicFilter, atomicUpdate, { returnDocument: "before" });
             if (!retryPrev) {
               const raced = await Device.findOne({ deviceId: devIdStr });
               return {
@@ -564,12 +569,12 @@ class FusionEngine {
       seqNo: numSeq,
     });
 
-    const fusion = this._analyzeNodeFusion(buffer, evalConfig);
+    const wasWarning = this.activeNodeWarnings.has(String(deviceId));
+    const fusion = this._analyzeNodeFusion(buffer, evalConfig, wasWarning);
 
     // 3. Update node status
     let nodeStatus = "online";
     if (fusion.isWarning) {
-      const wasWarning = this.activeNodeWarnings.has(String(deviceId));
       nodeStatus = "warning";
       this.activeNodeWarnings.set(String(deviceId), {
         timestamp: timestamp.getTime(),
@@ -618,13 +623,20 @@ class FusionEngine {
         }
       }
     } else {
-      const wasWarning = this.activeNodeWarnings.delete(String(deviceId));
+      this.activeNodeWarnings.delete(String(deviceId));
       if (wasWarning && source !== "sim" && Alert.db && Alert.db.readyState === 1) {
         try {
           await Alert.updateMany(
             { severity: "warning", resolved: false, triggeringDeviceIds: String(deviceId) },
             { resolved: true, resolvedAt: new Date() }
           );
+          if (io) {
+            emitAdmin(io, "node:warning-cleared", {
+              deviceId: String(deviceId),
+              zoneId: device.zoneId,
+              timestamp: new Date().toISOString(),
+            });
+          }
         } catch (e) {
           logger.warn(`[FusionEngine] warning resolve failed: ${e.message}`);
         }

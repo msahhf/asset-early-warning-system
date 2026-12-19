@@ -417,6 +417,117 @@ exports.updateSiteConfig = async (req, res, next) => {
   }
 };
 
+// ── GET /api/sensors/history?date=YYYY-MM-DD&deviceId=1 ──
+// Daily, downsampled sensor history for the dashboard chart. The raw rows stay
+// in MongoDB; the response is capped so a full day loads quickly in the browser.
+const HISTORY_MAX_POINTS_PER_NODE = 900;
+
+function localDayRange(dateStr) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ""))) return null;
+  const [y, m, d] = String(dateStr).split("-").map(Number);
+  const start = new Date(y, m - 1, d, 0, 0, 0, 0);
+  if (
+    start.getFullYear() !== y ||
+    start.getMonth() !== m - 1 ||
+    start.getDate() !== d
+  ) {
+    return null;
+  }
+  const end = new Date(start);
+  end.setDate(end.getDate() + 1);
+  return { start, end, date: dateStr };
+}
+
+function todayLocalKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+exports.getSensorHistory = async (req, res, next) => {
+  try {
+    const day = localDayRange(req.query.date || todayLocalKey());
+    if (!day) {
+      return res.status(400).json({ success: false, message: "date must be YYYY-MM-DD." });
+    }
+    const deviceId = req.query.deviceId ? String(req.query.deviceId) : null;
+    const filter = {
+      timestamp: { $gte: day.start, $lt: day.end },
+      source: "hardware",
+    };
+    if (deviceId) filter.deviceId = deviceId;
+
+    const rows = await SensorLog.find(filter)
+      .select("deviceId timestamp smokeRaw tempC humidityPct movingAvgSmoke")
+      .sort({ timestamp: 1 })
+      .lean();
+
+    const byNode = new Map();
+    for (const row of rows) {
+      const id = String(row.deviceId);
+      if (!byNode.has(id)) byNode.set(id, []);
+      byNode.get(id).push({
+        t: row.timestamp,
+        smokeRaw: row.smokeRaw,
+        tempC: row.tempC,
+        humidityPct: row.humidityPct,
+        movingAvgSmoke: row.movingAvgSmoke,
+      });
+    }
+
+    const nodes = [];
+    for (const [id, points] of byNode.entries()) {
+      const count = points.length;
+      const step = Math.max(1, Math.ceil(count / HISTORY_MAX_POINTS_PER_NODE));
+      const sampled = [];
+      for (let i = 0; i < count; i += step) sampled.push(points[i]);
+      if (sampled[sampled.length - 1] !== points[count - 1]) sampled.push(points[count - 1]);
+      nodes.push({ deviceId: id, count, step, points: sampled });
+    }
+    nodes.sort((a, b) => Number(a.deviceId) - Number(b.deviceId));
+
+    res.json({
+      success: true,
+      date: day.date,
+      start: day.start,
+      end: day.end,
+      maxPointsPerNode: HISTORY_MAX_POINTS_PER_NODE,
+      nodes,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ── GET /api/alerts/history?date=YYYY-MM-DD ──
+// Persistent, day-scoped alert/event history for the Events view.
+exports.getAlertHistory = async (req, res, next) => {
+  try {
+    const day = localDayRange(req.query.date || todayLocalKey());
+    if (!day) {
+      return res.status(400).json({ success: false, message: "date must be YYYY-MM-DD." });
+    }
+    const alerts = await Alert.find({
+      $or: [
+        { createdAt: { $gte: day.start, $lt: day.end } },
+        { resolvedAt: { $gte: day.start, $lt: day.end } },
+      ],
+    })
+      .sort({ createdAt: -1 })
+      .limit(1000)
+      .lean();
+
+    const counts = {
+      fire: alerts.filter((a) => a.severity === "fire").length,
+      warning: alerts.filter((a) => a.severity === "warning").length,
+      resolved: alerts.filter((a) => a.resolvedAt).length,
+    };
+
+    res.json({ success: true, date: day.date, start: day.start, end: day.end, counts, alerts });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // ── GET /api/devices/nodes-overview (all dashboard nodes) ─
 exports.getNodesOverview = async (req, res, next) => {
   try {

@@ -133,7 +133,7 @@ bridge_mode_from_cmdline() {
   local cmd="$1" p
   case "$cmd" in *--mock*) printf 'mock'; return ;; esac
   p="$(printf '%s' "$cmd" | grep -o -- '--port=[^ ]*' | head -n1 | cut -d= -f2-)"
-  if [ -n "$p" ]; then printf 'live:%s' "$p"; else printf 'unknown'; fi
+  if [ -n "$p" ]; then printf 'live:%s' "$p"; else printf 'auto'; fi
 }
 
 # stop_group <label> <pid_file> <cmdline_match>
@@ -338,8 +338,8 @@ cmd_start() {
         mode="live:$candidates"
       else
         joined="$(printf '%s\n' "$candidates" | sed '/^$/d' | paste -sd, -)"
-        say "INF: Multiple serial candidates found -> starting LIVE bridge on all: $joined"
-        mode="live:$joined"
+        say "INF: Multiple serial candidates found ($joined) -> bridge auto-detect + hot-plug (all ports, duplicates deduplicated)."
+        mode="auto"
       fi
     fi
   fi
@@ -347,6 +347,7 @@ cmd_start() {
   local br_args=""
   case "$mode" in
     mock)   br_args="--mock"; say "INF: No serial port candidate found -> starting bridge in MOCK mode..." ;;
+    auto)   br_args=""; say "INF: Bridge auto-detect mode (hub + nodes, hot-plug rescan)..." ;;
     live:*) port="${mode#live:}"; br_args="--port=$port"
             say "INF: Hub candidate detected -> starting bridge in LIVE serial mode..." ;;
   esac
@@ -451,6 +452,7 @@ cmd_status() {
     case "$mode" in
       mock)    say "Bridge: RUNNING (pid $brpid) | mode=MOCK (virtual stream) | log=$BR_LOG" ;;
       live:*)  say "Bridge: RUNNING (pid $brpid) | mode=LIVE | port=${mode#live:} | log=$BR_LOG" ;;
+      auto)    say "Bridge: RUNNING (pid $brpid) | mode=AUTO (hub + hot-plug) | log=$BR_LOG" ;;
       *)       say "Bridge: RUNNING (pid $brpid) | mode=unknown (no port/mock argument found in cmdline)" ;;
     esac
     if tail -n 200 "$BR_LOG" 2>/dev/null | grep -q "Serial port closed"; then

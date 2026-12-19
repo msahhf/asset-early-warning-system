@@ -11,6 +11,8 @@
 #include <BLEAdvertisedDevice.h>
 #include <Preferences.h>
 #include <mbedtls/md.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 
 #define SCAN_DURATION_SEC   5
 #define SCAN_INTERVAL_MS    100
@@ -72,6 +74,7 @@ bool constantTimeEqual(const uint8_t *a, const uint8_t *b, size_t len) {
 
 BLEScan* pBLEScan;
 Preferences hubPrefs;
+static SemaphoreHandle_t serialMutex = nullptr;
 static uint32_t lastBoot[MAX_TRACKED_NODES] = {0};
 static uint32_t lastSeq[MAX_TRACKED_NODES] = {0};
 static volatile bool dirtyBoot[MAX_TRACKED_NODES] = {false};
@@ -145,16 +148,22 @@ class MyAdvertisedDeviceCallbacks: public BLEAdvertisedDeviceCallbacks {
       snprintf(hexBuf + i * 2, 3, "%02x", pktBytes[i]);
     }
 
-    Serial.printf("{\"schemaVersion\":3,\"deviceId\":%d,\"tempC\":%s,\"humidityPct\":%s,\"smokeRaw\":%d,\"bootCounter\":%u,\"seqNo\":%u,\"batteryPct\":%d,\"rssi\":%d,\"authOk\":true,\"rawHex\":\"%s\"}\n",
-                  packet->device_id,
-                  tempBuf,
-                  humBuf,
-                  smokeRaw,
-                  packet->boot_counter,
-                  seqNo,
-                  batteryPct,
-                  advertisedDevice.getRSSI(),
-                  hexBuf);
+    // BLE callback'leri serial TX'i bölmesin: satırı mutex içinde tek parça
+    // gönder ve TX tamamlanmasını bekle (interleaved JSON -> bridge reject).
+    char lineBuf[320];
+    int lineLen = snprintf(lineBuf, sizeof(lineBuf),
+                  "{\"schemaVersion\":3,\"deviceId\":%d,\"tempC\":%s,\"humidityPct\":%s,\"smokeRaw\":%d,\"bootCounter\":%u,\"seqNo\":%u,\"batteryPct\":%d,\"rssi\":%d,\"authOk\":true,\"rawHex\":\"%s\"}",
+                  packet->device_id, tempBuf, humBuf, smokeRaw,
+                  packet->boot_counter, seqNo, batteryPct,
+                  advertisedDevice.getRSSI(), hexBuf);
+    if (lineLen > 0) {
+      bool locked = (serialMutex == nullptr) || (xSemaphoreTake(serialMutex, pdMS_TO_TICKS(100)) == pdTRUE);
+      if (locked) {
+        Serial.println(lineBuf);
+        Serial.flush();
+        if (serialMutex != nullptr) xSemaphoreGive(serialMutex);
+      }
+    }
   }
 };
 
@@ -173,6 +182,7 @@ void setup() {
     lastBoot[id] = hubPrefs.getUInt(key, 0);
   }
 
+  serialMutex = xSemaphoreCreateMutex();
   BLEDevice::init("ASSET-HUB-CENTRAL");
   pBLEScan = BLEDevice::getScan();
   pBLEScan->setAdvertisedDeviceCallbacks(&advertisedDeviceCallbacks, true);

@@ -41,3 +41,6 @@ iot/**/.pio/
 # Retired root-level agent notes; do not track these files
 /AGENTS.md
 /BURADAN_BASLA.md
+
+# Daily bridge/hub raw logs
+/logs/

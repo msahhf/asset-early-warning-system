@@ -957,6 +957,16 @@
       overflow-y: auto;
     }
 
+    .evt-day-head {
+      margin: 6px 0 2px;
+      padding: 3px 4px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: var(--c-cyber);
+      border-bottom: 1px dashed var(--border-subtle);
+    }
+
     .event-item {
       display: flex;
       align-items: center;
@@ -1507,13 +1517,20 @@
         <div class="panel-card">
           <div class="panel-header">
             <h3>Canlı Telemetri</h3>
-            <span style="font-family: var(--font-mono); font-size: 11px; color: var(--c-cyber);"
-              id="selectedNodeLabel">Node #1 + Node #2</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <input type="date" id="chartDate" class="key-input"
+                style="width:auto;min-width:135px;padding:5px 7px;font-size:12px;"
+                aria-label="Grafik günü" onchange="onDataDayChange()">
+              <button class="btn btn-quiet" type="button" onclick="setDataDayToToday()"
+                style="padding:5px 9px;font-size:12px;">Bugün</button>
+              <span style="font-family: var(--font-mono); font-size: 11px; color: var(--c-cyber);"
+                id="selectedNodeLabel">Node #1 + Node #2</span>
+            </div>
           </div>
           <div class="chart-container">
             <canvas id="telemetryChart" aria-label="Smoke, temperature, and humidity time-series chart"></canvas>
           </div>
-          <div class="panel-note">Son 25 ölçüm • Duman (MQ-2 ADC), sıcaklık (°C), nem (%).</div>
+          <div class="panel-note" id="chartNote">Bugünün ölçümleri • Duman (MQ-2 ADC), sıcaklık (°C), nem (%).</div>
         </div>
       </div>
 
@@ -1550,7 +1567,13 @@
       <div class="panel-card">
         <div class="panel-header">
           <h3>Olay Günlüğü</h3>
-          <span class="panel-note">Kalıcı uyarı/yangın kayıtları ve canlı olaylar listelenir.</span>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <input type="date" id="eventDate" class="key-input"
+              style="width:auto;min-width:135px;padding:5px 7px;font-size:12px;"
+              aria-label="Olay günü" onchange="onEventDayChange()">
+            <button class="btn btn-quiet" type="button" onclick="setEventDayToToday()"
+              style="padding:5px 9px;font-size:12px;">Bugün</button>
+          </div>
         </div>
         <div class="counter-row" id="evtCounters">
           <span>Alarmlar: <b id="cntFire">0</b></span>
@@ -1598,23 +1621,23 @@
           </div>
 
           <div class="config-field">
-            <label for="inputSmoke"><span>Duman Eşiği (MQ-2 ADC)</span><span class="val"
+            <label for="inputSmoke"><span>Yedek Duman Eşiği (MQ-2 ADC)</span><span class="val"
                 id="valSmoke">1500</span></label>
             <input type="number" id="inputSmoke" min="300" max="3000" step="25" value="1500">
-            <span class="hint">Bu değerin üzerindeki hareketli ortalama duman bayrağını tetikler.</span>
+            <span class="hint">Node bazlı eşiği olmayan cihazlar için yedek değer. Asıl değerlendirme aşağıdaki node eşikleriyle yapılır.</span>
           </div>
 
           <div class="config-field">
             <label><span>Node Bazlı Duman Eşiği (MQ-2 ADC)</span></label>
             <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
               <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--text-muted);">Node 1
-                <input type="number" id="inputSmokeNode1" min="1" max="4095" step="25" placeholder="1500">
+                <input type="number" id="inputSmokeNode1" min="1" max="4095" step="25" placeholder="1200">
               </label>
               <label style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--text-muted);">Node 2
-                <input type="number" id="inputSmokeNode2" min="1" max="4095" step="25" placeholder="2000">
+                <input type="number" id="inputSmokeNode2" min="1" max="4095" step="25" placeholder="1100">
               </label>
             </div>
-            <span class="hint">Her node kendi MQ-2 temiz hava tabanına göre değerlendirilir (Node 1 ≈1500, Node 2 ≈2000). Boş bırakılırsa yukarıdaki ortak eşik kullanılır. Bu yalnızca backend kararını değiştirir; pille çalışan node'un yerel buzzer'ı kendi firmware eşiğini kullanır.</span>
+            <span class="hint">Her node kendi MQ-2 temiz hava tabanına göre değerlendirilir (gözlem: Node 1 max ~996, Node 2 max ~946; öneri: Node 1 1200, Node 2 1100). Node eşiği doluysa yedek eşik kullanılmaz. Değerler bağlı node firmware'ine THRESHOLD komutuyla da gönderilir.</span>
           </div>
 
           <div class="config-field">
@@ -1653,38 +1676,6 @@
 
         <div class="panel-card">
           <div class="panel-header">
-            <h3>Test Senaryoları</h3>
-            <span class="panel-note">Geçici demo — kalıcı veri değiştirmez</span>
-          </div>
-          <div class="sim-actions">
-            <div class="sim-item">
-              <div>
-                <div class="t">Temiz hava</div>
-                <div class="d">Tüm node'lar normale döner, aktif alarm kapanır.</div>
-              </div>
-              <button class="btn btn-secondary" onclick="triggerScenario('normal')">Çalıştır</button>
-            </div>
-            <div class="sim-item">
-              <div>
-                <div class="t">Tekli Uyarı</div>
-                <div class="d">Bir node UYARI verir; konsensüs oluşmaz.</div>
-              </div>
-              <button class="btn btn-secondary" onclick="triggerScenario('single_warning')">Çalıştır</button>
-            </div>
-            <div class="sim-item">
-              <div>
-                <div class="t" style="color: var(--c-danger);">Konsensüs Yangın</div>
-                <div class="d">İki node UYARI verir → yangın alarmı (demo).
-                  </div>
-              </div>
-              <button class="btn btn-danger" onclick="triggerScenario('consensus_fire')">Çalıştır</button>
-            </div>
-          </div>
-          <div class="sim-result-row" id="simResult"></div>
-        </div>
-
-        <div class="panel-card">
-          <div class="panel-header">
             <h3>Node Konumu ve Zon</h3>
             <span class="panel-note">Drag a node to set its bearing from the base; distance is estimated from RSSI</span>
           </div>
@@ -1704,30 +1695,16 @@
 
         <div class="panel-card">
           <div class="panel-header">
-            <h3>Teknik Araçlar</h3>
-            <span class="panel-note">Bu görünümde 3 saniyede bir yenilenir</span>
+            <h3>Panel Anahtarı</h3>
+            <span class="panel-note">Yalnızca bu oturumda (sessionStorage) tutulur.</span>
           </div>
           <div class="tool-rows">
-            <div>
-              <div class="tool-line" id="healthInfo">Yükleniyor…</div>
-              <div class="tool-actions" style="margin-top: 6px;">
-                <button class="btn btn-secondary" onclick="runHealthCheck()">Sağlık Kontrolü</button>
-                <button class="btn btn-secondary" onclick="showSysInfo()">Sistem Bilgisi</button>
-              </div>
-            </div>
-            <div class="tool-line" id="sysInfo">Sistem bilgisi anahtarla birlikte otomatik yüklenir; elle getirmek için "Sistem Bilgisi"
-              kullanın.</div>
-
-            <div style="border-top: 1px solid var(--border-subtle); padding-top: 10px;">
-              <div class="tool-line" id="keyState">ADMIN anahtarı: bu oturumda kayıtlı değil.</div>
-              <div class="tool-actions" style="margin-top: 8px;">
-                <input type="password" class="key-input" id="keyInput" placeholder="ADMIN_API_KEY girin"
-                  autocomplete="off" aria-label="ADMIN API key">
-                <button class="btn btn-primary" onclick="saveKeyFromField()">Kaydet</button>
-                <button class="btn btn-quiet" onclick="clearKey()">Temizle</button>
-              </div>
-              <div class="panel-note" style="margin-top: 6px;">Anahtar yalnızca bu sekmede (sessionStorage) tutulur
-                ve hiçbir zaman gösterilmez.</div>
+            <div class="tool-line" id="keyState">ADMIN anahtarı: bu oturumda kayıtlı değil.</div>
+            <div class="tool-actions" style="margin-top: 8px;">
+              <input type="password" class="key-input" id="keyInput" placeholder="ADMIN_API_KEY girin"
+                autocomplete="off" aria-label="ADMIN API key">
+              <button class="btn btn-primary" onclick="saveKeyFromField()">Kaydet</button>
+              <button class="btn btn-quiet" onclick="clearKey()">Temizle</button>
             </div>
           </div>
         </div>
@@ -1767,6 +1744,7 @@
     let vectorBaseLayer = null; // vector basemap layer (global reference for theme changes)
     let nodeMarkers = {};
     let baseMarker = null;
+    let nodeLinkLayer = null;
     let siteConfig = {
       baseLabel: 'Hub / Base Station',
       baseCoordinates: { lat: null, lng: null },
@@ -1790,6 +1768,11 @@
     let nodesData = {};
     let selectedDeviceId = "1";
     let totalNodes = 2;
+    let dataDay = dateKeyLocal(new Date());
+    let eventDay = dateKeyLocal(new Date());
+    let historyRequestSeq = 0;
+    let historyDayLoaded = null;
+    let eventsRefreshTimer = null;
     let currentConfig = {
       smokeThreshold: 1500,
       nodeSmokeThresholds: {},
@@ -1799,7 +1782,7 @@
       cooldownSeconds: 45,
     };
 
-    // Session event log (no persistent records; live socket events only).
+    // Persistent, day-scoped event log (loaded from /api/alerts/history).
     let eventLog = [];
     let eventFilter = 'all';
     let selectedEventIndex = null;
@@ -1812,6 +1795,18 @@
 
     const $ = (id) => document.getElementById(id);
 
+    function dateKeyLocal(d = new Date()) {
+      const x = d instanceof Date ? d : new Date(d);
+      return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    }
+    function timeLabel(ts) {
+      const d = ts instanceof Date ? ts : new Date(ts);
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    }
+    function validDateKey(v) {
+      return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !Number.isNaN(new Date(v + 'T00:00:00').getTime());
+    }
+
     // ── Helpers: Views, Toasts ──
     function switchView(name) {
       ['monitor', 'events', 'maint'].forEach((v) => {
@@ -1821,12 +1816,6 @@
       // Refresh the Leaflet container size when the view changes (defense against 0x0 initialization).
       if (name === 'monitor' && map) {
         setTimeout(() => { try { map.invalidateSize({ pan: false }); } catch (_) { } }, 60);
-      }
-      // Refresh technical tools only while the Maintenance view is active.
-      if (name === 'maint') {
-        startToolTimer();
-      } else {
-        stopToolTimer();
       }
     }
 
@@ -1958,8 +1947,8 @@
     // bearing, which can put nodes within a metre of the hub (sub-pixel at map
     // zoom). Keep the real coordinates in data/popups, but draw such nodes on a
     // small fan around the hub so every marker stays visible and draggable.
-    const NODE_DISPLAY_MIN_R_PX = 42;
-    const NODE_DISPLAY_MIN_SEP_PX = 38;
+    const NODE_DISPLAY_MIN_R_PX = 58;
+    const NODE_DISPLAY_MIN_SEP_PX = 54;
     function normDeg(d) { return ((d % 360) + 360) % 360; }
     function angleDiffDeg(a, b) { return ((b - a + 540) % 360) - 180; }
 
@@ -2043,6 +2032,34 @@
       return !!(d && typeof d.moving === 'function' && d.moving());
     }
 
+    // Schematic (AC-style) hub→node links: dashed, drawn to the *display*
+    // positions so the spacing stays readable when markers are fanned out.
+    function renderNodeLinks() {
+      if (!map) return;
+      if (!nodeLinkLayer) nodeLinkLayer = L.layerGroup().addTo(map);
+      nodeLinkLayer.clearLayers();
+      const base = siteConfig.baseCoordinates || {};
+      if (typeof base.lat !== 'number' || typeof base.lng !== 'number') return;
+      Object.keys(nodeMarkers).forEach((id) => {
+        const d = nodeDisplayMeta[id];
+        if (!d) return;
+        const status = nodesData[id]?.status || 'online';
+        let color = '#1e8a54';
+        if (status === 'warning') color = '#a86612';
+        if (status === 'fire') color = '#b43e35';
+        if (status === 'offline') color = '#8e9992';
+        L.polyline([[base.lat, base.lng], [d.lat, d.lng]], {
+          color,
+          weight: 1.6,
+          opacity: 0.65,
+          dashArray: '6, 5',
+          interactive: true,
+        })
+          .bindTooltip(`AC · Hub → Node #${escapeHtml(id)}`, { sticky: true })
+          .addTo(nodeLinkLayer);
+      });
+    }
+
     function applyDisplayPositions() {
       if (!map) return;
       Object.keys(nodeMarkers).forEach((id) => {
@@ -2051,6 +2068,7 @@
         const marker = nodeMarkers[id];
         if (!isMarkerDragging(marker)) marker.setLatLng([d.lat, d.lng]);
       });
+      renderNodeLinks();
     }
 
     function updateNodeMarker(deviceId, node) {
@@ -2062,6 +2080,7 @@
           delete nodeMarkers[deviceId];
         }
         delete nodeDisplayMeta[deviceId];
+        applyDisplayPositions();
         return;
       }
 
@@ -2153,6 +2172,7 @@
         if (livePcFix && livePcFix.accepted) liveNote = `<br>PC canlı · ${formatAccuracy(livePcFix.accuracy)}`;
         else if (livePcFix && livePcFix.provisional) liveNote = `<br>PC yaklaşık · ${formatAccuracy(livePcFix.accuracy)}`;
         baseMarker.bindPopup(`<b>${escapeHtml(siteConfig.baseLabel || 'Hub / Base Station')}</b><br>${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}${liveNote}`);
+        renderNodeLinks();
       } else if (baseMarker) {
         try { map.removeLayer(baseMarker); } catch (_) { }
         baseMarker = null;
@@ -2286,10 +2306,14 @@
       const acc = Number.isFinite(livePcFix.accuracy) ? ` ±${Math.round(livePcFix.accuracy)} m` : '';
       const coords = `${livePcFix.lat.toFixed(4)}, ${livePcFix.lng.toFixed(4)}`;
       let suffix = '';
-      if (livePcFix.pending) suffix = ' (baz yükleniyor…)';
+      if (livePcFix.pending) suffix = ' (baz yükleniyor...)';
       else if (livePcFix.accepted) suffix = ' ✓';
       else if (livePcFix.provisional) suffix = ' (yaklaşık; hassas fix bekleniyor)';
       else suffix = ' (yetersiz; baz korundu)';
+      // Linux/GeoClue IP fallback'i ±25 km'ye kadar çıkabiliyor; kullanıcıya nedeni göster.
+      if (Number.isFinite(livePcFix.accuracy) && livePcFix.accuracy > 5000) {
+        suffix += ' · IP tabanlı kaba konum';
+      }
       el.innerText = `PC canlı: ${coords}${acc}${suffix}`;
     }
     function applyLiveFix(fix, accuracy) {
@@ -2395,6 +2419,50 @@
       if (ds[1]) ds[1].data = n2;
       if (ds[2]) ds[2].data = avg;
       telemetryChart.update('none');
+    }
+
+    // ── 3a. Day-scoped history (chart) ──
+    async function loadHistoryForDay(day) {
+      if (!validDateKey(day)) day = dateKeyLocal(new Date());
+      dataDay = day;
+      const input = $('chartDate');
+      if (input) input.value = day;
+      const note = $('chartNote');
+      if (note) note.innerText = `${day} ölçümleri • Duman (MQ-2 ADC), sıcaklık (°C), nem (%).`;
+      const seq = ++historyRequestSeq;
+      try {
+        const res = await adminFetch(`/api/sensors/history?date=${encodeURIComponent(day)}`);
+        if (!res || !res.ok) return;
+        const d = await res.json();
+        if (seq !== historyRequestSeq || !d.success) return;
+        historyDayLoaded = day;
+        // Reset the chart to the selected day; live socket appends only for today.
+        Object.keys(nodesData).forEach((id) => { nodesData[id].history = []; });
+        for (const node of d.nodes || []) {
+          const id = String(node.deviceId);
+          if (!nodesData[id]) nodesData[id] = { history: [] };
+          nodesData[id].history = (node.points || []).map((p) => ({
+            time: timeLabel(p.t),
+            smokeRaw: p.smokeRaw,
+            tempC: p.tempC,
+            humidityPct: p.humidityPct,
+          }));
+          if (node.count > (node.points || []).length && note) {
+            note.innerText = `${day} • ${node.count} kayıt, grafikte ${node.points.length} nokta (seyreltilmiş).`;
+          }
+        }
+        updateChartForNode();
+      } catch (_) {
+        if (note) note.innerText = `${day} verisi yüklenemedi.`;
+      }
+    }
+
+    function onDataDayChange() {
+      const v = $('chartDate')?.value;
+      loadHistoryForDay(validDateKey(v) ? v : dateKeyLocal(new Date()));
+    }
+    function setDataDayToToday() {
+      loadHistoryForDay(dateKeyLocal(new Date()));
     }
 
     // ── 3b. Theme — light by default; preference is stored in localStorage. ──
@@ -2925,30 +2993,6 @@
           }
         }
 
-        // Seed the Events view with persisted alert history (fires/warnings that
-        // were recorded server-side), merging without duplicating live events.
-        if (Array.isArray(data.recentAlerts) && data.recentAlerts.length > 0) {
-          const seen = new Set(eventLog.map((e) => `${e.t ? new Date(e.t).getTime() : 0}|${e.message || ''}`));
-          data.recentAlerts.forEach((a) => {
-            const t = new Date(a.createdAt || Date.now());
-            const key = `${t.getTime()}|${a.message || ''}`;
-            if (seen.has(key)) return;
-            seen.add(key);
-            eventLog.push({
-              t,
-              type: a.severity === 'fire' ? 'fire' : 'warning',
-              severity: a.severity,
-              zone: a.zoneId,
-              deviceIds: a.triggeringDeviceIds || [],
-              message: a.message || '',
-              resolved: !!a.resolved,
-            });
-          });
-          eventLog.sort((x, y) => new Date(y.t || 0) - new Date(x.t || 0));
-          if (eventLog.length > 200) eventLog.length = 200;
-          renderEvents();
-        }
-
         totalNodes = data.nodes?.length || 2;
 
         if (data.hangarCoordinates) {
@@ -2994,7 +3038,9 @@
             smokeRaw: latest?.smokeRaw ?? d.smokeRaw,
             tempC: latest ? latest.tempC : d.tempC,
             humidityPct: latest ? latest.humidityPct : d.humidityPct,
-            history: logs,
+            // Keep the selected day's chart history; only use the 20-row seed
+            // before the day-history request has populated it.
+            history: (historyDayLoaded === dataDay && nodesData[id]) ? (nodesData[id].history || []) : logs,
           };
           updateNodeMarker(id, nodesData[id]);
         });
@@ -3102,12 +3148,78 @@
         lastActiveAlerts.map((a) => `${(a.zoneId || 'zone').toUpperCase()} (${a.severity || 'fire'})`).join(' • ');
     }
 
-    // ── 9. Event Log (session-only) ──
+    // ── 9. Event Log (persistent, day-scoped) ──
     function pushEvent(entry) {
-      entry.t = new Date();
+      entry.t = entry.t instanceof Date ? entry.t : new Date();
+      if (dateKeyLocal(entry.t) !== eventDay) return; // only show the selected day
       eventLog.unshift(entry);
-      if (eventLog.length > 200) eventLog.pop();
+      if (eventLog.length > 500) eventLog.pop();
       renderEvents();
+    }
+
+    async function loadEventsForDay(day, silent = false) {
+      if (!validDateKey(day)) day = dateKeyLocal(new Date());
+      eventDay = day;
+      const input = $('eventDate');
+      if (input) input.value = day;
+      try {
+        const res = await adminFetch(`/api/alerts/history?date=${encodeURIComponent(day)}`);
+        if (!res || !res.ok) return;
+        const data = await res.json();
+        if (!data.success) return;
+        const entries = [];
+        for (const a of data.alerts || []) {
+          const t = new Date(a.createdAt);
+          const type = a.severity === 'fire' ? 'fire' : 'warning';
+          const coords = a.coordinates && typeof a.coordinates.lat === 'number' ? a.coordinates : null;
+          if (dateKeyLocal(t) === day) {
+            entries.push({
+              id: a.alertId,
+              t,
+              type,
+              severity: a.severity,
+              zone: a.zoneId,
+              deviceIds: a.triggeringDeviceIds || [],
+              message: a.message || '',
+              resolved: !!a.resolved,
+              coords,
+            });
+          }
+          const resolvedAt = a.resolvedAt ? new Date(a.resolvedAt) : null;
+          if (resolvedAt && dateKeyLocal(resolvedAt) === day) {
+            entries.push({
+              id: `${a.alertId}-resolved`,
+              t: resolvedAt,
+              type: 'resolved',
+              severity: 'safe',
+              zone: a.zoneId,
+              deviceIds: a.triggeringDeviceIds || [],
+              message: `Alarm çözüldü: ${a.message || a.zoneId || ''}`,
+              coords,
+            });
+          }
+        }
+        entries.sort((x, y) => y.t - x.t);
+        eventLog = entries;
+        selectedEventIndex = null;
+        resetEventDetail();
+        renderEvents();
+      } catch (_) {
+        if (!silent) toast('error', `${day} olayları yüklenemedi.`);
+      }
+    }
+
+    function onEventDayChange() {
+      const v = $('eventDate')?.value;
+      loadEventsForDay(validDateKey(v) ? v : dateKeyLocal(new Date()));
+    }
+    function setEventDayToToday() {
+      loadEventsForDay(dateKeyLocal(new Date()));
+    }
+    function scheduleEventsRefresh() {
+      if (eventDay !== dateKeyLocal(new Date())) return;
+      if (eventsRefreshTimer) clearTimeout(eventsRefreshTimer);
+      eventsRefreshTimer = setTimeout(() => { eventsRefreshTimer = null; loadEventsForDay(eventDay, true); }, 400);
     }
 
     function setEventFilter(f) {
@@ -3140,7 +3252,16 @@
       const visible = eventLog.filter((e) => eventFilter === 'all' || e.type === eventFilter);
       $('evtEmpty').style.display = visible.length === 0 ? 'block' : 'none';
 
+      let lastDay = '';
       visible.forEach((e) => {
+        const day = dateKeyLocal(e.t);
+        if (day !== lastDay) {
+          lastDay = day;
+          const head = document.createElement('div');
+          head.className = 'evt-day-head';
+          head.innerText = day;
+          host.appendChild(head);
+        }
         const realIndex = eventLog.indexOf(e);
         const kindText = e.type === 'fire' ? 'ALARM' : e.type === 'warning' ? 'WARNING' : 'RESOLVED';
         const msg = e.message || (e.deviceIds && e.deviceIds.length > 0 ? `Node ${e.deviceIds.join(', ')}` : '—');
@@ -3149,7 +3270,7 @@
         li.setAttribute('role', 'listitem');
         li.setAttribute('tabindex', '0');
         li.innerHTML = `
-          <span class="ev-time">${e.t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+          <span class="ev-time">${timeLabel(e.t)}</span>
           <span class="ev-kind">${kindText}</span>
           <span class="ev-msg">${escapeHtml(e.zone || 'zone?')} — ${escapeHtml(msg)}</span>`;
         li.onclick = () => selectEvent(realIndex);
@@ -3174,7 +3295,7 @@
       renderEvents();
 
       const rows = [
-        ['Zaman', e.t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })],
+        ['Zaman', timeLabel(e.t)],
         ['Tür', e.type === 'fire' ? 'Yangın alarmı' : e.type === 'warning' ? 'Node uyarısı' : 'Alarm çözüldü'],
       ];
       if (e.severity) rows.push(['Önem', escapeHtml(String(e.severity).toUpperCase())]);
@@ -3198,42 +3319,6 @@
           map.flyTo([lat, lng], 17, { duration: 1 });
         };
       }
-    }
-
-    // ── 10. Simulation ──
-    async function triggerScenario(scenarioName) {
-      const simResult = $('simResult');
-      // Maintenance scenarios are TEMPORARY UI demos: they never call the
-      // backend, never persist data, and never change the real node state.
-      const ids = Object.keys(nodesData).filter((id) => nodesData[id]);
-      const zone = 'zone-alpha';
-      if (scenarioName === 'normal') {
-        ids.forEach((id) => { nodesData[id].status = 'online'; });
-        setConsensus('SAFE', 'var(--c-safe)');
-        $('pillConsensus').classList.remove('danger');
-        hideBanner();
-        pushEvent({ type: 'resolved', severity: 'safe', zone, deviceIds: [], message: 'Demo: normal duruma dönüldü (geçici)' });
-        simResult.innerText = "Demo: tüm node'lar normal. Kalıcı veri değişmedi.";
-      } else if (scenarioName === 'single_warning') {
-        if (nodesData['1']) nodesData['1'].status = 'warning';
-        setConsensus('WARNING', 'var(--c-warn)');
-        $('pillConsensus').classList.remove('danger');
-        pushEvent({ type: 'warning', severity: 'warning', zone, deviceIds: ['1'], message: 'Demo: Node #1 uyarı (tek node, konsensüs yok)' });
-        simResult.innerText = 'Demo: Node #1 UYARI. Tek node olduğu için yangın yok. Kalıcı veri değişmedi.';
-      } else if (scenarioName === 'consensus_fire') {
-        ['1', '2'].forEach((id) => { if (nodesData[id]) nodesData[id].status = 'fire'; });
-        setConsensus('FIRE', 'var(--c-danger)');
-        $('pillConsensus').classList.add('danger');
-        showBanner({ zoneId: zone, message: '🚨 YANGIN ALARMI (Demo): Node #1 + Node #2 konsensüsü', triggeringDeviceIds: ['1', '2'] }, 'fire');
-        pushEvent({ type: 'fire', severity: 'fire', zone, deviceIds: ['1', '2'], message: 'Demo: iki node konsensüsü → yangın' });
-        simResult.innerText = 'Demo: konsensüs YANGIN (2 node). Kalıcı veri değişmedi.';
-      } else {
-        simResult.innerText = 'Bilinmeyen senaryo.';
-      }
-      simResult.classList.add('on');
-      ids.forEach((id) => { updateNodeMarker(id, nodesData[id]); });
-      updateAverages();
-      renderNodeList();
     }
 
     function resetSystemState() {
@@ -3275,12 +3360,13 @@
 
     async function saveThresholdConfig() {
       const payload = {
-        smokeThreshold: Number($('inputSmoke').value),
         heatRateThresholdCPerSec: Number($('inputHeat').value),
         humidityDropThresholdPct: Number($('inputHumidity').value),
         minNodesForFire: Number($('inputMinNodes').value),
         cooldownSeconds: Number($('inputCooldown').value),
       };
+      const commonRaw = String($('inputSmoke').value).trim();
+      if (commonRaw !== '') payload.smokeThreshold = Number(commonRaw);
 
       const invalid = Object.entries(payload).find(([, v]) => !Number.isFinite(v));
       if (invalid) { toast('error', `Geçersiz değer: ${invalid[0]}`); return; }
@@ -3320,98 +3406,7 @@
       }
     }
 
-    // ── 12. Teknik Araçlar (using actual /api/health + /api/sysinfo fields) ──
-    // /api/health  → { success, status, service, timestamp, uptime, database, redis }
-    // /api/sysinfo → { uptime, memoryUsage:{rss,...}, requests:[{time, method, url, ...}] }
-    let toolTimerId = null;
-    let toolRefreshBusy = false;
-
-    function formUptimeSn(sec) { return `${Math.floor(Number(sec) || 0)} sn`; }
-
-    function updateHealthDisplay(d) {
-      if (!d || typeof d !== 'object') return;
-      $('healthInfo').innerHTML =
-        `API: <b>${d.service || '—'}</b> (${d.status || '—'}) • DB: <b>${d.database || '—'}</b> • Redis: <b>${d.redis || '—'}</b> • Uptime: <b>${formUptimeSn(d.uptime)}</b>`;
-    }
-
-    function updateSysInfoDisplay(d) {
-      if (!d || typeof d !== 'object') return;
-      const logs = Array.isArray(d.requests) ? d.requests : [];
-      const last = logs[0]?.time
-        ? new Date(logs[0].time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-        : '—';
-      $('sysInfo').innerHTML =
-        `Uptime: <b>${formUptimeSn(d.uptime)}</b> • RSS memory: <b>${Math.round((d.memoryUsage?.rss || 0) / 1048576)} MB</b> • Logged requests: <b>${logs.length}</b> • Latest record: <b>${last}</b>`;
-    }
-
-    async function fetchSysInfoQuiet() {
-      const key = getAdminKeyStore();
-      if (!key) {
-        // Polling does not open the key modal; it only displays guidance.
-        $('sysInfo').innerHTML = 'Sistem bilgisi için ADMIN anahtarı gerekli — anahtarı kaydedin veya "Sistem Bilgisi" ile girin.';
-        return;
-      }
-      try {
-        const res = await fetch('/api/sysinfo', { headers: { 'x-admin-key': key } });
-        if (res.status === 200) {
-          const d = await res.json();
-          updateSysInfoDisplay(d);
-        } else if (res.status === 401) {
-          $('sysInfo').innerHTML = 'Sistem bilgisi: oturum anahtarı geçersiz görünüyor — "Sistem Bilgisi" ile yenileyin.';
-        } else {
-          $('sysInfo').innerHTML = 'Could not retrieve system info (HTTP ' + res.status + ').';
-        }
-      } catch (err) {
-        // Stay quiet: polling should not spam errors.
-      }
-    }
-
-    async function refreshToolData() {
-      if (toolRefreshBusy) { return; } // do not queue overlapping requests
-      toolRefreshBusy = true;
-      try {
-        await Promise.allSettled([runHealthCheck(), fetchSysInfoQuiet()]);
-      } finally {
-        toolRefreshBusy = false;
-      }
-    }
-
-    function startToolTimer() {
-      if (toolTimerId) { return; } // no duplicate timer
-      refreshToolData();
-      toolTimerId = setInterval(refreshToolData, 3000);
-    }
-
-    function stopToolTimer() {
-      if (toolTimerId) { clearInterval(toolTimerId); toolTimerId = null; }
-    }
-
-    async function runHealthCheck() {
-      try {
-        const res = await fetch('/api/health');
-        const d = await res.json();
-        updateHealthDisplay(d);
-      } catch (err) {
-        $('healthInfo').innerText = 'Health check failed: the backend is not responding.';
-      }
-    }
-
-    async function showSysInfo() {
-      try {
-        const res = await adminFetch('/api/sysinfo');
-        if (!res) { return; }
-        if (res.ok) {
-          const d = await res.json();
-          updateSysInfoDisplay(d);
-        } else {
-          $('sysInfo').innerText = 'Could not retrieve system info (HTTP ' + res.status + ').';
-        }
-      } catch (err) {
-        $('sysInfo').innerText = 'Could not retrieve system info: the backend is not responding.';
-      }
-    }
-
-    // ── 13. Socket.io (secure real-time channel) ──
+    // ── 12. Socket.io (secure real-time channel) ──
     // The socket is initialized ONLY after the gate opens (bootPanel); the handshake
     // carries the key in its auth payload (never in the URL/query or logs).
     // The server rejects missing/invalid keys; back off the retry loop.
@@ -3528,13 +3523,16 @@
         updateFreshnessLabel();
 
         if (!nodesData[id].history) nodesData[id].history = [];
-        nodesData[id].history.push({
-          time: new Date(data.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-          smokeRaw: data.smokeRaw,
-          tempC: data.tempC,
-          humidityPct: data.humidityPct,
-        });
-        if (nodesData[id].history.length > 25) nodesData[id].history.shift();
+        // Only today's live samples extend the chart; past-day views stay fixed.
+        if (dataDay === dateKeyLocal(new Date())) {
+          nodesData[id].history.push({
+            time: timeLabel(data.timestamp),
+            smokeRaw: data.smokeRaw,
+            tempC: data.tempC,
+            humidityPct: data.humidityPct,
+          });
+          if (nodesData[id].history.length > 2000) nodesData[id].history.shift();
+        }
 
         updateNodeMarker(id, nodesData[id]);
         renderNodeList();
@@ -3574,6 +3572,11 @@
           deviceIds: [String(warning.deviceId)],
           message: warning.movingAvgSmoke !== undefined ? `Avg. smoke ${warning.movingAvgSmoke} (ADC)` : 'Node entered warning state',
         });
+        scheduleEventsRefresh();
+      });
+
+      socket.on('node:warning-cleared', () => {
+        scheduleEventsRefresh();
       });
 
       socket.on('alert:fire', (alertData) => {
@@ -3587,6 +3590,7 @@
           coords: alertData.coordinates,
         });
         renderEvents();
+        scheduleEventsRefresh();
       });
 
       socket.on('alert:resolved', (data) => {
@@ -3602,6 +3606,7 @@
           deviceIds: [],
           message: data.message || 'The danger has passed; status returned to normal.',
         });
+        scheduleEventsRefresh();
         fetchInitialOverview();
       });
 
@@ -3649,12 +3654,20 @@
       initTacticalMap();
       initChart();
       initSidePanelResize();
+      const chartDateEl = $('chartDate');
+      const eventDateEl = $('eventDate');
+      if (chartDateEl) chartDateEl.value = dataDay;
+      if (eventDateEl) eventDateEl.value = eventDay;
       fetchInitialOverview();
+      loadHistoryForDay(dataDay);
+      loadEventsForDay(eventDay);
       updateAverages();
       setInterval(updateAverages, 2000);
       // Keep the panel fresh even if a socket event is missed (real data cadence
       // is still driven by the node beacon rate).
       setInterval(() => { if (document.body.classList.contains('gate-mode')) return; fetchInitialOverview(true); }, 3000);
+      // Keep the selected day's events synced (resolved warnings etc.).
+      setInterval(() => { if (!document.body.classList.contains('gate-mode') && eventDay === dateKeyLocal(new Date())) loadEventsForDay(eventDay, true); }, 30000);
       startLiveBaseLocation();
       connectAdminSocket(); // connect the protected socket with the verified key only after the gate opens
       setInterval(() => { updateFreshnessLabel(); }, 1000);
