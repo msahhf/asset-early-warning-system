@@ -123,7 +123,7 @@ class FusionEngine {
     const latestSample = buffer[n - 1];
     const latestSmoke = Number.isFinite(latestSample?.smokeRaw) ? latestSample.smokeRaw : 0;
     const effectiveThreshold = wasWarning ? releaseThreshold : smokeThreshold;
-    const smokeFlag = latestSmoke >= effectiveThreshold || movingAvgSmoke >= effectiveThreshold;
+    const smokeFlag = latestSmoke > effectiveThreshold || movingAvgSmoke > effectiveThreshold;
 
     // 2. Heat rise rate (Delta T / Delta t - °C / second) over valid temp samples in active window
     let heatRateFlag = false;
@@ -650,6 +650,7 @@ class FusionEngine {
     }
 
     // 5. Update status, RSSI, sensorDegraded & packet loss without overwriting newer atomic lastBootCounter/lastSeq
+    const wasOffline = !isNewDevice && device.isOnline === false;
     if (!isNewDevice) {
       if (source === "hardware" && numSeq > 0) {
         const setFields = {
@@ -686,6 +687,16 @@ class FusionEngine {
       };
       if (Number.isFinite(numRssi)) initUpdate.lastRssi = numRssi;
       await Device.updateOne({ _id: device._id }, { $set: initUpdate });
+    }
+
+    if (wasOffline && io) {
+      emitAdmin(io, "node:online", {
+        deviceId: device.deviceId,
+        name: device.name,
+        lastSeen: timestamp,
+        lastRssi: Number.isFinite(numRssi) ? numRssi : device.lastRssi,
+        message: "Node is online again.",
+      });
     }
 
     await RedisService.updateDeviceStatus(String(deviceId), {
@@ -760,7 +771,7 @@ class FusionEngine {
    * Marks devices that have not reported within offlineThresholdMs as offline
    * and clears stale warnings from memory.
    */
-  async checkOfflineNodes(io, offlineThresholdMs = 60000) {
+  async checkOfflineNodes(io, offlineThresholdMs = 20000) {
     const cutoff = new Date(Date.now() - offlineThresholdMs);
     const staleDevices = await Device.find({
       isOnline: true,
@@ -774,6 +785,14 @@ class FusionEngine {
       this.activeNodeWarnings.delete(String(dev.deviceId));
 
       if (io) {
+        emitAdmin(io, "node:offline", {
+          deviceId: dev.deviceId,
+          name: dev.name,
+          lastSeen: dev.lastSeen,
+          lastRssi: dev.lastRssi,
+          offlineSince: dev.offlineSince,
+          message: "Node went offline.",
+        });
         emitAdmin(io, "device_status", {
           deviceId: dev.deviceId,
           isOnline: false,

@@ -421,6 +421,22 @@ exports.updateSiteConfig = async (req, res, next) => {
 // Daily, downsampled sensor history for the dashboard chart. The raw rows stay
 // in MongoDB; the response is capped so a full day loads quickly in the browser.
 const HISTORY_MAX_POINTS_PER_NODE = 900;
+// Relative chart ranges (all end at "now"); date picker uses the day path instead.
+const HISTORY_RANGE_MINUTES = {
+  "15m": 15,
+  "30m": 30,
+  "45m": 45,
+  "3h": 180,
+  "7h": 420,
+  "1d": 1440,
+  "4d": 5760,
+  "7d": 10080,
+};
+
+function localDateKey(value) {
+  const d = new Date(value);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
 
 function localDayRange(dateStr) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ""))) return null;
@@ -445,13 +461,31 @@ function todayLocalKey() {
 
 exports.getSensorHistory = async (req, res, next) => {
   try {
-    const day = localDayRange(req.query.date || todayLocalKey());
-    if (!day) {
-      return res.status(400).json({ success: false, message: "date must be YYYY-MM-DD." });
+    const rangeKey = req.query.range ? String(req.query.range) : null;
+    let day = null;
+    let start;
+    let end;
+    if (rangeKey) {
+      const minutes = HISTORY_RANGE_MINUTES[rangeKey];
+      if (!minutes) {
+        return res.status(400).json({
+          success: false,
+          message: `range must be one of: ${Object.keys(HISTORY_RANGE_MINUTES).join(", ")}`,
+        });
+      }
+      end = new Date();
+      start = new Date(end.getTime() - minutes * 60 * 1000);
+    } else {
+      day = localDayRange(req.query.date || todayLocalKey());
+      if (!day) {
+        return res.status(400).json({ success: false, message: "date must be YYYY-MM-DD." });
+      }
+      start = day.start;
+      end = day.end;
     }
     const deviceId = req.query.deviceId ? String(req.query.deviceId) : null;
     const baseFilter = {
-      timestamp: { $gte: day.start, $lt: day.end },
+      timestamp: { $gte: start, $lt: end },
       source: "hardware",
     };
     if (deviceId) baseFilter.deviceId = deviceId;
@@ -534,12 +568,60 @@ exports.getSensorHistory = async (req, res, next) => {
 
     res.json({
       success: true,
-      date: day.date,
-      start: day.start,
-      end: day.end,
+      date: day ? day.date : null,
+      range: rangeKey,
+      start,
+      end,
       maxPointsPerNode: HISTORY_MAX_POINTS_PER_NODE,
       nodes,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ── GET /api/history/days ──
+// Days that actually contain data, for the chart and Events day dropdowns.
+exports.getHistoryDays = async (req, res, next) => {
+  try {
+    const sensorAgg = await SensorLog.aggregate([
+      { $match: { source: "hardware" } },
+      {
+        $group: {
+          _id: {
+            $dateToString: {
+              format: "%Y-%m-%d",
+              date: "$timestamp",
+              timezone: "Europe/Istanbul",
+            },
+          },
+          count: { $sum: 1 },
+        },
+      },
+      { $sort: { _id: -1 } },
+      { $limit: 120 },
+    ]);
+    const sensorDays = sensorAgg
+      .filter((d) => d._id)
+      .map((d) => ({ date: d._id, count: d.count }));
+
+    const alerts = await Alert.find({}, { createdAt: 1, resolvedAt: 1 }).lean();
+    const alertDayMap = new Map();
+    const noteAlertDay = (d, kind) => {
+      if (!d) return;
+      const key = localDateKey(d);
+      if (!alertDayMap.has(key)) alertDayMap.set(key, { date: key, alertCount: 0, resolvedCount: 0 });
+      const entry = alertDayMap.get(key);
+      if (kind === "created") entry.alertCount += 1;
+      else if (kind === "resolved") entry.resolvedCount += 1;
+    };
+    for (const a of alerts) {
+      noteAlertDay(a.createdAt, "created");
+      noteAlertDay(a.resolvedAt, "resolved");
+    }
+    const alertDays = Array.from(alertDayMap.values()).sort((a, b) => (a.date < b.date ? 1 : -1));
+
+    res.json({ success: true, sensorDays, alertDays });
   } catch (error) {
     next(error);
   }

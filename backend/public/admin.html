@@ -415,6 +415,26 @@
       white-space: nowrap;
     }
 
+    #nodeOfflineBanner {
+      display: none;
+      align-items: center;
+      gap: var(--sp-3);
+      padding: 9px var(--sp-4);
+      border-left: 3px solid var(--c-warn);
+      background: var(--c-warn-soft);
+      color: var(--banner-warn-ink);
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    #nodeOfflineBanner.on {
+      display: flex;
+    }
+
+    #nodeOfflineBanner b {
+      font-family: var(--font-mono);
+    }
+
     @keyframes bannerPulse {
 
       0%,
@@ -1085,9 +1105,30 @@
     /**** 4c. BAKIM ****/
     .maint-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: var(--sp-3);
+      align-items: stretch;
+    }
+
+    .maint-grid > .panel-card:first-child {
+      grid-column: 1 / -1;
+    }
+
+    .config-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px 20px;
       align-items: start;
+    }
+
+    @media (max-width: 900px) {
+      .maint-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .config-grid {
+        grid-template-columns: 1fr;
+      }
     }
 
     .config-field {
@@ -1248,7 +1289,8 @@
        (This visual gate is NOT a security boundary — protected APIs still validate the key.) */
     body.gate-mode header.app-header,
     body.gate-mode main,
-    body.gate-mode #alertBanner {
+    body.gate-mode #alertBanner,
+    body.gate-mode #nodeOfflineBanner {
       visibility: hidden;
     }
 
@@ -1481,6 +1523,9 @@
     <div class="banner-meta" id="alertBannerMeta"></div>
   </div>
 
+  <!-- Persistent offline-node warning, independent from fire/warning banner -->
+  <div id="nodeOfflineBanner" role="status" aria-live="polite" aria-atomic="true"></div>
+
   <main>
 
     <!-- ── VIEW 1: MONITOR ── -->
@@ -1518,9 +1563,10 @@
           <div class="panel-header">
             <h3>Canlı Telemetri</h3>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <input type="date" id="chartDate" class="key-input"
+              <select id="chartRange" class="key-input" onchange="onChartRangeChange()"><option value="day">Seçili gün</option><option value="15m">Son 15 dk</option><option value="30m">Son 30 dk</option><option value="45m">Son 45 dk</option><option value="3h">Son 3 saat</option><option value="7h">Son 7 saat</option><option value="1d">Son 1 gün</option><option value="4d">Son 4 gün</option><option value="7d">Son 7 gün</option></select>
+              <select id="chartDate" class="key-input"
                 style="width:auto;min-width:135px;padding:5px 7px;font-size:12px;"
-                aria-label="Grafik günü" onchange="onDataDayChange()">
+                aria-label="Grafik günü" onchange="onDataDayChange()"></select>
               <button class="btn btn-quiet" type="button" onclick="setDataDayToToday()"
                 style="padding:5px 9px;font-size:12px;">Bugün</button>
               <span style="font-family: var(--font-mono); font-size: 11px; color: var(--c-cyber);"
@@ -1568,9 +1614,9 @@
         <div class="panel-header">
           <h3>Olay Günlüğü</h3>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <input type="date" id="eventDate" class="key-input"
+            <select id="eventDate" class="key-input"
               style="width:auto;min-width:135px;padding:5px 7px;font-size:12px;"
-              aria-label="Olay günü" onchange="onEventDayChange()">
+              aria-label="Olay günü" onchange="onEventDayChange()"></select>
             <button class="btn btn-quiet" type="button" onclick="setEventDayToToday()"
               style="padding:5px 9px;font-size:12px;">Bugün</button>
           </div>
@@ -1620,6 +1666,7 @@
             <span class="last-updated" id="configUpdatedAt">—</span>
           </div>
 
+          <div class="config-grid">
           <div class="config-field">
             <label for="inputSmoke"><span>Yedek Duman Eşiği (MQ-2 ADC)</span><span class="val"
                 id="valSmoke">1500</span></label>
@@ -1665,7 +1712,8 @@
             <label for="inputCooldown"><span>Yangın Bekleme Süresi (sn)</span><span class="val"
                 id="valCooldown">45</span></label>
             <input type="number" id="inputCooldown" min="15" max="600" step="15" value="45">
-            <span class="hint">Bir alarmdan sonra yeni yangın alarmı için beklenecek süre. Alarmın normale dönmesi de bu sürenin sonunda gerçekleşir.</span>
+            <span class="hint">Bir alarmdan sonra yeni yangın alarmı için beklenecek süre. Mevcut alarm normale dönünce hemen kapanır; bekleme süresi yalnızca yeni alarmı geciktirir.</span>
+          </div>
           </div>
 
           <div class="form-actions">
@@ -1773,6 +1821,7 @@
     let historyRequestSeq = 0;
     let historyDayLoaded = null;
     let eventsRefreshTimer = null;
+    let offlineNodes = new Map();
     let currentConfig = {
       smokeThreshold: 1500,
       nodeSmokeThresholds: {},
@@ -2044,10 +2093,10 @@
         const d = nodeDisplayMeta[id];
         if (!d) return;
         const status = nodesData[id]?.status || 'online';
+        if (status === 'offline') return; // no live AC link when node is disconnected
         let color = '#1e8a54';
         if (status === 'warning') color = '#a86612';
         if (status === 'fire') color = '#b43e35';
-        if (status === 'offline') color = '#8e9992';
         L.polyline([[base.lat, base.lng], [d.lat, d.lng]], {
           color,
           weight: 1.6,
@@ -2090,21 +2139,23 @@
       const lat = disp.lat;
       const lng = disp.lng;
       const status = node.status || 'online';
+      const isOffline = status === 'offline' || node.isOnline === false;
 
       let color = '#1e8a54';
       if (status === 'warning') color = '#a86612';
       if (status === 'fire') color = '#b43e35';
-      if (status === 'offline') color = '#8e9992';
+      if (isOffline) color = '#8e9992';
 
       const pulseClass = (status === 'fire' || status === 'warning') ? 'map-marker-pulse' : '';
       const degradedRing = node.sensorDegraded ? 'border-style: dashed;' : '';
+      const offlineStyle = isOffline ? 'opacity: 0.38; filter: grayscale(1);' : '';
 
       const icon = L.divIcon({
         className: 'node-map-icon',
         html: `
-          <div style="position: relative; width: 26px; height: 26px;">
+          <div style="position: relative; width: 26px; height: 26px; ${offlineStyle}">
             <div class="${pulseClass}" style="position: absolute; inset: -5px; background: ${color}; opacity: 0.35; border-radius: 50%;"></div>
-            <div style="position: absolute; inset: 0; background: #ffffff; border: 2px solid ${color}; ${degradedRing} border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono'; font-weight: 700; font-size: 11px; color: #1e2b26;">${escapeHtml(deviceId)}</div>
+            <div style="position: absolute; inset: 0; background: #ffffff; border: 2px ${isOffline ? 'dashed' : 'solid'} ${color}; ${degradedRing} border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono'; font-weight: 700; font-size: 11px; color: #1e2b26;">${escapeHtml(deviceId)}</div>
           </div>`,
         iconSize: [26, 26],
         iconAnchor: [13, 13],
@@ -2126,11 +2177,12 @@
       const degradedLine = node.sensorDegraded ? '<br><b style="color:#a86612;">DHT SENSÖR ARIZASI</b>' : '';
       const spreadLine = disp.spread ? '<br><span style="color:#a86612;">Görsel: üst üste binmeyi önlemek için ayrık (RSSI)</span>' : '';
 
+      const offlineLine = isOffline ? '<br><b style="color:#b43e35;">⚠️ BAĞLANTI KESİLDİ — veri alınamıyor</b>' : '';
       nodeMarkers[deviceId].bindPopup(`
         <div style="font-family: 'JetBrains Mono'; font-size: 12px;">
           <b>${escapeHtml(node.name || 'Node #' + deviceId)}</b><br>
           Zon: ${escapeHtml(node.zoneId || 'atanmamış')}<br>
-          Durum: <b>${escapeHtml(status.toUpperCase())}</b>${degradedLine}<br>
+          Durum: <b>${escapeHtml((isOffline ? 'offline' : status).toUpperCase())}</b>${offlineLine}${degradedLine}<br>
           Sinyal (RSSI): ${escapeHtml(rssiText)}<br>
           Mesafe: ${escapeHtml(distText)}<br>
           Batarya: ${escapeHtml(batText)}<br>
@@ -2421,10 +2473,66 @@
       telemetryChart.update('none');
     }
 
-    // ── 3a. Day-scoped history (chart) ──
+    // ── 3a. Day/range-scoped history (chart) ──
+    const CHART_RANGE_LABELS = {
+      day: 'Seçili gün',
+      '15m': 'Son 15 dk',
+      '30m': 'Son 30 dk',
+      '45m': 'Son 45 dk',
+      '3h': 'Son 3 saat',
+      '7h': 'Son 7 saat',
+      '1d': 'Son 1 gün',
+      '4d': 'Son 4 gün',
+      '7d': 'Son 7 gün',
+    };
+
+    function ensureDayOption(selectId, day, countText) {
+      const el = $(selectId);
+      if (!el || !validDateKey(day)) return;
+      if (!Array.from(el.options).some((o) => o.value === day)) {
+        const o = document.createElement('option');
+        o.value = day;
+        o.textContent = countText || day;
+        el.appendChild(o);
+      }
+    }
+
+    function applyHistoryPayload(data, day, noteText) {
+      if (!data || !data.success) return;
+      historyDayLoaded = day;
+      Object.keys(nodesData).forEach((id) => { nodesData[id].history = []; });
+      let total = 0;
+      let shown = 0;
+      let maxCount = 0;
+      for (const node of data.nodes || []) {
+        const id = String(node.deviceId);
+        if (!nodesData[id]) nodesData[id] = { history: [] };
+        nodesData[id].history = (node.points || []).map((p) => ({
+          time: timeLabel(p.t),
+          smokeRaw: p.smokeRaw,
+          tempC: p.tempC,
+          humidityPct: p.humidityPct,
+        }));
+        total += node.count || 0;
+        shown += (node.points || []).length;
+        maxCount = Math.max(maxCount, node.count || 0);
+      }
+      updateChartForNode();
+      const note = $('chartNote');
+      if (note) {
+        const base = noteText || `${day} ölçümleri • Duman (MQ-2 ADC), sıcaklık (°C), nem (%).`;
+        const prefix = base.split('•')[0].trim();
+        note.innerText = maxCount > shown && maxCount > 0 ? `${prefix} • ${total} kayıt, grafikte ${shown} nokta (seyreltilmiş).` : base;
+      }
+    }
+
     async function loadHistoryForDay(day) {
       if (!validDateKey(day)) day = dateKeyLocal(new Date());
       dataDay = day;
+      chartRange = 'day';
+      const rangeSel = $('chartRange');
+      if (rangeSel) rangeSel.value = 'day';
+      ensureDayOption('chartDate', day);
       const input = $('chartDate');
       if (input) input.value = day;
       const note = $('chartNote');
@@ -2435,34 +2543,95 @@
         if (!res || !res.ok) return;
         const d = await res.json();
         if (seq !== historyRequestSeq || !d.success) return;
-        historyDayLoaded = day;
-        // Reset the chart to the selected day; live socket appends only for today.
-        Object.keys(nodesData).forEach((id) => { nodesData[id].history = []; });
-        for (const node of d.nodes || []) {
-          const id = String(node.deviceId);
-          if (!nodesData[id]) nodesData[id] = { history: [] };
-          nodesData[id].history = (node.points || []).map((p) => ({
-            time: timeLabel(p.t),
-            smokeRaw: p.smokeRaw,
-            tempC: p.tempC,
-            humidityPct: p.humidityPct,
-          }));
-          if (node.count > (node.points || []).length && note) {
-            note.innerText = `${day} • ${node.count} kayıt, grafikte ${node.points.length} nokta (seyreltilmiş).`;
-          }
-        }
-        updateChartForNode();
+        applyHistoryPayload(d, day, `${day} ölçümleri • Duman (MQ-2 ADC), sıcaklık (°C), nem (%).`);
       } catch (_) {
         if (note) note.innerText = `${day} verisi yüklenemedi.`;
       }
     }
 
+    async function loadHistoryForRange(range) {
+      if (!range || range === 'day') return loadHistoryForDay(dataDay);
+      chartRange = range;
+      const rangeSel = $('chartRange');
+      if (rangeSel) rangeSel.value = range;
+      const label = CHART_RANGE_LABELS[range] || range;
+      const note = $('chartNote');
+      if (note) note.innerText = `${label} • Duman (MQ-2 ADC), sıcaklık (°C), nem (%).`;
+      const seq = ++historyRequestSeq;
+      try {
+        const res = await adminFetch(`/api/sensors/history?range=${encodeURIComponent(range)}`);
+        if (!res || !res.ok) return;
+        const d = await res.json();
+        if (seq !== historyRequestSeq || !d.success) return;
+        // Keep historyDayLoaded equal to dataDay so the 3s overview poll does not
+        // replace this range's chart data with the last-20 live seed rows.
+        const preserveDay = dataDay;
+        applyHistoryPayload(d, preserveDay, `${label} • Duman (MQ-2 ADC), sıcaklık (°C), nem (%).`);
+        historyDayLoaded = preserveDay;
+      } catch (_) {
+        if (note) note.innerText = `${label} verisi yüklenemedi.`;
+      }
+    }
+
+    async function onChartRangeChange() {
+      const v = $('chartRange')?.value || 'day';
+      if (v === 'day') await loadHistoryForDay(dataDay);
+      else await loadHistoryForRange(v);
+    }
+
+    let chartRange = 'day';
+    async function loadHistoryDays() {
+      try {
+        const res = await adminFetch('/api/history/days');
+        if (!res || !res.ok) return;
+        const data = await res.json();
+        if (!data.success) return;
+        const today = dateKeyLocal(new Date());
+        const fill = (id, rows, countKey, current, loader) => {
+          const el = $(id);
+          if (!el) return;
+          const opts = (rows || []).slice();
+          // Keep today selectable when user explicitly selected it or when no data exists yet.
+          if (!opts.some((x) => x.date === today) && (current === today || opts.length === 0)) {
+            opts.push({ date: today, [countKey]: 0 });
+          }
+          if (!opts.length) return;
+          let selected = current;
+          if (!opts.some((x) => x.date === selected)) {
+            selected = opts.some((x) => x.date === today) ? today : opts[0].date;
+          }
+          el.replaceChildren();
+          for (const x of opts) {
+            const o = document.createElement('option');
+            o.value = x.date;
+            const n = x[countKey];
+            o.textContent = n !== undefined ? `${x.date} (${n})` : x.date;
+            el.appendChild(o);
+          }
+          el.value = selected;
+          if (selected !== current) loader(selected);
+        };
+        fill('chartDate', data.sensorDays || [], 'count', dataDay, loadHistoryForDay);
+        fill('eventDate', data.alertDays || [], 'alertCount', eventDay, loadEventsForDay);
+      } catch (_) { /* keep existing options on transient failure */ }
+    }
+
     function onDataDayChange() {
+      chartRange = 'day';
+      const rangeSel = $('chartRange');
+      if (rangeSel) rangeSel.value = 'day';
       const v = $('chartDate')?.value;
       loadHistoryForDay(validDateKey(v) ? v : dateKeyLocal(new Date()));
     }
+
     function setDataDayToToday() {
-      loadHistoryForDay(dateKeyLocal(new Date()));
+      const today = dateKeyLocal(new Date());
+      dataDay = today;
+      ensureDayOption('chartDate', today);
+      chartRange = 'day';
+      const rangeSel = $('chartRange');
+      if (rangeSel) rangeSel.value = 'day';
+      loadHistoryForDay(today);
     }
 
     // ── 3b. Theme — light by default; preference is stored in localStorage. ──
@@ -3042,8 +3211,21 @@
             // before the day-history request has populated it.
             history: (historyDayLoaded === dataDay && nodesData[id]) ? (nodesData[id].history || []) : logs,
           };
+          if (d.status === 'offline' || d.isOnline === false) {
+            nodesData[id].status = 'offline';
+            nodesData[id].isOnline = false;
+            offlineNodes.set(id, {
+              deviceId: id,
+              name: d.name || '',
+              lastSeen: d.lastSeen || null,
+              offlineSince: d.lastSeen || new Date().toISOString(),
+            });
+          } else {
+            offlineNodes.delete(id);
+          }
           updateNodeMarker(id, nodesData[id]);
         });
+        renderOfflineBanner();
         updateFreshnessLabel();
 
         renderNodeList();
@@ -3061,6 +3243,61 @@
     }
 
     // ── 8. Alarm Flow ──
+    function renderOfflineBanner() {
+      const el = $('nodeOfflineBanner');
+      if (!el) return;
+      if (offlineNodes.size === 0) {
+        el.classList.remove('on');
+        el.innerText = '';
+        return;
+      }
+      const parts = Array.from(offlineNodes.values()).map((info) => {
+        const nm = info.name ? ` (${info.name})` : '';
+        const seen = info.lastSeen ? ` — son görülme: ${formatAge(info.lastSeen)}` : '';
+        return `Node #${info.deviceId}${nm}${seen}`;
+      });
+      el.classList.add('on');
+      el.innerHTML = `⚠️ <b>Bağlantı kesildi:</b> ${parts.map(escapeHtml).join(' • ')}`;
+    }
+
+    function markNodeOffline(deviceId, info = {}) {
+      const id = String(deviceId);
+      if (!id || id === 'undefined') return;
+      const was = offlineNodes.has(id);
+      const existing = nodesData[id] || {};
+      const entry = {
+        deviceId: id,
+        name: info.name || existing.name || '',
+        lastSeen: info.lastSeen || existing.lastSeen || null,
+        offlineSince: info.offlineSince || new Date().toISOString(),
+      };
+      offlineNodes.set(id, entry);
+      if (nodesData[id]) {
+        nodesData[id].status = 'offline';
+        nodesData[id].isOnline = false;
+        if (entry.lastSeen) nodesData[id].lastSeen = entry.lastSeen;
+        updateNodeMarker(id, nodesData[id]);
+        renderNodeList();
+      }
+      renderOfflineBanner();
+      if (!was) toast('error', `Node #${id} bağlantısı kesildi.`, 9000);
+    }
+
+    function markNodeOnline(deviceId, info = {}) {
+      const id = String(deviceId);
+      if (!id || id === 'undefined') return;
+      const was = offlineNodes.delete(id);
+      if (nodesData[id]) {
+        nodesData[id].isOnline = true;
+        if (nodesData[id].status === 'offline') nodesData[id].status = 'online';
+        if (info.name) nodesData[id].name = info.name;
+        updateNodeMarker(id, nodesData[id]);
+        renderNodeList();
+      }
+      renderOfflineBanner();
+      if (was) toast('success', `Node #${id} tekrar bağlandı.`, 5000);
+    }
+
     function showBanner(alert, severity) {
       const banner = $('alertBanner');
       banner.className = `on severity-${severity}`;
@@ -3160,6 +3397,7 @@
     async function loadEventsForDay(day, silent = false) {
       if (!validDateKey(day)) day = dateKeyLocal(new Date());
       eventDay = day;
+      ensureDayOption('eventDate', day);
       const input = $('eventDate');
       if (input) input.value = day;
       try {
@@ -3214,7 +3452,10 @@
       loadEventsForDay(validDateKey(v) ? v : dateKeyLocal(new Date()));
     }
     function setEventDayToToday() {
-      loadEventsForDay(dateKeyLocal(new Date()));
+      const today = dateKeyLocal(new Date());
+      eventDay = today;
+      ensureDayOption('eventDate', today);
+      loadEventsForDay(today);
     }
     function scheduleEventsRefresh() {
       if (eventDay !== dateKeyLocal(new Date())) return;
@@ -3506,6 +3747,8 @@
 
         nodesData[id].status = data.status;
         nodesData[id].isOnline = data.status !== 'offline';
+        if (data.status === 'offline') markNodeOffline(id, { name: data.name, lastSeen: data.timestamp });
+        else markNodeOnline(id, { name: data.name });
         nodesData[id].smokeRaw = data.smokeRaw;
         nodesData[id].tempC = data.tempC;
         nodesData[id].humidityPct = data.humidityPct;
@@ -3523,8 +3766,9 @@
         updateFreshnessLabel();
 
         if (!nodesData[id].history) nodesData[id].history = [];
-        // Only today's live samples extend the chart; past-day views stay fixed.
-        if (dataDay === dateKeyLocal(new Date())) {
+        // Only today's live samples extend a selected-day chart; relative ranges
+        // always end at "now", so they accept live samples too.
+        if (chartRange !== 'day' || dataDay === dateKeyLocal(new Date())) {
           nodesData[id].history.push({
             time: timeLabel(data.timestamp),
             smokeRaw: data.smokeRaw,
@@ -3553,9 +3797,21 @@
         if (statusData.batteryPct !== undefined) nodesData[id].batteryPct = statusData.batteryPct;
         if (statusData.rssi !== undefined) nodesData[id].rssi = statusData.rssi;
         if (statusData.sensorDegraded !== undefined) nodesData[id].sensorDegraded = statusData.sensorDegraded;
-
+        if (statusData.isOnline === false || statusData.status === 'offline') {
+          markNodeOffline(id, statusData);
+        } else if (statusData.isOnline === true && statusData.status !== 'offline') {
+          markNodeOnline(id, statusData);
+        }
         updateNodeMarker(id, nodesData[id]);
         renderNodeList();
+      });
+
+      socket.on('node:offline', (info) => {
+        markNodeOffline(info?.deviceId, info || {});
+      });
+
+      socket.on('node:online', (info) => {
+        markNodeOnline(info?.deviceId, info || {});
       });
 
       socket.on('node:warning', (warning) => {
@@ -3663,6 +3919,7 @@
       loadEventsForDay(eventDay);
       updateAverages();
       setInterval(updateAverages, 2000);
+      loadHistoryDays(); setInterval(loadHistoryDays, 60000);
       // Keep the panel fresh even if a socket event is missed (real data cadence
       // is still driven by the node beacon rate).
       setInterval(() => { if (document.body.classList.contains('gate-mode')) return; fetchInitialOverview(true); }, 3000);

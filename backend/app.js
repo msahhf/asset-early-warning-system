@@ -168,13 +168,14 @@ app.get("/api/sysinfo", requireAdminKey, (req, res) => {
 // ── API routes ──────────────────────────────────────
 const sensorRoutes = require("./src/routes/sensorRoutes");
 const apiRoutes = require("./src/routes/apiRoutes");
-const { getThresholds, updateThresholds, getPublicStatus, getSiteConfig, updateSiteConfig, getSensorHistory, getAlertHistory } = require("./src/controllers/sensorController");
+const { getThresholds, updateThresholds, getPublicStatus, getSiteConfig, updateSiteConfig, getSensorHistory, getAlertHistory, getHistoryDays } = require("./src/controllers/sensorController");
 
 app.get("/api/config/thresholds", requireAdminKey, getThresholds);
 app.put("/api/config/thresholds", requireAdminKey, updateThresholds);
 // Hub base location (from the PC) + RSSI distance calibration
 app.get("/api/config/site", requireAdminKey, getSiteConfig);
 app.put("/api/config/site", requireAdminKey, updateSiteConfig);
+app.get("/api/history/days", requireAdminKey, getHistoryDays);
 // Day-scoped history (daily chart + persistent events)
 app.get("/api/sensors/history", requireAdminKey, getSensorHistory);
 app.get("/api/alerts/history", requireAdminKey, getAlertHistory);
