@@ -88,14 +88,14 @@ const start = async () => {
 
     initSocket(io);
 
-    // Override with OFFLINE_THRESHOLD_MS; default demo threshold is 20 seconds.
-    const offlineThresholdMs = Number(process.env.OFFLINE_THRESHOLD_MS) || 20000;
-    // Periodically mark silent nodes offline (every 10 seconds).
+    // Override with OFFLINE_THRESHOLD_MS; default threshold is 5 seconds.
+    const offlineThresholdMs = Number(process.env.OFFLINE_THRESHOLD_MS) || 5000;
+    // Periodically mark silent nodes offline (every 2 seconds).
     const offlineTimer = setInterval(() => {
       fusionEngine.checkOfflineNodes(io, offlineThresholdMs).catch((err) => {
         logger.error("Offline check error:", err.message);
       });
-    }, 10000);
+    }, 2000);
     if (typeof offlineTimer.unref === "function") offlineTimer.unref();
 
     // Yalnızca yerel arayüzden dinle: erişim cloudflared tüneli (airdusremote.com) üzerinden.

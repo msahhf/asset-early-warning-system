@@ -1563,7 +1563,7 @@
           <div class="panel-header">
             <h3>Canlı Telemetri</h3>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <select id="chartRange" class="key-input" onchange="onChartRangeChange()"><option value="day">Seçili gün</option><option value="15m">Son 15 dk</option><option value="30m">Son 30 dk</option><option value="45m">Son 45 dk</option><option value="3h">Son 3 saat</option><option value="7h">Son 7 saat</option><option value="1d">Son 1 gün</option><option value="4d">Son 4 gün</option><option value="7d">Son 7 gün</option></select>
+              <select id="chartRange" class="key-input" onchange="onChartRangeChange()"><option value="2m" selected>Son 2 dk</option><option value="5m">Son 5 dk</option><option value="10m">Son 10 dk</option><option value="15m">Son 15 dk</option><option value="30m">Son 30 dk</option><option value="45m">Son 45 dk</option><option value="1h">Son 1 saat</option><option value="3h">Son 3 saat</option><option value="7h">Son 7 saat</option><option value="1d">Son 1 gün</option><option value="4d">Son 4 gün</option><option value="7d">Son 7 gün</option><option value="day">Seçili gün</option><option value="all">Tüm zamanlar</option></select>
               <select id="chartDate" class="key-input"
                 style="width:auto;min-width:135px;padding:5px 7px;font-size:12px;"
                 aria-label="Grafik günü" onchange="onDataDayChange()"></select>
@@ -1617,8 +1617,6 @@
             <select id="eventDate" class="key-input"
               style="width:auto;min-width:135px;padding:5px 7px;font-size:12px;"
               aria-label="Olay günü" onchange="onEventDayChange()"></select>
-            <button class="btn btn-quiet" type="button" onclick="setEventDayToToday()"
-              style="padding:5px 9px;font-size:12px;">Bugün</button>
           </div>
         </div>
         <div class="counter-row" id="evtCounters">
@@ -1822,6 +1820,7 @@
     let historyDayLoaded = null;
     let eventsRefreshTimer = null;
     let offlineNodes = new Map();
+    let offlineNodePositions = {};
     let currentConfig = {
       smokeThreshold: 1500,
       nodeSmokeThresholds: {},
@@ -2017,6 +2016,12 @@
       const items = [];
       Object.keys(nodesData).forEach((id) => {
         const n = nodesData[id];
+        const frozen = offlineNodePositions[id];
+        if (frozen && typeof frozen.lat === 'number' && typeof frozen.lng === 'number') {
+          // Offline node: keep its last displayed position fixed; exclude from fan-out.
+          out[id] = { lat: frozen.lat, lng: frozen.lng, spread: false, frozen: true };
+          return;
+        }
         const c = n && n.coordinates;
         if (!n || typeof c?.lat !== 'number' || typeof c?.lng !== 'number') return;
         const derived = n.coordinatesDerived === true || n.positionMode === 'rssi';
@@ -2136,10 +2141,13 @@
       // Layout uses all nodes at once (fan-out); refresh before binding the popup.
       nodeDisplayMeta = computeNodeDisplayPositions();
       const disp = nodeDisplayMeta[deviceId] || { lat: node.coordinates.lat, lng: node.coordinates.lng, spread: false };
-      const lat = disp.lat;
-      const lng = disp.lng;
       const status = node.status || 'online';
       const isOffline = status === 'offline' || node.isOnline === false;
+      if (isOffline && !offlineNodePositions[deviceId]) {
+        offlineNodePositions[deviceId] = { lat: disp.lat, lng: disp.lng };
+      }
+      const lat = disp.lat;
+      const lng = disp.lng;
 
       let color = '#1e8a54';
       if (status === 'warning') color = '#a86612';
@@ -2475,15 +2483,20 @@
 
     // ── 3a. Day/range-scoped history (chart) ──
     const CHART_RANGE_LABELS = {
-      day: 'Seçili gün',
+      '2m': 'Son 2 dk',
+      '5m': 'Son 5 dk',
+      '10m': 'Son 10 dk',
       '15m': 'Son 15 dk',
       '30m': 'Son 30 dk',
       '45m': 'Son 45 dk',
+      '1h': 'Son 1 saat',
       '3h': 'Son 3 saat',
       '7h': 'Son 7 saat',
       '1d': 'Son 1 gün',
       '4d': 'Son 4 gün',
       '7d': 'Son 7 gün',
+      day: 'Seçili gün',
+      all: 'Tüm zamanlar',
     };
 
     function ensureDayOption(selectId, day, countText) {
@@ -2579,7 +2592,7 @@
       else await loadHistoryForRange(v);
     }
 
-    let chartRange = 'day';
+    let chartRange = '2m';
     async function loadHistoryDays() {
       try {
         const res = await adminFetch('/api/history/days');
@@ -3222,6 +3235,7 @@
             });
           } else {
             offlineNodes.delete(id);
+            delete offlineNodePositions[id];
           }
           updateNodeMarker(id, nodesData[id]);
         });
@@ -3272,6 +3286,19 @@
         offlineSince: info.offlineSince || new Date().toISOString(),
       };
       offlineNodes.set(id, entry);
+      if (!offlineNodePositions[id]) {
+        try {
+          const m = nodeMarkers[id];
+          if (m && typeof m.getLatLng === 'function') {
+            const ll = m.getLatLng();
+            offlineNodePositions[id] = { lat: ll.lat, lng: ll.lng };
+          } else if (nodeDisplayMeta[id]) {
+            offlineNodePositions[id] = { lat: nodeDisplayMeta[id].lat, lng: nodeDisplayMeta[id].lng };
+          } else if (typeof existing.coordinates?.lat === 'number' && typeof existing.coordinates?.lng === 'number') {
+            offlineNodePositions[id] = { lat: existing.coordinates.lat, lng: existing.coordinates.lng };
+          }
+        } catch (_) { }
+      }
       if (nodesData[id]) {
         nodesData[id].status = 'offline';
         nodesData[id].isOnline = false;
@@ -3287,6 +3314,7 @@
       const id = String(deviceId);
       if (!id || id === 'undefined') return;
       const was = offlineNodes.delete(id);
+      delete offlineNodePositions[id];
       if (nodesData[id]) {
         nodesData[id].isOnline = true;
         if (nodesData[id].status === 'offline') nodesData[id].status = 'online';
@@ -3915,7 +3943,7 @@
       if (chartDateEl) chartDateEl.value = dataDay;
       if (eventDateEl) eventDateEl.value = eventDay;
       fetchInitialOverview();
-      loadHistoryForDay(dataDay);
+      loadHistoryForRange(chartRange);
       loadEventsForDay(eventDay);
       updateAverages();
       setInterval(updateAverages, 2000);

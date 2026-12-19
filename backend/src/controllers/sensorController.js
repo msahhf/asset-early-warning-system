@@ -423,9 +423,13 @@ exports.updateSiteConfig = async (req, res, next) => {
 const HISTORY_MAX_POINTS_PER_NODE = 900;
 // Relative chart ranges (all end at "now"); date picker uses the day path instead.
 const HISTORY_RANGE_MINUTES = {
+  "2m": 2,
+  "5m": 5,
+  "10m": 10,
   "15m": 15,
   "30m": 30,
   "45m": 45,
+  "1h": 60,
   "3h": 180,
   "7h": 420,
   "1d": 1440,
@@ -467,14 +471,14 @@ exports.getSensorHistory = async (req, res, next) => {
     let end;
     if (rangeKey) {
       const minutes = HISTORY_RANGE_MINUTES[rangeKey];
-      if (!minutes) {
+      if (rangeKey !== "all" && !minutes) {
         return res.status(400).json({
           success: false,
-          message: `range must be one of: ${Object.keys(HISTORY_RANGE_MINUTES).join(", ")}`,
+          message: `range must be one of: ${Object.keys(HISTORY_RANGE_MINUTES).join(", ")}, all`,
         });
       }
       end = new Date();
-      start = new Date(end.getTime() - minutes * 60 * 1000);
+      start = rangeKey === "all" ? new Date(0) : new Date(end.getTime() - minutes * 60 * 1000);
     } else {
       day = localDayRange(req.query.date || todayLocalKey());
       if (!day) {

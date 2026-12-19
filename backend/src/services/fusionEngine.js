@@ -771,7 +771,7 @@ class FusionEngine {
    * Marks devices that have not reported within offlineThresholdMs as offline
    * and clears stale warnings from memory.
    */
-  async checkOfflineNodes(io, offlineThresholdMs = 20000) {
+  async checkOfflineNodes(io, offlineThresholdMs = 5000) {
     const cutoff = new Date(Date.now() - offlineThresholdMs);
     const staleDevices = await Device.find({
       isOnline: true,
