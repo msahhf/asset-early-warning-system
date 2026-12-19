@@ -12,7 +12,8 @@
 #include <Preferences.h>
 #include <mbedtls/md.h>
 #include <freertos/FreeRTOS.h>
-#include <freertos/semphr.h>
+#include <freertos/queue.h>
+#include <freertos/task.h>
 
 #define SCAN_DURATION_SEC   5
 #define SCAN_INTERVAL_MS    100
@@ -74,7 +75,8 @@ bool constantTimeEqual(const uint8_t *a, const uint8_t *b, size_t len) {
 
 BLEScan* pBLEScan;
 Preferences hubPrefs;
-static SemaphoreHandle_t serialMutex = nullptr;
+struct SerialLineMsg { char line[320]; };
+static QueueHandle_t serialQueue = nullptr;
 static uint32_t lastBoot[MAX_TRACKED_NODES] = {0};
 static uint32_t lastSeq[MAX_TRACKED_NODES] = {0};
 static volatile bool dirtyBoot[MAX_TRACKED_NODES] = {false};
@@ -157,19 +159,30 @@ class MyAdvertisedDeviceCallbacks: public BLEAdvertisedDeviceCallbacks {
                   packet->boot_counter, seqNo, batteryPct,
                   advertisedDevice.getRSSI(), hexBuf);
     if (lineLen > 0 && lineLen < (int)sizeof(lineBuf)) {
-      // Mutex oluşturulamadıysa kilitsiz yazıp satırları karıştırmak yerine
-      // bu paketi seri çıktıdan atla; BLE/telemetri akışı devam eder.
-      if (serialMutex == nullptr) return;
-      if (xSemaphoreTake(serialMutex, pdMS_TO_TICKS(100)) == pdTRUE) {
-        Serial.println(lineBuf);
-        Serial.flush();
-        xSemaphoreGive(serialMutex);
+      // Tek yazar kuyruğu: BLE callback'i asla doğrudan Serial'e yazmaz.
+      // Böylece iki node aynı anda gelse bile JSON satırları karışmaz.
+      if (serialQueue != nullptr) {
+        SerialLineMsg msg;
+        memcpy(msg.line, lineBuf, (size_t)lineLen + 1);
+        xQueueSend(serialQueue, &msg, 0);
       }
     }
   }
 };
 
 static MyAdvertisedDeviceCallbacks advertisedDeviceCallbacks;
+
+// Tek seri yazıcı task: kuyruktaki JSON satırlarını sırayla gönderir.
+static void serialWriterTask(void *param) {
+  (void)param;
+  SerialLineMsg msg;
+  for (;;) {
+    if (xQueueReceive(serialQueue, &msg, portMAX_DELAY) == pdTRUE) {
+      Serial.println(msg.line);
+      Serial.flush();
+    }
+  }
+}
 
 void setup() {
   Serial.begin(115200);
@@ -184,7 +197,10 @@ void setup() {
     lastBoot[id] = hubPrefs.getUInt(key, 0);
   }
 
-  serialMutex = xSemaphoreCreateMutex();
+  serialQueue = xQueueCreate(32, sizeof(SerialLineMsg));
+  if (serialQueue != nullptr) {
+    xTaskCreate(serialWriterTask, "hubSerial", 4096, nullptr, 1, nullptr);
+  }
   BLEDevice::init("ASSET-HUB-CENTRAL");
   pBLEScan = BLEDevice::getScan();
   pBLEScan->setAdvertisedDeviceCallbacks(&advertisedDeviceCallbacks, true);
