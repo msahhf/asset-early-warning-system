@@ -45,6 +45,7 @@ const BACKEND_HOST = process.env.BACKEND_HOST || "localhost";
 const BACKEND_PORT = process.env.BACKEND_PORT || 5000;
 const INGEST_PATH = "/api/sensors/ingest";
 const THRESHOLDS_PATH = "/api/config/thresholds";
+const HUB_STATUS_PATH = "/api/hub/status";
 
 function isStrictMode() {
   return process.env.NODE_ENV === "production" || process.env.STRICT_PROTOCOL === "true";
@@ -392,6 +393,77 @@ function createSerialPortSupervisor({
 
 // ── Packet deduplication is performed by the bounded forwarding queue. ──
 const openSerialPorts = [];
+const hubSerialPaths = new Set();
+let lastHubStatusErrorAt = 0;
+
+function isHubSerialDevice(item) {
+  if (!item || !item.path) return false;
+  if (process.env.HUB_PORT && item.path === process.env.HUB_PORT) return true;
+  const vendor = String(item.vendorId || "").toLowerCase();
+  const manufacturer = String(item.manufacturer || "").toLowerCase();
+  return (
+    vendor === "303a" ||
+    manufacturer.includes("espressif") ||
+    String(item.path).includes("ttyACM")
+  );
+}
+
+function isHubSerialPath(portPath) {
+  if (!portPath) return false;
+  if (process.env.HUB_PORT && portPath === process.env.HUB_PORT) return true;
+  return hubSerialPaths.has(portPath) || String(portPath).includes("ttyACM");
+}
+
+function postHubStatus(connected, port) {
+  const ADMIN_API_KEY = process.env.ADMIN_API_KEY || "";
+  if (!ADMIN_API_KEY) return;
+  const postData = JSON.stringify({ connected: Boolean(connected), port: port || null });
+  try {
+    const req = http.request(
+      {
+        hostname: BACKEND_HOST,
+        port: BACKEND_PORT,
+        path: HUB_STATUS_PATH,
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(postData),
+          "x-admin-key": ADMIN_API_KEY,
+        },
+      },
+      (res) => {
+        res.resume();
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          const now = Date.now();
+          if (now - lastHubStatusErrorAt > 30000) {
+            lastHubStatusErrorAt = now;
+            console.warn(`⚠️ [Hub Status] Backend returned HTTP ${res.statusCode}`);
+          }
+        }
+      }
+    );
+    req.setTimeout(3000, () => req.destroy(new Error("hub_status_timeout")));
+    req.on("error", (err) => {
+      const now = Date.now();
+      if (now - lastHubStatusErrorAt > 30000) {
+        lastHubStatusErrorAt = now;
+        console.warn(`⚠️ [Hub Status] Could not report to backend: ${err.message}`);
+      }
+    });
+    req.write(postData);
+    req.end();
+  } catch (err) {
+    console.warn(`⚠️ [Hub Status] Report error: ${err.message}`);
+  }
+}
+
+function reportCurrentHubStatus() {
+  const entry = openSerialPorts.find(
+    (item) => isHubSerialPath(item.path) && item.port && item.port.isOpen
+  );
+  postHubStatus(Boolean(entry), entry ? entry.path : null);
+  return Boolean(entry);
+}
 
 function sendToBackend(entry) {
   const { payload, meta, portName } = entry;
@@ -583,6 +655,7 @@ if (require.main === module) {
     }
 
     console.log("🛰️ ASSET 2.1 PC Bridge Service — MOCK (Schema v3)");
+    postHubStatus(false, null);
     connectSocketForThresholdSync(true);
 
     // Saha kurulumu: tam olarak 2 düğüm + 1 hub. Mock akışı da 2 düğüm yayınlar.
@@ -619,12 +692,17 @@ if (require.main === module) {
         let autoDetect = false;
         const listCandidates = async () => {
           const availablePorts = await SerialPort.list();
+          hubSerialPaths.clear();
+          for (const p of availablePorts) {
+            if (isHubSerialDevice(p)) hubSerialPaths.add(p.path);
+          }
           return availablePorts
             .filter(
               (p) =>
                 p.path.includes("ttyUSB") ||
                 p.path.includes("ttyACM") ||
-                (p.vendorId && p.vendorId.toLowerCase() === "10c4")
+                (p.vendorId && p.vendorId.toLowerCase() === "10c4") ||
+                isHubSerialDevice(p)
             )
             .map((p) => p.path);
         };
@@ -639,6 +717,9 @@ if (require.main === module) {
 
         console.log(`🛰️ ASSET 2.1 Bridge listening on: ${portPaths.join(", ")} (@ ${baudRate} baud)`);
         writeBridgeLog("bridge_start", { ports: portPaths, baudRate, logDir: LOG_DIR });
+        reportCurrentHubStatus();
+        const hubHeartbeatMs = Math.max(2000, Number.parseInt(process.env.HUB_HEARTBEAT_MS || "5000", 10) || 5000);
+        setInterval(reportCurrentHubStatus, hubHeartbeatMs).unref();
         connectSocketForThresholdSync(false);
 
         const serialSupervisor = createSerialPortSupervisor({
@@ -654,6 +735,7 @@ if (require.main === module) {
             const staleIdx = openSerialPorts.findIndex((entry) => entry.path === portPath);
             if (staleIdx !== -1) openSerialPorts.splice(staleIdx, 1);
             openSerialPorts.push(portEntry);
+            reportCurrentHubStatus();
             if (global.thresholdSyncTimeout) clearTimeout(global.thresholdSyncTimeout);
             global.thresholdSyncTimeout = setTimeout(() => fetchAndSendThreshold(false), 800);
 
@@ -687,6 +769,7 @@ if (require.main === module) {
             writeBridgeLog("port_close", { port: portPath });
             const index = openSerialPorts.findIndex((entry) => entry.port === port);
             if (index !== -1) openSerialPorts.splice(index, 1);
+            reportCurrentHubStatus();
           },
           onError: (error, portPath) => {
             console.error(`❌ Serial port error (${portPath}): ${error.message}`);

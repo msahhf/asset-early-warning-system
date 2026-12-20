@@ -7,6 +7,7 @@ const { connectRedis } = require("./src/config/redis");
 const initSocket = require("./src/socket/socketHandler");
 const { adminSocketAuth } = require("./src/socket/socketAuth");
 const fusionEngine = require("./src/services/fusionEngine");
+const hubStatus = require("./src/services/hubStatus");
 const logger = require("./src/utils/logger");
 
 const PORT = process.env.PORT || 5000;
@@ -97,6 +98,12 @@ const start = async () => {
       });
     }, 2000);
     if (typeof offlineTimer.unref === "function") offlineTimer.unref();
+
+    // Expire the Hub link status when bridge heartbeats stop (every 2 seconds).
+    const hubTimer = setInterval(() => {
+      hubStatus.checkStale(io);
+    }, 2000);
+    if (typeof hubTimer.unref === "function") hubTimer.unref();
 
     // Yalnızca yerel arayüzden dinle: erişim cloudflared tüneli (airdusremote.com) üzerinden.
     const HOST = process.env.HOST || "127.0.0.1";

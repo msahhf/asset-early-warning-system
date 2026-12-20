@@ -3677,6 +3677,10 @@
     const SOCKET_ERR_INVALID_KEY = 'Access denied: invalid admin key.';
     const SOCKET_ERR_CONFIG = 'ADMIN_API_KEY is not configured';
     let socketKeyRecoveryActive = false;
+    let socketConnected = false;
+    let hubStatusKnown = false;
+    let hubConnected = false;
+    let socketAuthProblem = false;
 
     // Handshake auth payload: if absent, read from session storage on reconnect
     //; only keys verified by the server in submitKeyModal/saveKeyFromField are
@@ -3685,14 +3689,55 @@
       return { key: getAdminKeyStore() || '' };
     }
 
-    function setSocketStatus(ok, text) {
-      $('socketStatusDot').style.background = ok ? 'var(--c-safe)' : 'var(--c-danger)';
+    function setSocketStatus(state, text) {
+      const color = state === 'checking'
+        ? 'var(--c-warn)'
+        : state
+          ? 'var(--c-safe)'
+          : 'var(--c-danger)';
+      $('socketStatusDot').style.background = color;
       $('socketStatusText').innerText = text;
+    }
+
+    // "Bağlantı" must reflect the USB Hub link reported by the PC bridge, not
+    // merely the browser <-> server socket. Only show green when both are up.
+    function renderHubLinkStatus() {
+      if (socketAuthProblem) return;
+      if (!socketConnected) {
+        setSocketStatus(false, 'BAĞLANTI KESİLDİ');
+        return;
+      }
+      if (!hubStatusKnown) {
+        setSocketStatus('checking', 'KONTROL EDİLİYOR');
+        return;
+      }
+      if (hubConnected) {
+        setSocketStatus(true, 'BAĞLI');
+      } else {
+        setSocketStatus(false, 'HUB BAĞLI DEĞİL');
+      }
+    }
+
+    function applyHubStatus(hub) {
+      if (!hub || typeof hub.connected !== 'boolean') return;
+      hubStatusKnown = true;
+      hubConnected = hub.connected;
+      renderHubLinkStatus();
+    }
+
+    async function refreshHubStatus() {
+      try {
+        const res = await adminFetch('/api/hub/status');
+        if (!res || !res.ok) return;
+        const data = await res.json();
+        if (data && data.success && data.hub) applyHubStatus(data.hub);
+      } catch (_) { }
     }
 
     async function recoverSocketKey() {
       if (socketKeyRecoveryActive || !socket) return;
       socketKeyRecoveryActive = true;
+      socketConnected = false;
       setSocketStatus(false, 'WAITING FOR KEY');
       try {
         // Manual disconnect: do not create an unlimited/rapid retry loop with an invalid key.
@@ -3715,12 +3760,19 @@
       });
 
       socket.on('connect', () => {
-        setSocketStatus(true, 'BAĞLI');
+        socketConnected = true;
+        socketAuthProblem = false;
+        hubStatusKnown = false;
+        hubConnected = false;
+        renderHubLinkStatus();
+        refreshHubStatus();
       });
 
       socket.on('connect_error', (err) => {
+        socketConnected = false;
         const msg = (err && err.message) || '';
         if (msg.indexOf(SOCKET_ERR_INVALID_KEY) !== -1) {
+          socketAuthProblem = true;
           setSocketStatus(false, 'REDDEDİLDİ');
           if (!socketKeyRecoveryActive) {
             clearAdminKeyStore(); // the rejected entry can no longer be used
@@ -3729,6 +3781,7 @@
             recoverSocketKey();
           }
         } else if (msg.indexOf(SOCKET_ERR_CONFIG) !== -1) {
+          socketAuthProblem = true;
           setSocketStatus(false, 'SUNUCU YAPILANDIRMA HATASI');
           if (!alerted503) {
             alerted503 = true;
@@ -3736,12 +3789,15 @@
           }
           try { socket.disconnect(); } catch (_) { } // retry is pointless until configuration is fixed
         } else {
+          socketAuthProblem = false;
           setSocketStatus(false, 'BAĞLANTI HATASI'); // transient network error: retry with the default backoff
         }
       });
 
       socket.on('disconnect', () => {
-        setSocketStatus(false, 'BAĞLANTI KESİLDİ');
+        socketConnected = false;
+        socketAuthProblem = false;
+        renderHubLinkStatus();
         // Set the current key BEFORE automatic reconnection; if no current
         // stored key exists, open the gate instead of making an unauthenticated handshake.
         if (getAdminKeyStore()) {
@@ -3764,6 +3820,10 @@
 
     // ── Protected event listeners (only while a verified connection is active) ──
     function bindSocketEvents() {
+      socket.on('hub:status', (hub) => {
+        applyHubStatus(hub);
+      });
+
       socket.on('sensor:update', (data) => {
         const id = String(data.deviceId);
         if (!nodesData[id]) nodesData[id] = { history: [] };
@@ -3949,6 +4009,7 @@
       // Keep the selected day's events synced (resolved warnings etc.).
       setInterval(() => { if (!document.body.classList.contains('gate-mode') && eventDay === dateKeyLocal(new Date())) loadEventsForDay(eventDay, true); }, 30000);
       startLiveBaseLocation();
+      setSocketStatus('checking', 'BAĞLANIYOR');
       connectAdminSocket(); // connect the protected socket with the verified key only after the gate opens
       setInterval(() => { updateFreshnessLabel(); }, 1000);
     }

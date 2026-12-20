@@ -175,6 +175,22 @@ app.put("/api/config/thresholds", requireAdminKey, updateThresholds);
 // Hub base location (from the PC) + RSSI distance calibration
 app.get("/api/config/site", requireAdminKey, getSiteConfig);
 app.put("/api/config/site", requireAdminKey, updateSiteConfig);
+// Hub/bridge USB link status (reported by the PC bridge; never inferred from browser socket)
+const hubStatus = require("./src/services/hubStatus");
+app.get("/api/hub/status", requireAdminKey, (req, res) => {
+  res.status(200).json({ success: true, hub: hubStatus.getHubStatus() });
+});
+app.post("/api/hub/status", requireAdminKey, (req, res) => {
+  const body = req.body || {};
+  if (typeof body.connected !== "boolean") {
+    return res.status(400).json({ success: false, message: "connected (boolean) is required." });
+  }
+  const hub = hubStatus.setHubStatus(
+    { connected: body.connected, port: body.port || null },
+    req.app.get("io")
+  );
+  res.status(200).json({ success: true, hub });
+});
 app.get("/api/history/days", requireAdminKey, getHistoryDays);
 // Day-scoped history (daily chart + persistent events)
 app.get("/api/sensors/history", requireAdminKey, getSensorHistory);
