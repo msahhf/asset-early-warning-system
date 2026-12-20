@@ -43,6 +43,8 @@
 #include <DHT.h>
 #include <Preferences.h>
 #include <mbedtls/md.h>
+#include <esp_system.h>
+#include <esp_attr.h>
 
 // ── Yapılandırma ──
 #define NODE_DEVICE_ID 1       // 1 - 5 arasında her karta özel ayarlanır!
@@ -53,6 +55,78 @@
 #define BATTERY_ADC_PIN A1     // GPIO5 / ADC1_CH4 — 100k:100k pil bölücü orta noktası
 #define BATTERY_DIVIDER_RATIO 2.0f  // 100k / 100k = 1:2; pin gerilimi × 2 = VBAT
 #define BATTERY_OVERSAMPLE 16  // gerilim okuma başına örnek (ortalama)
+
+// ── Reset / güç teşhisi ──
+// Amaç: "USB'de çalışıyor, pilde sürekli reset atıyor" şikayetinde sebebi
+// tahmin etmek yerine ölçmek. Her açılışta ESP32'nin donanımsal reset
+// nedenini (BROWNOUT / PANIC / WDT ...) ve önceki oturumun en düşük pil
+// gerilimini seri porta yazar. Değişkenler RTC bellekte tutulur; böylece
+// reset sonrası önceki oturumun değerleri kaybolmaz.
+// Not: Gerçek güç kesintisinde (fiş çekilince) RTC bellek temizlenir;
+// o durumda "önceki veri yok" yazar ve reset nedeni POWERON olur.
+#define DIAG_MAGIC 0xA5E1C0DEu
+RTC_NOINIT_ATTR uint32_t diagMagic;        // RTC belleğin geçerli olduğunu gösteren imza
+RTC_NOINIT_ATTR uint32_t diagMinMv;        // bu oturumda ölçülen en düşük VBAT (mV)
+RTC_NOINIT_ATTR uint32_t diagPrevMinMv;    // önceki oturumun en düşük VBAT'i (reset sonrası okunur)
+RTC_NOINIT_ATTR uint32_t diagBootsSincePower; // gerçek güç vermeden bu yana açılış sayısı
+
+/** ESP32 donanımsal reset nedenini okunur metne çevirir. */
+const char *resetReasonName(esp_reset_reason_t r) {
+  switch (r) {
+    case ESP_RST_POWERON:   return "POWERON (temiz guc verildi)";
+    case ESP_RST_EXT:       return "EXT (harici reset pini)";
+    case ESP_RST_SW:        return "SW (yazilimdan reset)";
+    case ESP_RST_PANIC:     return "PANIC (YAZILIM COKMESI!)";
+    case ESP_RST_INT_WDT:   return "INT_WDT (kesme watchdog)";
+    case ESP_RST_TASK_WDT:  return "TASK_WDT (gorev watchdog)";
+    case ESP_RST_WDT:       return "WDT (watchdog)";
+    case ESP_RST_DEEPSLEEP: return "DEEPSLEEP (uykudan uyanma)";
+    case ESP_RST_BROWNOUT:  return "BROWNOUT (GERILIM COKTU!)";
+    case ESP_RST_SDIO:      return "SDIO";
+    default:                return "BILINMEYEN";
+  }
+}
+
+/**
+ * Açılışta reset nedenini ve önceki oturumun en düşük pil gerilimini yazar.
+ * Sonra bu oturum için sayaçları sıfırlar.
+ */
+void printResetDiagnostics() {
+  esp_reset_reason_t rr = esp_reset_reason();
+  bool retained = (diagMagic == DIAG_MAGIC);
+
+  Serial.println();
+  Serial.println("[PWR] ===== ACILIS TESHISI =====");
+  Serial.printf("[PWR] Reset nedeni: %d = %s\n", (int)rr, resetReasonName(rr));
+
+  if (retained) {
+    Serial.printf("[PWR] Onceki oturumun en dusuk VBAT: %u mV\n", diagPrevMinMv);
+    diagBootsSincePower = diagBootsSincePower + 1;
+  } else {
+    Serial.println("[PWR] Onceki oturum verisi yok (RTC bellek temizlendi / gercek guc kesintisi)");
+    diagBootsSincePower = 1;
+  }
+  Serial.printf("[PWR] Guc verilmesinden beri acilis sayisi: %u\n", diagBootsSincePower);
+
+  if (rr == ESP_RST_BROWNOUT) {
+    Serial.println("[PWR] >>> TESHIS: PIL/REGULATOR YETMIYOR. Gerilim brownout esigine dustu. <<<");
+  } else if (rr == ESP_RST_PANIC || rr == ESP_RST_TASK_WDT ||
+             rr == ESP_RST_INT_WDT || rr == ESP_RST_WDT) {
+    Serial.println("[PWR] >>> TESHIS: YAZILIM kaynakli reset. Kod tarafina bakilmali. <<<");
+  } else if (rr == ESP_RST_POWERON) {
+    Serial.println("[PWR] >>> TESHIS: Guc kesilip yeniden verilmis (temiz acilis). <<<");
+  } else {
+    Serial.println("[PWR] >>> TESHIS: Reset nedeni yukaridaki gibi. <<<");
+  }
+
+  // Yeni oturum için sayaçları hazırla
+  diagPrevMinMv = retained ? diagMinMv : 0;
+  diagMinMv = 0xFFFFFFFFu;
+  diagMagic = DIAG_MAGIC;
+  Serial.println("[PWR] ==============================");
+  Serial.println();
+}
+
 
 #define BLE_BEACON_INTERVAL_MS   1000 // 1 saniyede bir BLE/Serial yayın (alarm geçişinde ek anında paket)
 #define SMOKE_SAMPLE_INTERVAL_MS 500  // 500 ms'de bir MQ-2 örnekleme ve lokal alarm kontrolü
@@ -165,7 +239,7 @@ uint32_t incrementPersistentBootCounter() {
  * NOT: Şarj sırasında terminal gerilimi ~4.2 V'a yükselir; bu ölçüm deşarj
  * eğrisine göre yüzde verir. Anahtar kapalıyken A1 ≈ 0 V → %0.
  */
-uint8_t readBatteryPct() {
+float readBatteryMv() {
   uint32_t mvSum = 0;
   for (int i = 0; i < BATTERY_OVERSAMPLE; i++) {
     mvSum += analogReadMilliVolts(BATTERY_ADC_PIN);
@@ -173,6 +247,18 @@ uint8_t readBatteryPct() {
   }
   float pinMv = (float)mvSum / BATTERY_OVERSAMPLE;
   float batMv = pinMv * BATTERY_DIVIDER_RATIO;
+
+  // Teşhis: bu oturumda görülen en düşük VBAT'i RTC bellekte sakla.
+  // Pil devresinde gerilim çökmesi varsa reset sonrası bu değer okunur.
+  uint32_t batMvU = (batMv > 0.0f) ? (uint32_t)(batMv + 0.5f) : 0u;
+  if (batMvU > 1000u && batMvU < diagMinMv) {
+    diagMinMv = batMvU;
+  }
+  return batMv;
+}
+
+uint8_t readBatteryPct() {
+  float batMv = readBatteryMv();
 
   // 1S Li-Po deşarj eğrisi (yaklaşık; hafif yük altında kalibre edilmeli)
   static const uint16_t kCurveMv[] = {4200, 4100, 4000, 3900, 3850, 3800,
@@ -274,6 +360,8 @@ void processSerialCommand(const char *cmd) {
 
 void setup() {
   Serial.begin(115200);
+  delay(300);                    // seri port otursun (USB-C takılıyken)
+  printResetDiagnostics();       // önceki resetin nedeni + en düşük VBAT
 
   // Active-LOW yük: önce HIGH seviyesini yaz, sonra OUTPUT yap.
   // Böylece boot sırasında LED/buzzer kazara sürülmez.
@@ -282,6 +370,10 @@ void setup() {
   pinMode(ALARM_PIN, OUTPUT);
   digitalWrite(ALARM_PIN, HIGH);
 
+  analogSetAttenuation(ADC_11db);   // 0..~3.1 V ölçüm aralığı
+  pinMode(MQ2_ANALOG_PIN, INPUT);
+  pinMode(BATTERY_ADC_PIN, INPUT);
+
   delay(1000);
   Serial.printf("\n🌲 ASSET 2.0 Node #%d Başlatılıyor...\n", NODE_DEVICE_ID);
   Serial.printf("[CONFIG] Başlangıç smokeThresholdLocal: %d (bridge senkronizasyonu bekleniyor)\n", smokeThresholdLocal);
@@ -289,6 +381,8 @@ void setup() {
 
   // Açılışta bir kez LED + buzzer kendini sınama (active-LOW: LOW = açık)
   // Yalnızca setup() içinde çalışır; alarmOn durumunu değiştirmez.
+  float mvBeforeTest = readBatteryMv();
+  Serial.printf("[PWR] Boot testi oncesi VBAT: %.0f mV\n", mvBeforeTest);
   Serial.println("[TEST] Açılış LED + buzzer testi...");
   for (int i = 0; i < 2; i++) {
     digitalWrite(ALARM_PIN, LOW);
@@ -296,10 +390,9 @@ void setup() {
     digitalWrite(ALARM_PIN, HIGH);
     delay(120);
   }
-
-  analogSetAttenuation(ADC_11db);   // 0..~3.1 V ölçüm aralığı
-  pinMode(MQ2_ANALOG_PIN, INPUT);
-  pinMode(BATTERY_ADC_PIN, INPUT);
+  float mvAfterTest = readBatteryMv();
+  Serial.printf("[PWR] Boot testi sonrasi VBAT: %.0f mV (dusme: %.0f mV)\n",
+                mvAfterTest, mvBeforeTest - mvAfterTest);
 
   dht.begin();
 
@@ -355,6 +448,14 @@ void loop() {
   immediateTxPending = false;
   initialized = true;
   lastBeaconMs = now;
+
+  // ── Periyodik güç teşhisi (10 s'de bir) ──
+  static uint32_t lastPwrReportMs = 0;
+  if (now - lastPwrReportMs >= 10000) {
+    lastPwrReportMs = now;
+    Serial.printf("[PWR] VBAT=%u mV | bu oturumun en dusugu=%u mV | boot=#%u\n",
+                  (unsigned)(readBatteryMv() + 0.5f), (unsigned)diagMinMv, bootCounter);
+  }
 
   if (packetSeqNo >= MAX_SEQ_24BIT) {
     bootCounter = incrementPersistentBootCounter();
