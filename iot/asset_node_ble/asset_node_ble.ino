@@ -100,7 +100,11 @@ void printResetDiagnostics() {
   Serial.printf("[PWR] Reset nedeni: %d = %s\n", (int)rr, resetReasonName(rr));
 
   if (retained) {
-    Serial.printf("[PWR] Onceki oturumun en dusuk VBAT: %u mV\n", diagPrevMinMv);
+    if (diagMinMv != 0xFFFFFFFFu) {
+      Serial.printf("[PWR] Onceki oturumun en dusuk VBAT: %u mV\n", (unsigned)diagMinMv);
+    } else {
+      Serial.println("[PWR] Onceki oturumda VBAT olcumu alinamadi");
+    }
     diagBootsSincePower = diagBootsSincePower + 1;
   } else {
     Serial.println("[PWR] Onceki oturum verisi yok (RTC bellek temizlendi / gercek guc kesintisi)");
@@ -117,6 +121,29 @@ void printResetDiagnostics() {
     Serial.println("[PWR] >>> TESHIS: Guc kesilip yeniden verilmis (temiz acilis). <<<");
   } else {
     Serial.println("[PWR] >>> TESHIS: Reset nedeni yukaridaki gibi. <<<");
+  }
+
+  // Kalici kayit (NVS): USB kablosu takili degilken (pil testi) olusan reset'in
+  // nedeni ve en dusuk pil gerilimi kalici hafizada saklanir; kablo geri
+  // takildiginda "Onceki kayitli" satirlarinda gorunur.
+  Preferences diagPrefs;
+  if (diagPrefs.begin("asset_diag", false)) {
+    uint8_t  prevRst = diagPrefs.getUChar("last_rst", 255);
+    uint32_t prevMin = diagPrefs.getUInt("min_mv", 0);
+    if (prevRst != 255) {
+      Serial.printf("[PWR] Onceki kayitli reset nedeni: %u = %s\n",
+                    (unsigned)prevRst, resetReasonName((esp_reset_reason_t)prevRst));
+    }
+    if (prevMin > 0) {
+      Serial.printf("[PWR] Onceki kayitli en dusuk VBAT: %u mV\n", (unsigned)prevMin);
+    }
+    // En dusuk gerilim: onceki kayit ile bu oturumun degeri arasindan kucuk olani sakla
+    if (retained && diagMinMv != 0xFFFFFFFFu && (prevMin == 0 || diagMinMv < prevMin)) {
+      prevMin = diagMinMv;
+    }
+    diagPrefs.putUChar("last_rst", (uint8_t)rr);
+    if (prevMin > 0) diagPrefs.putUInt("min_mv", prevMin);
+    diagPrefs.end();
   }
 
   // Yeni oturum için sayaçları hazırla
@@ -233,6 +260,8 @@ uint32_t incrementPersistentBootCounter() {
   return next;
 }
 
+float lastBatPinMv = 0.0f;   // A1 pininde ölçülen gerilim (VBAT/2) — teşhis için
+
 /**
  * Pil yüzdesi: VBAT → 100k → A1 → 100k → GND bölücüsü (1:2) + 100 nF filtre.
  * analogReadMilliVolts() kalibre edilmiş gerilimi mV cinsinden döndürür.
@@ -247,12 +276,26 @@ float readBatteryMv() {
   }
   float pinMv = (float)mvSum / BATTERY_OVERSAMPLE;
   float batMv = pinMv * BATTERY_DIVIDER_RATIO;
+  lastBatPinMv = pinMv;
 
   // Teşhis: bu oturumda görülen en düşük VBAT'i RTC bellekte sakla.
   // Pil devresinde gerilim çökmesi varsa reset sonrası bu değer okunur.
   uint32_t batMvU = (batMv > 0.0f) ? (uint32_t)(batMv + 0.5f) : 0u;
   if (batMvU > 1000u && batMvU < diagMinMv) {
     diagMinMv = batMvU;
+  }
+  // Düşüş kayda değerse (>=100 mV) NVS'ye yaz; böylece pil testi sırasında
+  // güç tamamen kesilse bile en düşük gerilim kaybolmaz. Yazma sayısı sınırlıdır.
+  static uint32_t diagSavedMin = 0;
+  if (diagMinMv != 0xFFFFFFFFu && (diagSavedMin == 0 || diagMinMv + 100u <= diagSavedMin)) {
+    Preferences p;
+    if (p.begin("asset_diag", false)) {
+      uint32_t stored = p.getUInt("min_mv", 0);
+      uint32_t best = (stored == 0 || diagMinMv < stored) ? diagMinMv : stored;
+      p.putUInt("min_mv", best);
+      p.end();
+      diagSavedMin = diagMinMv;
+    }
   }
   return batMv;
 }
@@ -382,7 +425,7 @@ void setup() {
   // Açılışta bir kez LED + buzzer kendini sınama (active-LOW: LOW = açık)
   // Yalnızca setup() içinde çalışır; alarmOn durumunu değiştirmez.
   float mvBeforeTest = readBatteryMv();
-  Serial.printf("[PWR] Boot testi oncesi VBAT: %.0f mV\n", mvBeforeTest);
+  Serial.printf("[PWR] Boot testi oncesi VBAT: %.2f V (%.0f mV)\n", mvBeforeTest / 1000.0f, mvBeforeTest);
   Serial.println("[TEST] Açılış LED + buzzer testi...");
   for (int i = 0; i < 2; i++) {
     digitalWrite(ALARM_PIN, LOW);
@@ -391,8 +434,8 @@ void setup() {
     delay(120);
   }
   float mvAfterTest = readBatteryMv();
-  Serial.printf("[PWR] Boot testi sonrasi VBAT: %.0f mV (dusme: %.0f mV)\n",
-                mvAfterTest, mvBeforeTest - mvAfterTest);
+  Serial.printf("[PWR] Boot testi sonrasi VBAT: %.2f V (%.0f mV, dusme: %.0f mV)\n",
+                mvAfterTest / 1000.0f, mvAfterTest, mvBeforeTest - mvAfterTest);
 
   dht.begin();
 
@@ -453,8 +496,10 @@ void loop() {
   static uint32_t lastPwrReportMs = 0;
   if (now - lastPwrReportMs >= 10000) {
     lastPwrReportMs = now;
-    Serial.printf("[PWR] VBAT=%u mV | bu oturumun en dusugu=%u mV | boot=#%u\n",
-                  (unsigned)(readBatteryMv() + 0.5f), (unsigned)diagMinMv, bootCounter);
+    float vbat = readBatteryMv();
+    Serial.printf("[PWR] VBAT=%.2f V (%u mV) | A1=%.2f V | bu oturumun en dusugu=%u mV | boot=#%u\n",
+                  vbat / 1000.0f, (unsigned)(vbat + 0.5f),
+                  lastBatPinMv / 1000.0f, (unsigned)diagMinMv, bootCounter);
   }
 
   if (packetSeqNo >= MAX_SEQ_24BIT) {
