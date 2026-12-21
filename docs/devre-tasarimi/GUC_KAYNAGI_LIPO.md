@@ -42,6 +42,8 @@
 
 ### Notlar
 
+> **Kritik (20–21.12.2026 teşhisi):** R5 (100 kΩ) üst bacağı **mutlaka anahtar sonrası VBAT / pil (+) / JST-PH Pin 1** noktasına bağlı olmalı. Eski kablolamada R5 anahtarın pil tarafına bağlı kalmış; yeni direkt konnektörlü pil takılınca bu nokta boşta kaldı ve `A1 ≈ 0.14 V → VBAT ≈ 284 mV → batteryPct = 0` okundu. Ayrıca pil reset döngüsünün (BROWNOUT) nedeni yazılım değil, eski lehim/krimp/JST/anahtar/breadboard hattındaki temas direncidir; sağlam konnektörlü pilde kart stabil çalıştı. Ayrıntı: [`KALAN_ISLER.md`](KALAN_ISLER.md).
+
 - TP4056 ayrı şarj modülü **gerekmez**; şarj kart üzerindeki **MCP73831** ile USB-C'den yapılır.
 - Pil 50 × 34 × 10 mm; 2000 mAh, MQ-2 + ESP32-S3 + DHT11'in ~0,3–0,4 A ortalamasıyla tahminen **3,5–4,5 saat** dayanır.
 - Pil düşükken (≈3.3 V) AP3428 buck girişi düştüğü için 3V3 rayı da düşer; erken uyarı eşiği ~3.4–3.5 V.

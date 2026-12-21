@@ -1,8 +1,9 @@
 # PROJECT_STATUS — ASSET 2.1
 
-**Tarih:** 23 Kasım 2026 · **Revizyon:** 19 Aralık 2026
+**Tarih:** 23 Kasım 2026 · **Revizyon:** 21 Aralık 2026
 **Kapsam:** Depo analizi + sensör düğümü devre tasarımı, Li-Po güç sistemi, pil ölçümü ve breadboard kurulum paketi
-**Kod durumu:** 17.12.2026'da `readBatteryPct()` her iki node sketch'inde Seçenek A (A1 / 100k:100k) olarak güncellendi.
+**Kod durumu:** 17.12.2026'da `readBatteryPct()` her iki node sketch'inde Seçenek A (A1 / 100k:100k) olarak güncellendi; 20.12.2026'da pil reset teşhisi (`[PWR]` reset nedeni + min VBAT + NVS kalıcı kayıt) eklendi.
+**Güncel durum ve kalan işler:** [`KALAN_ISLER.md`](KALAN_ISLER.md) — 21.12.2026 itibarıyla R5 pil ölçüm bağlantısı ve diğer açık işler.
 
 ---
 
@@ -73,12 +74,13 @@ Detay: [`PIN_HARITASI.md`](PIN_HARITASI.md)
 | 1 | `ASSET_2.0_PINOUT.md` "D1 = GPIO22" yazıyor | **Yanlış.** 1A v2'de D1 = GPIO2; ESP32-S3'te GPIO22 yok. Düzeltildi (bu pakette). |
 | 2 | IRF5210 MOSFET referansları | Kaldırıldı; `PROJECT_HANDOVER.md` ve `3d_files/.../asset_node_enclosure_v2.scad` içinde **hâlâ eski referans var**. |
 | 3 | Eski SVG/şemalarda bölücü yok | Bu paketteki şema bölücüyü içeriyor; eski görseller geçersiz. |
-| 4 | `readBatteryPct()` sabit 95 | **Düzeltildi (17.12.2026):** her iki node sketch'inde A1 / 100k:100k bölücü + Li-Po eğrisi. Fiziksel bölücü ve kalibrasyon kullanıcıda. |
+| 4 | `readBatteryPct()` sabit 95 | **Düzeltildi (17.12.2026):** her iki node sketch'inde A1 / 100k:100k bölücü + Li-Po eğrisi. **21.12.2026 notu:** fiziksel R5 üst bacağı boşta kalınca `A1 ≈ 0.14 V → VBAT ≈ 284 mV → batteryPct = 0`; R5 üst ucu pil (+) / JST-PH Pin 1'e bağlanmalı (bkz. `KALAN_ISLER.md` §1). |
 | 5 | MQ-2 ısınma beklemesi yok | Firmware'de yok; ilk 30–90 dk yanlış alarm riski. |
 | 6 | 100 nF A0 kapasitörü projede yok | Ölçümler bu kapasitörle alınmış; BOM'a eklendi (C1). |
 | 7 | "40 mA/pin" varsayımı | Geçerli sınır **sink 28 mA**, varsayılan sürüş 20 mA. D1 yükü ≤ 20 mA tutulmalı. |
 | 8 | USB-C CC1/CC2 bağlantısız | C→C kablo ile VBUS gelmeyebilir; **A→C kablo** kullanın. |
 | 9 | Buzzer aktif mi pasif mi belirsiz | Firmware pini sadece LOW yapıyor → **aktif** buzzer şart. |
+| 10 | Pilde sürekli reset (BROWNOUT) | **Teşhis edildi (20.12.2026):** yazılım değil; eski lehim/krimp/JST/anahtar/breadboard pil hattı yük altında gerilimi çökertiyor. Sağlam konnektörlü pil direkt takılınca kart stabil. Kök neden: hattaki temas direnci. |
 
 ---
 
@@ -120,7 +122,14 @@ Detay: [`PIN_HARITASI.md`](PIN_HARITASI.md)
 
 ---
 
-## 9. Değiştirilmeyenler
+## 9. Güncelleme — 21.12.2026
+
+- **Pil reset teşhisi (20.12.2026):** Node USB'de stabil; pilde BROWNOUT reset döngüsü. Sebep **yazılım değil**, eski kendi yapılan pil hattındaki (lehim/krimp/JST/anahtar/breadboard) temas direnci. Sağlam konnektörlü pil doğrudan takılınca kart stabil çalıştı. Kanıt: `[PWR]` kalıcı NVS kaydında `9 = BROWNOUT (GERILIM COKTU!)`, en düşük VBAT `3441 mV`.
+- **Firmware teşhisi:** `5295948`, `2f8b7ee` — `[PWR] Reset nedeni`, RTC_NOINIT oturum min VBAT / boot sayısı, NVS `asset_diag` kalıcı kaydı, 10 sn'de bir VBAT/A1 (V ve mV); JSON şema v3 değişmedi.
+- **Kalan tek donanım sorunu:** R5 (100 kΩ) üst bacağı eski anahtarın pil tarafına bağlı kaldığı için direkt konnektörlü pilde boşta → `A1 ≈ 0.14 V`, `VBAT ≈ 284 mV`, `batteryPct = 0`. R5 üst ucu pil (+) / JST-PH Pin 1'e bağlanmalı.
+- **Güncel durum ve kalan işler:** [`KALAN_ISLER.md`](KALAN_ISLER.md).
+
+## 10. Değiştirilmeyenler
 
 - Hiçbir `.ino` dosyası, backend kaynağı, `package.json` veya yapılandırma değiştirilmedi.
 - `backend/.env` okunmadı.

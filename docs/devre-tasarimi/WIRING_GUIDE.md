@@ -43,7 +43,7 @@ Bu kılavuz breadboard üzerinde **sıfırdan** kurulum içindir. Görsel: [`bre
 | Deneyap Kart | **A0** | Bölücü orta noktası | |
 | Deneyap Kart | **D4** | DHT11 DATA | |
 | Deneyap Kart | **D1** | LED katodu + buzzer (−) | |
-| R5 — 100 kΩ | VBAT (anahtar sonrası, pil +) | A1 düğümü | Pil bölücü üst direnci |
+| R5 — 100 kΩ | VBAT (anahtar sonrası, pil +) | A1 düğümü | Pil bölücü üst direnci — **üst uç JST-PH Pin 1'de olmalı; pil tarafında boşta bırakılmaz** |
 | R6 — 100 kΩ | A1 düğümü | GND | Pil bölücü alt direnci |
 | C2 — 100 nF | A1 düğümü | GND | Pil ADC filtre |
 | Deneyap Kart | **A1 (GPIO5)** | R5/R6 orta noktası | Pil yüzdesi ölçümü |
@@ -102,6 +102,8 @@ Bacakları kısaltmayın; gerekiyorsa 90° bükün.
 
 **Adım 8b — Pil bölücüsü (Seçenek A).**
 Kartın A1 (GPIO5) girişine: VBAT (anahtar sonrası pil +) → **100 kΩ** → A1 → **100 kΩ** → GND. A1 ile GND arasına **100 nF** ekleyin. Breadboard'da boş bir bölge kullanın (ör. 20–23 sütunları); pil/anahtar kabloları kart dışında kalabilir. Bu bölücü yoksa `batteryPct` 0 görünür.
+
+> **Dikkat:** R5 üst ucu eski anahtarın pil tarafında kalırsa yeni direkt konnektörlü pilde boşta kalır → `A1 ≈ 0.14 V` → `batteryPct = 0`. R5 üst ucunu doğrudan **JST-PH Pin 1 (VBAT)** veya anahtarın **çıkış** ayağına bağlayın.
 
 **Adım 9 — Görsel kontrol.**
 `PRE_POWER_CHECKLIST.md` dosyasını baştan sona uygulayın. **Bu adımı atlamayın.**
