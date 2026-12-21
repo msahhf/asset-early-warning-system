@@ -1,7 +1,7 @@
 # KALAN İŞLER VE GÜNCEL DURUM — ASSET 2.1
 
 **Tarih:** 21.12.2026
-**Depo durumu:** `main` temiz (son commit `2f8b7ee`), tüm düzeltmeler push edildi.
+**Depo durumu:** `main` temiz; tüm düzeltmeler push edildi (son firmware commiti `2f8b7ee`).
 **Kısa durum:** Sistem (Node 1 + Node 2 + Hub + backend + dashboard) çalışır ve sunuma hazır. Kalan tek donanım işi pil ölçüm hattındaki **R5 bağlantısı** ve eski pil hattının bırakılması.
 
 ---
