@@ -2,10 +2,13 @@ const Device = require("../models/Device");
 const SensorLog = require("../models/SensorLog");
 const Alert = require("../models/Alert");
 const ThresholdConfig = require("../models/ThresholdConfig");
+const SiteConfig = require("../models/SiteConfig");
 const RedisService = require("./redisService");
 const NotificationService = require("./notificationService");
 const logger = require("../utils/logger");
 const { getNodePosition, hasValidCoordinates, getDisplayCoordinates } = require("../config/nodePositions");
+const { resolveNodeLocation } = require("../utils/nodeLocation");
+const anomalyModel = require("./anomalyModel");
 const { emitAdmin, emitPublicFire } = require("../socket/broadcast");
 
 class FusionEngine {
@@ -707,11 +710,27 @@ class FusionEngine {
       batteryPct: numBat,
     });
 
-    // 6. Create SensorLog
+    // 6. Create SensorLog with a location snapshot for this reading. The node
+    // has no GPS; resolveNodeLocation uses the PC-updated hub base + current
+    // RSSI/bearing (or a verified manual placement) and stores the result so
+    // moving a node later does not rewrite old readings.
     const gasStatus = nodeStatus === "fire" ? "fire" : (nodeStatus === "warning" ? "warning" : "safe");
+    const site = await SiteConfig.getActiveConfig();
+    const locationDevice =
+      device && typeof device.toObject === "function" ? device.toObject() : device;
+    const location = resolveNodeLocation(
+      { ...locationDevice, deviceId: locationDevice?.deviceId || String(deviceId) },
+      site,
+      Number.isFinite(numRssi) ? numRssi : null
+    );
     const log = await SensorLog.create({
       device: device._id,
       deviceId: String(deviceId),
+      zoneId: device.zoneId || null,
+      coordinates: location.coordinates,
+      coordinateSource: location.coordinateSource,
+      batteryPct: Number.isFinite(numBat) ? numBat : null,
+      rssi: Number.isFinite(numRssi) ? numRssi : null,
       tempC: numTemp,
       temperature: numTemp,
       humidityPct: numHum,
@@ -728,13 +747,31 @@ class FusionEngine {
       timestamp,
     });
 
+    // Advisory only: deterministic sensor fusion remains the sole source for
+    // warning/fire decisions. A model/data issue never stops telemetry ingest.
+    let aiAnalysis = null;
+    try {
+      aiAnalysis = await anomalyModel.scoreReading(devIdStr, {
+        smokeRaw: numSmoke,
+        tempC: numTemp,
+        humidityPct: numHum,
+      }, timestamp);
+      log.aiAnalysis = aiAnalysis;
+      if (typeof log.save === "function") await log.save();
+    } catch (error) {
+      logger.warn(`[AnomalyModel] Score unavailable for node ${devIdStr}: ${error.message}`);
+    }
+
     // 7. Socket.io: sensor:update (feeds all dashboard charts and indicators)
     if (io) {
       emitAdmin(io, "sensor:update", {
         deviceId: String(deviceId),
         name: device.name,
         zoneId: device.zoneId,
-        coordinates: getDisplayCoordinates(device),
+        coordinates: location.coordinates,
+        coordinateSource: location.coordinateSource,
+        coordinatesDerived: location.coordinatesDerived,
+        estimatedDistanceM: location.estimatedDistanceM,
         tempC,
         humidityPct,
         smokeRaw,
@@ -753,6 +790,7 @@ class FusionEngine {
         packetsLost: (device.totalPacketsLost || 0) + packetsLostIncrement,
         sensorDegraded: fusion.sensorDegraded,
         source,
+        aiAnalysis,
         timestamp,
       });
     }

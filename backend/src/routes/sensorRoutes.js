@@ -10,6 +10,10 @@ const {
   updateThresholds,
   getNodesOverview,
   updateNodePosition,
+  exportSensorLogs,
+  listDetectionReviewCandidates,
+  upsertDetectionReview,
+  replayDetectionHistory,
   simulateScenario,
 } = require("../controllers/sensorController");
 
@@ -22,6 +26,10 @@ router.post("/ingest", verifyApiKey, ingestPacket);
 router.get("/thresholds", requireAdminKey, getThresholds);
 router.put("/thresholds", requireAdminKey, updateThresholds);
 router.get("/nodes-overview", requireAdminKey, getNodesOverview);
+router.get("/export", requireAdminKey, exportSensorLogs);
+router.get("/review-candidates", requireAdminKey, listDetectionReviewCandidates);
+router.put("/review/:logId", requireAdminKey, upsertDetectionReview);
+router.post("/replay", requireAdminKey, replayDetectionHistory);
 router.put("/nodes/:deviceId/position", requireAdminKey, updateNodePosition);
 
 // ── Simulation routes (admin key + production lock) ──

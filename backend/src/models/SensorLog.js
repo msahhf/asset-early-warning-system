@@ -13,6 +13,31 @@ const sensorLogSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    // Location snapshot captured when the reading is stored. The node has no GPS;
+    // when the operator uses the PC location button, this is derived from that
+    // hub base + the current RSSI distance estimate and bearing.
+    zoneId: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    coordinates: {
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
+    },
+    coordinateSource: {
+      type: String,
+      enum: ["pc", "manual", "none"],
+      default: "none",
+    },
+    batteryPct: {
+      type: Number,
+      default: null,
+    },
+    rssi: {
+      type: Number,
+      default: null,
+    },
     // Core sensors (supports both new and legacy field names)
     tempC: {
       type: Number,
@@ -65,6 +90,22 @@ const sensorLogSchema = new mongoose.Schema(
       type: String,
       enum: ["safe", "warning", "danger", "fire"],
       default: "safe",
+    },
+    // Advisory per-node anomaly score. It never participates in alarm decisions.
+    aiAnalysis: {
+      available: { type: Boolean, default: false },
+      modelVersion: { type: String, default: null },
+      score: { type: Number, min: 0, max: 100, default: null },
+      baselineScore: { type: Number, min: 0, max: 100, default: null },
+      trendScore: { type: Number, min: 0, max: 100, default: null },
+      trendInfluence: { type: Number, min: 0, max: 1, default: null },
+      trend: { type: mongoose.Schema.Types.Mixed, default: null },
+      riskLevel: { type: String, enum: ["unknown", "normal", "watch", "high"], default: "unknown" },
+      riskLabel: { type: String, default: "baz çizgisi hazırlanıyor" },
+      strongestFeature: { type: String, default: null },
+      sampleCount: { type: Number, default: 0 },
+      trainedAt: { type: Date, default: null },
+      features: { type: [mongoose.Schema.Types.Mixed], default: [] },
     },
     // Data source: 'hardware' (real BLE node), 'mock' (bridge --mock), 'sim' (simulate_scenarios / dashboard test)
     // This field prevents real and simulated data from being mixed in dashboard or database queries.

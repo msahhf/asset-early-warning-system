@@ -1,10 +1,13 @@
-const { describe, it, beforeEach } = require("node:test");
+const { describe, it, beforeEach, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 
 const fusionEngine = require("../src/services/fusionEngine");
 const Device = require("../src/models/Device");
 const SensorLog = require("../src/models/SensorLog");
 const ThresholdConfig = require("../src/models/ThresholdConfig");
+const SiteConfig = require("../src/models/SiteConfig");
+const anomalyModel = require("../src/services/anomalyModel");
+const { destinationPoint, estimateDistanceM } = require("../src/utils/geo");
 
 function createAtomicDeviceMock(initialDoc) {
   let doc = initialDoc ? { ...initialDoc } : null;
@@ -81,19 +84,34 @@ describe("FusionEngine monotonic bootCounter, concurrency, and degraded-sensor t
     movingAverageSize: 3,
   };
 
+  const origScoreReading = anomalyModel.scoreReading;
+
   beforeEach(() => {
     fusionEngine.deviceWindows.clear();
     fusionEngine.activeNodeWarnings.clear();
     fusionEngine.zoneCooldowns.clear();
     fusionEngine.activeZoneFireAlerts.clear();
+    // The advisory model queries MongoDB for its baseline; unit tests here
+    // exercise the deterministic fusion path without a database connection.
+    anomalyModel.scoreReading = async () => null;
+  });
+
+  afterEach(() => {
+    anomalyModel.scoreReading = origScoreReading;
   });
 
   it("handles 12 consecutive reboots and rejects replay of first and last packets of old boots", async () => {
     const origGetConfig = ThresholdConfig.getActiveConfig;
+    const origGetSite = SiteConfig.getActiveConfig;
     const origLogCreate = SensorLog.create;
     const mock = createAtomicDeviceMock(null);
 
     ThresholdConfig.getActiveConfig = async () => ({ ...defaultConfig });
+    SiteConfig.getActiveConfig = async () => ({
+      baseCoordinates: { lat: null, lng: null },
+      rssiTxPowerAt1m: -59,
+      rssiPathLossExponent: 2.0,
+    });
     SensorLog.create = async (doc) => ({ _id: "log1", ...doc });
 
     try {
@@ -155,12 +173,14 @@ describe("FusionEngine monotonic bootCounter, concurrency, and degraded-sensor t
     } finally {
       mock.restore();
       ThresholdConfig.getActiveConfig = origGetConfig;
+      SiteConfig.getActiveConfig = origGetSite;
       SensorLog.create = origLogCreate;
     }
   });
 
   it("accepts exactly 1 of 10 concurrent identical packet requests via atomic boot/seq claim", async () => {
     const origGetConfig = ThresholdConfig.getActiveConfig;
+    const origGetSite = SiteConfig.getActiveConfig;
     const origLogCreate = SensorLog.create;
     const mock = createAtomicDeviceMock({
       _id: "dev1",
@@ -175,6 +195,11 @@ describe("FusionEngine monotonic bootCounter, concurrency, and degraded-sensor t
 
     let logCreates = 0;
     ThresholdConfig.getActiveConfig = async () => ({ ...defaultConfig });
+    SiteConfig.getActiveConfig = async () => ({
+      baseCoordinates: { lat: null, lng: null },
+      rssiTxPowerAt1m: -59,
+      rssiPathLossExponent: 2.0,
+    });
     SensorLog.create = async (doc) => {
       logCreates++;
       return { _id: `log_${logCreates}`, ...doc };
@@ -204,12 +229,14 @@ describe("FusionEngine monotonic bootCounter, concurrency, and degraded-sensor t
     } finally {
       mock.restore();
       ThresholdConfig.getActiveConfig = origGetConfig;
+      SiteConfig.getActiveConfig = origGetSite;
       SensorLog.create = origLogCreate;
     }
   });
 
   it("triggers independent smoke alarm when DHT fails (sensorDegraded = true) and emits flag in sensor:update", async () => {
     const origGetConfig = ThresholdConfig.getActiveConfig;
+    const origGetSite = SiteConfig.getActiveConfig;
     const origLogCreate = SensorLog.create;
     const mock = createAtomicDeviceMock(null);
 
@@ -221,6 +248,11 @@ describe("FusionEngine monotonic bootCounter, concurrency, and degraded-sensor t
     };
 
     ThresholdConfig.getActiveConfig = async () => ({ ...defaultConfig });
+    SiteConfig.getActiveConfig = async () => ({
+      baseCoordinates: { lat: null, lng: null },
+      rssiTxPowerAt1m: -59,
+      rssiPathLossExponent: 2.0,
+    });
     SensorLog.create = async (doc) => ({ _id: "log1", ...doc });
 
     try {
@@ -247,12 +279,81 @@ describe("FusionEngine monotonic bootCounter, concurrency, and degraded-sensor t
     } finally {
       mock.restore();
       ThresholdConfig.getActiveConfig = origGetConfig;
+      SiteConfig.getActiveConfig = origGetSite;
+      SensorLog.create = origLogCreate;
+    }
+  });
+
+  it("stores a location snapshot (zone, coordinates, battery, current RSSI) on each SensorLog", async () => {
+    const origGetConfig = ThresholdConfig.getActiveConfig;
+    const origGetSite = SiteConfig.getActiveConfig;
+    const origLogCreate = SensorLog.create;
+    const mock = createAtomicDeviceMock({
+      _id: "dev1",
+      deviceId: "1",
+      zoneId: "zone-alpha",
+      status: "online",
+      positionMode: "rssi",
+      bearingDeg: 90,
+      coordinatesVerified: false,
+      coordinates: { lat: null, lng: null },
+      lastRssi: -90,
+      lastBootCounter: 1,
+      lastSeq: 0,
+    });
+
+    const site = {
+      baseCoordinates: { lat: 39.92, lng: 32.85 },
+      rssiTxPowerAt1m: -59,
+      rssiPathLossExponent: 2.0,
+    };
+    let captured = null;
+    ThresholdConfig.getActiveConfig = async () => ({ ...defaultConfig });
+    SiteConfig.getActiveConfig = async () => site;
+    SensorLog.create = async (doc) => {
+      captured = doc;
+      return { _id: "log1", ...doc };
+    };
+
+    try {
+      await fusionEngine.processPacket({
+        deviceId: "1",
+        tempC: 25,
+        humidityPct: 48,
+        smokeRaw: 320,
+        bootCounter: 1,
+        seqNo: 1,
+        batteryPct: 91,
+        rssi: -65,
+        source: "hardware",
+      });
+
+      assert.ok(captured);
+      assert.equal(captured.zoneId, "zone-alpha");
+      assert.equal(captured.coordinateSource, "pc");
+      assert.equal(captured.batteryPct, 91);
+      assert.equal(captured.rssi, -65);
+      assert.ok(Math.abs(captured.coordinates.lat - 39.92) < 0.01);
+      assert.ok(captured.coordinates.lng > 32.85);
+      assert.ok(captured.coordinates.lng < 32.86);
+      const expected = destinationPoint(
+        site.baseCoordinates,
+        90,
+        estimateDistanceM(-65, site.rssiTxPowerAt1m, site.rssiPathLossExponent)
+      );
+      assert.ok(Math.abs(captured.coordinates.lat - expected.lat) < 1e-6);
+      assert.ok(Math.abs(captured.coordinates.lng - expected.lng) < 1e-6);
+    } finally {
+      mock.restore();
+      ThresholdConfig.getActiveConfig = origGetConfig;
+      SiteConfig.getActiveConfig = origGetSite;
       SensorLog.create = origLogCreate;
     }
   });
 
   it("applies a per-node smoke threshold override over the global threshold", async () => {
     const origGetConfig = ThresholdConfig.getActiveConfig;
+    const origGetSite = SiteConfig.getActiveConfig;
     const origLogCreate = SensorLog.create;
     const logs = [];
     SensorLog.create = async (doc) => {
@@ -263,6 +364,11 @@ describe("FusionEngine monotonic bootCounter, concurrency, and degraded-sensor t
     async function feed(config) {
       const mock = createAtomicDeviceMock(null);
       ThresholdConfig.getActiveConfig = async () => ({ ...config });
+      SiteConfig.getActiveConfig = async () => ({
+        baseCoordinates: { lat: null, lng: null },
+        rssiTxPowerAt1m: -59,
+        rssiPathLossExponent: 2.0,
+      });
       fusionEngine.deviceWindows.clear();
       try {
         for (let seq = 1; seq <= 3; seq++) {
@@ -301,6 +407,7 @@ describe("FusionEngine monotonic bootCounter, concurrency, and degraded-sensor t
       assert.equal(withoutOverride.smokeFlag, true);
     } finally {
       ThresholdConfig.getActiveConfig = origGetConfig;
+      SiteConfig.getActiveConfig = origGetSite;
       SensorLog.create = origLogCreate;
     }
   });

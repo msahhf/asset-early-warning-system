@@ -1,5 +1,6 @@
 const Device = require("../models/Device");
 const SensorLog = require("../models/SensorLog");
+const DetectionReview = require("../models/DetectionReview");
 const Alert = require("../models/Alert");
 const ThresholdConfig = require("../models/ThresholdConfig");
 const SiteConfig = require("../models/SiteConfig");
@@ -7,9 +8,12 @@ const fusionEngine = require("../services/fusionEngine");
 const RedisService = require("../services/redisService");
 const logger = require("../utils/logger");
 const { NODE_POSITIONS, HANGAR, getNodePosition, hasValidCoordinates, getDisplayCoordinates } = require("../config/nodePositions");
+const { resolveNodeLocation } = require("../utils/nodeLocation");
+const anomalyModel = require("../services/anomalyModel");
+const { runDetectionReplay } = require("../utils/detectionReplay");
+const { buildSensorExportQuery, serializeSensorLogsCsv, serializeSensorLogsJson } = require("../utils/sensorExport");
 const { emitAdmin } = require("../socket/broadcast");
 const { parseAssetPacketHex, BLE_SCHEMA_V3 } = require("../utils/packetCodec");
-const { estimateDistanceM, destinationPoint } = require("../utils/geo");
 
 function isStrictProtocolMode() {
   return process.env.NODE_ENV === "production" || process.env.STRICT_PROTOCOL === "true";
@@ -675,9 +679,6 @@ exports.getNodesOverview = async (req, res, next) => {
       lat: site.baseCoordinates?.lat ?? null,
       lng: site.baseCoordinates?.lng ?? null,
     };
-    // Default bearing (degrees) used until the operator drags a node. A single
-    // hub only yields distance, so nodes are spread around the base by default.
-    const DEFAULT_BEARING = { "1": 120, "2": 240 };
 
     for (const sId of nodeIds) {
       let d = await Device.findOne({ deviceId: sId });
@@ -703,27 +704,31 @@ exports.getNodesOverview = async (req, res, next) => {
         .limit(20)
         .lean();
 
-      const deviceData = typeof d.toObject === "function" ? d.toObject() : { ...d };
-      const estimatedDistanceM = estimateDistanceM(
-        deviceData.lastRssi,
-        site.rssiTxPowerAt1m,
-        site.rssiPathLossExponent
-      );
-      deviceData.estimatedDistanceM = estimatedDistanceM;
-      const hasBase = Number.isFinite(base.lat) && Number.isFinite(base.lng);
-      const manualVerified = deviceData.positionMode === "manual" && deviceData.coordinatesVerified === true;
-      if (!manualVerified && hasBase && estimatedDistanceM !== null) {
-        const bearing = Number.isFinite(deviceData.bearingDeg)
-          ? deviceData.bearingDeg
-          : (DEFAULT_BEARING[String(deviceData.deviceId)] ?? 90);
-        deviceData.coordinates =
-          destinationPoint(base, bearing, estimatedDistanceM) || { lat: null, lng: null };
-        deviceData.coordinatesVerified = false;
-        deviceData.coordinatesDerived = true;
-      } else {
-        deviceData.coordinates = getDisplayCoordinates(d);
-        deviceData.coordinatesDerived = false;
+      // Give the dashboard a score on first load, including legacy rows written
+      // before the advisory model existed. The baseline is cached in memory;
+      // GET stays read-only and the score cannot change alarm status.
+      if (logs.length > 0) {
+        const latest = logs[0]; // query is descending; response is reversed below
+        if ((!latest.source || latest.source === "hardware") && !latest.aiAnalysis?.available) {
+          try {
+            latest.aiAnalysis = await anomalyModel.scoreReading(sId, {
+              smokeRaw: latest.smokeRaw ?? latest.mq2Value,
+              tempC: latest.tempC ?? latest.temperature,
+              humidityPct: latest.humidityPct ?? latest.humidity,
+            }, latest.timestamp);
+          } catch (error) {
+            // Sensor overview remains available when model scoring is unavailable.
+          }
+        }
       }
+
+      const deviceData = typeof d.toObject === "function" ? d.toObject() : { ...d };
+      const location = resolveNodeLocation(deviceData, site, deviceData.lastRssi);
+      deviceData.estimatedDistanceM = location.estimatedDistanceM;
+      deviceData.coordinates = location.coordinates;
+      deviceData.coordinatesDerived = location.coordinatesDerived;
+      deviceData.coordinateSource = location.coordinateSource;
+      if (location.coordinateSource !== "manual") deviceData.coordinatesVerified = false;
       nodes.push({
         device: deviceData,
         recentLogs: logs.reverse(),
@@ -756,6 +761,151 @@ exports.getNodesOverview = async (req, res, next) => {
       },
       hangarCoordinates: HANGAR,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ── GET /api/sensors/export?format=csv|json&deviceId=&from=&to=&limit= ──
+// Admin-only, read-only export of stored readings including the location
+// snapshot written with each reading. Defaults to real hardware data.
+exports.exportSensorLogs = async (req, res, next) => {
+  try {
+    const parsed = buildSensorExportQuery(req.query || {});
+    if (parsed.error) {
+      return res.status(400).json({ success: false, message: parsed.error });
+    }
+
+    const logs = await SensorLog.find(parsed.filter)
+      .sort({ timestamp: 1 })
+      .limit(parsed.limit)
+      .lean();
+
+    const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15);
+    const filename = `asset-sensor-logs-${stamp}.${parsed.format}`;
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.setHeader("Cache-Control", "no-store");
+
+    if (parsed.format === "json") {
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      return res.send(serializeSensorLogsJson(logs));
+    }
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    return res.send(serializeSensorLogsCsv(logs));
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ── GET /api/sensors/review-candidates?deviceId=&from=&to=&limit= ──
+// Returns a bounded admin-only page of hardware readings with separate manual
+// review labels. Raw SensorLog records are never modified by the review flow.
+exports.listDetectionReviewCandidates = async (req, res, next) => {
+  try {
+    const now = new Date();
+    const from = req.query.from ? new Date(String(req.query.from)) : new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const to = req.query.to ? new Date(String(req.query.to)) : now;
+    const rawLimit = req.query.limit === undefined ? 40 : Number(req.query.limit);
+    if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || from >= to) {
+      return res.status(400).json({ success: false, message: "Geçerli ve artan bir from/to tarih aralığı gerekli." });
+    }
+    if (!Number.isInteger(rawLimit) || rawLimit < 1 || rawLimit > 100) {
+      return res.status(400).json({ success: false, message: "limit 1–100 arasında bir tam sayı olmalı." });
+    }
+
+    const filter = { source: "hardware", timestamp: { $gte: from, $lte: to } };
+    if (req.query.deviceId && String(req.query.deviceId).trim()) filter.deviceId = String(req.query.deviceId).trim();
+    const logs = await SensorLog.find(filter)
+      .sort({ timestamp: -1, _id: -1 })
+      .limit(rawLimit)
+      .select("deviceId timestamp smokeRaw mq2Value movingAvgSmoke tempC temperature humidityPct humidity gasStatus aiAnalysis")
+      .lean();
+    const reviews = logs.length
+      ? await DetectionReview.find({ sensorLog: { $in: logs.map((log) => log._id) } }).lean()
+      : [];
+    const reviewByLogId = new Map(reviews.map((review) => [String(review.sensorLog), review]));
+
+    res.json({
+      success: true,
+      from,
+      to,
+      candidates: logs.map((log) => {
+        const review = reviewByLogId.get(String(log._id));
+        return {
+          id: String(log._id),
+          deviceId: log.deviceId,
+          timestamp: log.timestamp,
+          smokeRaw: log.smokeRaw ?? log.mq2Value,
+          movingAvgSmoke: log.movingAvgSmoke ?? null,
+          tempC: log.tempC ?? log.temperature ?? null,
+          humidityPct: log.humidityPct ?? log.humidity ?? null,
+          gasStatus: log.gasStatus,
+          score: log.aiAnalysis?.score ?? null,
+          riskLabel: log.aiAnalysis?.riskLabel ?? null,
+          review: review ? { label: review.label, note: review.note, reviewedAt: review.reviewedAt } : null,
+        };
+      }),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ── PUT /api/sensors/review/:logId ──
+exports.upsertDetectionReview = async (req, res, next) => {
+  try {
+    const { logId } = req.params;
+    if (!/^[a-f\d]{24}$/i.test(String(logId || ""))) {
+      return res.status(400).json({ success: false, message: "Geçersiz sensör kayıt kimliği." });
+    }
+    const label = String(req.body?.label || "").trim().toLowerCase();
+    if (!["normal", "event", "uncertain"].includes(label)) {
+      return res.status(400).json({ success: false, message: "Etiket normal, event veya uncertain olmalı." });
+    }
+    const note = String(req.body?.note || "").trim();
+    if (note.length > 500) {
+      return res.status(400).json({ success: false, message: "Not en fazla 500 karakter olabilir." });
+    }
+
+    const log = await SensorLog.findById(logId).select("deviceId source").lean();
+    if (!log) return res.status(404).json({ success: false, message: "Sensör kaydı bulunamadı." });
+    if (log.source !== "hardware") {
+      return res.status(400).json({ success: false, message: "Yalnızca gerçek donanım kayıtları etiketlenebilir." });
+    }
+    const review = await DetectionReview.findOneAndUpdate(
+      { sensorLog: log._id },
+      { $set: { deviceId: log.deviceId, label, note, reviewedAt: new Date() } },
+      { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+    ).lean();
+    res.json({ success: true, review });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ── POST /api/sensors/replay ──
+exports.replayDetectionHistory = async (req, res, next) => {
+  try {
+    const from = new Date(String(req.body?.from || ""));
+    const to = new Date(String(req.body?.to || ""));
+    if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || from >= to) {
+      return res.status(400).json({ success: false, message: "Geçerli ve artan bir from/to tarih aralığı gerekli." });
+    }
+    if (to.getTime() - from.getTime() > 30 * 24 * 60 * 60 * 1000) {
+      return res.status(400).json({ success: false, message: "Replay tarih aralığı en fazla 30 gün olabilir." });
+    }
+    const threshold = req.body?.threshold === undefined ? 70 : Number(req.body.threshold);
+    if (!Number.isInteger(threshold) || threshold < 0 || threshold > 100) {
+      return res.status(400).json({ success: false, message: "Eşik 0–100 arasında bir tam sayı olmalı." });
+    }
+    const rawDeviceId = String(req.body?.deviceId || "").trim();
+    if (rawDeviceId && rawDeviceId.length > 80) {
+      return res.status(400).json({ success: false, message: "Node kimliği en fazla 80 karakter olabilir." });
+    }
+    const deviceIds = rawDeviceId ? [rawDeviceId] : Object.keys(NODE_POSITIONS);
+    const result = await runDetectionReplay({ deviceIds, from, to, threshold });
+    res.json({ success: true, result });
   } catch (error) {
     next(error);
   }

@@ -560,18 +560,277 @@
 
     .metric-card.m-span { grid-column: span 2; }
 
-    .map-main { flex: 1 1 auto; min-height: 320px; }
+    .map-main { flex: 1 1 auto; min-height: 360px; }
 
-    .node-strip {
-      flex: 0 0 auto;
-      max-height: 210px;
-      overflow: auto;
+    /* Map + compact live node rail */
+    .monitor-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 316px;
+      gap: var(--sp-3);
+      flex: 1 1 auto;
+      min-height: 360px;
     }
 
-    .node-strip .node-list {
+    .monitor-stage .map-wrap {
+      height: 100%;
+      min-height: 360px;
+    }
+
+    .node-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-l);
+      box-shadow: var(--shadow-sm);
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+      max-height: 100%;
+      overflow-y: auto;
+    }
+
+    .node-panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .node-panel-kicker {
+      display: block;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .node-panel-title {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .node-panel .node-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex: 1 1 auto;
+    }
+
+    .node-panel .node-row {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      flex-wrap: nowrap;
+      gap: 11px;
+      padding: 13px;
+      min-width: 0;
+      font-family: var(--font-body);
+    }
+
+    .node-card-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .node-card-head .name {
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .node-card-head .status-text {
+      margin-left: auto;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.04em;
+    }
+
+    .nc-primary {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .nc-metric {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    .nc-metric .k {
+      font-size: 10px;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .nc-metric b {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nc-metric.is-smoke b { font-size: 17px; }
+
+    .nc-sub {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 6px 12px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .nc-sub b {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .nc-group-title {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .nc-detection {
+      padding: 9px 10px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-m);
+      background: var(--bg-surface);
+    }
+
+    .nc-detection-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .nc-detection-score {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .nc-detection-meta {
+      margin-top: 4px;
+      font-size: 10px;
+      line-height: 1.35;
+      color: var(--text-muted);
+    }
+
+    .nc-health {
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 8px;
+    }
+
+    .nc-details {
+      border-top: 1px dashed var(--border-subtle);
+      padding-top: 8px;
+    }
+
+    .nc-details summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      user-select: none;
+    }
+
+    .nc-details summary::-webkit-details-marker { display: none; }
+
+    .nc-details summary::after {
+      content: "＋";
+      font-size: 11px;
+      line-height: 1;
+      color: var(--text-muted);
+    }
+
+    .nc-details[open] summary::after { content: "－"; }
+
+    .nc-detail-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px 10px;
+      margin-top: 7px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      line-height: 1.4;
+      color: var(--text-muted);
+    }
+
+    .nc-detail-grid span { min-width: 0; overflow-wrap: anywhere; }
+
+    .nc-detail-grid b {
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .flag-badge {
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      font-weight: 700;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: var(--c-warn-soft);
+      color: var(--c-warn);
+      border: 1px solid var(--c-warn-line);
+    }
+
+    .node-panel .node-waiting {
+      min-height: 88px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 11px;
+      cursor: default;
+    }
+
+    @media (max-width: 1000px) {
+      .monitor-stage {
+        grid-template-columns: 1fr;
+        flex: 0 0 auto;
+        min-height: 0;
+        align-content: start;
+      }
+      .monitor-stage .map-wrap { min-height: 320px; height: 320px; }
+      .node-panel {
+        max-height: none;
+        overflow: visible;
+        height: auto;
+      }
+      .node-panel .node-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 720px) {
+      .node-panel .node-list { grid-template-columns: 1fr; }
     }
 
     .side-divider { display: none !important; }
@@ -1151,6 +1410,64 @@
       font-weight: 600;
     }
 
+    .review-panel { grid-column: 1 / -1; }
+
+    .review-filters {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(120px, 1fr));
+      gap: 8px;
+      align-items: end;
+    }
+
+    .review-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .review-field label { font-size: 10px; color: var(--text-muted); }
+
+    .review-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 440px;
+      overflow: auto;
+    }
+
+    .review-item {
+      display: grid;
+      grid-template-columns: minmax(150px, 1.2fr) minmax(140px, 1fr) minmax(110px, .8fr) minmax(140px, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      padding: 9px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-m);
+      background: var(--bg-surface-elevated);
+    }
+
+    .review-reading { min-width: 0; font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary); line-height: 1.5; }
+    .review-reading b { color: var(--text-primary); }
+    .review-item .key-input { min-width: 0; width: 100%; }
+
+    .review-summary {
+      padding: 10px 12px;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-m);
+      background: var(--bg-surface-elevated);
+      font-size: 11px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+
+    .review-summary strong { color: var(--text-primary); }
+
+    @media (max-width: 1000px) {
+      .review-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .review-item { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .review-item .review-reading:first-child { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 560px) {
+      .review-filters, .review-item { grid-template-columns: 1fr; }
+      .review-item .review-reading:first-child { grid-column: auto; }
+    }
+
     .config-field input[type="number"] {
       background: var(--bg-surface-elevated);
       border: 1px solid var(--border-subtle);
@@ -1556,7 +1873,6 @@
           <div class="metric-card m-span">
             <span class="m-lbl">Durum</span>
             <span class="m-num" id="metricConsensus" style="color: var(--c-safe);">GÜVENLİ</span>
-            <span class="m-sub">sensör füzyonu + zon konsensüsü</span>
           </div>
         </div>
         <div class="panel-card">
@@ -1580,26 +1896,31 @@
         </div>
       </div>
 
-      <button type="button" class="side-divider" id="sideDivider" role="separator" aria-orientation="vertical"
-        aria-label="Adjust side panel width (drag or use arrow keys)" aria-valuemin="320" aria-valuemax="600"
-        aria-valuenow="400" title="Drag to resize the side panel" style="display:none"></button>
+      <div class="monitor-stage">
+        <div class="map-wrap map-main">
+          <div class="map-chip">
+            <div>AĞ: <b>NODE AĞI</b></div>
+            <div>KONUM (ORT.): <b id="networkCoord">—</b></div>
+            <div id="droneChip" style="display:none">SIM-DRONE: <b style="color: var(--c-safe);">IN HANGAR</b></div>
+          </div>
 
-      <div class="map-wrap map-main">
-        <div class="map-chip">
-          <div>AĞ: <b>NODE AĞI</b></div>
-          <div>KONUM (ORT.): <b id="networkCoord">—</b></div>
-          <div id="droneChip" style="display:none">SIM-DRONE: <b style="color: var(--c-safe);">IN HANGAR</b></div>
+          <div id="tacticalMap"></div>
+
+          <div class="drone-chip" id="droneChipDisplay" style="display:none">
+            <span class="state" id="droneFlightStatus">IN FLIGHT</span>
+            <span><span class="lbl">Target</span><span class="val" id="droneTargetZone">—</span></span>
+            <span><span class="lbl">Altitude</span><span class="val" id="droneAltitude">—</span></span>
+            <span><span class="lbl">Speed</span><span class="val" id="droneSpeed">—</span></span>
+            <span><span class="lbl">ETA</span><span class="val" id="droneEta">—</span></span>
+          </div>
         </div>
 
-        <div id="tacticalMap"></div>
-
-        <div class="drone-chip" id="droneChipDisplay" style="display:none">
-          <span class="state" id="droneFlightStatus">IN FLIGHT</span>
-          <span><span class="lbl">Target</span><span class="val" id="droneTargetZone">—</span></span>
-          <span><span class="lbl">Altitude</span><span class="val" id="droneAltitude">—</span></span>
-          <span><span class="lbl">Speed</span><span class="val" id="droneSpeed">—</span></span>
-          <span><span class="lbl">ETA</span><span class="val" id="droneEta">—</span></span>
-        </div>
+        <aside class="node-panel" aria-label="Canlı node durumu">
+          <div class="node-panel-head">
+            <h3 class="node-panel-title">Düğümler</h3>
+          </div>
+          <div class="node-list" id="nodeListContainer"></div>
+        </aside>
       </div>
 
       <!-- Node Network section removed; the combined chart shows both nodes. -->
@@ -1737,6 +2058,77 @@
               <button class="btn btn-primary" onclick="saveNodePosition()">Konumu Kaydet</button>
             </div>
           </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="panel-header">
+            <h3>Veri Dışa Aktar</h3>
+            <span class="panel-note">Konum snapshot’lı sensör kayıtları</span>
+          </div>
+          <div class="tool-rows">
+            <div class="tool-actions">
+              <select id="exportFormat" class="key-input" style="flex: 1 1 100px;" aria-label="Dışa aktarma formatı">
+                <option value="csv">CSV</option>
+                <option value="json">JSON</option>
+              </select>
+              <select id="exportDevice" class="key-input" style="flex: 1 1 110px;" aria-label="Node seçimi">
+                <option value="">Tüm node'lar</option>
+                <option value="1">Node #1</option>
+                <option value="2">Node #2</option>
+              </select>
+              <input type="datetime-local" id="exportFrom" class="key-input" style="flex: 1 1 170px;" aria-label="Başlangıç zamanı">
+              <input type="datetime-local" id="exportTo" class="key-input" style="flex: 1 1 170px;" aria-label="Bitiş zamanı">
+            </div>
+            <div class="tool-line">Boş tarih aralığı tüm kayıtları kapsar (varsayılan: gerçek donanım verisi). Konum, kayıt anındaki PC bazlı snapshot’tan gelir.</div>
+            <div class="form-actions">
+              <button class="btn btn-primary" id="exportBtn" type="button" onclick="downloadSensorExport()">Dışa Aktar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card review-panel">
+          <div class="panel-header">
+            <h3>Genel Tespit • Kayıt İncelemesi</h3>
+            <span class="panel-note">Etiketler ayrı saklanır · replay baz çizgisi önceki güvenli ölçümlerden kurulur</span>
+          </div>
+          <div class="review-filters">
+            <div class="review-field">
+              <label for="reviewDevice">Node</label>
+              <select id="reviewDevice" class="key-input">
+                <option value="">Tüm node'lar</option>
+                <option value="1">Node #1</option>
+                <option value="2">Node #2</option>
+              </select>
+            </div>
+            <div class="review-field">
+              <label for="reviewFrom">Başlangıç</label>
+              <input type="datetime-local" id="reviewFrom" class="key-input">
+            </div>
+            <div class="review-field">
+              <label for="reviewTo">Bitiş</label>
+              <input type="datetime-local" id="reviewTo" class="key-input">
+            </div>
+            <div class="review-field">
+              <label for="reviewLimit">Gösterilecek kayıt</label>
+              <select id="reviewLimit" class="key-input">
+                <option value="20">20</option>
+                <option value="40" selected>40</option>
+                <option value="100">100</option>
+              </select>
+            </div>
+            <button class="btn btn-secondary" id="reviewLoadBtn" type="button" onclick="loadDetectionReviewCandidates()">Kayıtları Getir</button>
+          </div>
+          <div class="review-list" id="reviewCandidateList" aria-live="polite">
+            <div class="detail-empty">İncelenecek kayıtları getirin.</div>
+          </div>
+          <div class="form-actions">
+            <div class="review-field" style="min-width:130px;">
+              <label for="replayThreshold">Pozitif tespit eşiği</label>
+              <input type="number" id="replayThreshold" class="key-input" min="0" max="100" step="1" value="70">
+            </div>
+            <button class="btn btn-primary" id="replayBtn" type="button" onclick="runDetectionReplay()">Etiketli kayıtları değerlendir</button>
+          </div>
+          <div class="review-summary" id="replaySummary" aria-live="polite">Değerlendirme için önce bazı kayıtları normal, olay veya belirsiz olarak etiketleyin.</div>
         </div>
 
         <div class="panel-card">
@@ -1976,10 +2368,10 @@
       const ms = typeof isoOrMs === 'number' ? isoOrMs : new Date(isoOrMs).getTime();
       if (!Number.isFinite(ms)) return '—';
       const sec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
-      if (sec < 60) return `${sec}s ago`;
+      if (sec < 60) return `${sec}s önce`;
       const min = Math.floor(sec / 60);
-      if (min < 60) return `${min}m ago`;
-      return `${Math.floor(min / 60)}h ago`;
+      if (min < 60) return `${min}dk önce`;
+      return `${Math.floor(min / 60)}sa önce`;
     }
 
     function updateFreshnessLabel() {
@@ -1987,7 +2379,7 @@
       if (!el) return;
       if (!lastPacketAtMs) { el.innerText = '—'; el.style.color = ''; return; }
       const sec = Math.max(0, Math.floor((Date.now() - lastPacketAtMs) / 1000));
-      el.innerText = sec < 60 ? `${sec}s ago` : `${Math.floor(sec / 60)}m ago`;
+      el.innerText = sec < 60 ? `${sec}s önce` : `${Math.floor(sec / 60)}dk önce`;
       el.style.color = sec > 30 ? 'var(--c-warn)' : 'var(--c-safe)';
     }
 
@@ -2786,77 +3178,163 @@
       }, 100);
     }
 
-    // ── 5. Node List ──
+    // ── 5. Node List (compact rail beside the map) ──
     function renderNodeList() {
       const container = $('nodeListContainer');
-      if (!container) return; // Node Network section removed
+      if (!container) return;
+      const expandedNodeIds = new Set(
+        Array.from(container.querySelectorAll('.node-row[data-node-id]'))
+          .filter((row) => row.querySelector('.nc-details')?.open)
+          .map((row) => row.dataset.nodeId)
+      );
       container.innerHTML = '';
 
       const ids = Object.keys(nodesData).length > 0
         ? Object.keys(nodesData).sort()
         : ['1', '2'];
 
-      const hasAnyData = Object.keys(nodesData).length > 0;
-      const hint = $('nodeListHint');
-      if (hint) hint.style.display = hasAnyData ? 'none' : 'block';
+      const hasNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+      const statusLabel = (status) => (
+        status === 'fire' ? 'YANGIN' :
+        status === 'warning' ? 'UYARI' :
+        status === 'offline' ? 'ÇEVRİMDIŞI' : 'GÜVENLİ'
+      );
 
       for (const id of ids) {
         const node = nodesData[id];
         const isSelected = selectedDeviceId === id;
 
         const row = document.createElement('div');
-        row.className = `node-row${isSelected ? ' selected' : ''}`;
+        row.className = `node-row node-card${isSelected ? ' selected' : ''}`;
         row.dataset.nodeId = id;
         row.setAttribute('role', 'button');
         row.setAttribute('tabindex', '0');
         if (isSelected) row.setAttribute('aria-current', 'true');
         row.onclick = () => selectNode(id);
-        row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectNode(id); } };
+        row.onkeydown = (e) => {
+          if (e.target !== row) return;
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectNode(id); }
+        };
 
         if (!node) {
           // Data has not arrived yet: show a skeleton row; do not invent metrics.
+          row.classList.add('node-waiting');
+          row.removeAttribute('role');
+          row.removeAttribute('tabindex');
+          row.onclick = null;
+          row.onkeydown = null;
           row.innerHTML = `
-            <div class="node-id-badge">
+            <div class="node-card-head">
               <span class="node-status-dot offline"></span>
-              <span class="name">Node #${id}</span>
-            </div>
-            <span class="status-text">waiting for data</span>`;
+              <span class="name">Node #${escapeHtml(id)}</span>
+              <span class="status-text">veri bekleniyor</span>
+            </div>`;
           container.appendChild(row);
           continue;
         }
 
         const status = node.status || 'online';
         const isSim = node.source === 'mock' || node.source === 'sim';
-        const pktLost = node.packetsLost || 0;
+        const pktLost = node.packetsLost ?? node.totalPacketsLost ?? 0;
         const rssiVal = node.rssi ?? node.lastRssi;
         const hasCoords = typeof node.coordinates?.lat === 'number' && typeof node.coordinates?.lng === 'number';
+        const flags = node.flags || {};
+        const activeFlags = [
+          flags.smokeFlag ? 'DUMAN' : null,
+          flags.heatRateFlag ? 'ISI↑' : null,
+          flags.humidityDropFlag ? 'NEM↓' : null,
+        ].filter(Boolean);
 
         if (status === 'offline') row.classList.add('state-offline');
         if (node.sensorDegraded) row.classList.add('state-degraded');
 
-        const tempDisplay = (node.tempC !== null && node.tempC !== undefined) ? `${node.tempC}°C` : 'N/A';
-        const humDisplay = (node.humidityPct !== null && node.humidityPct !== undefined) ? `%${node.humidityPct}` : 'N/A';
-        const batDisplay = (node.batteryPct !== null && node.batteryPct !== undefined) ? `~%${node.batteryPct}` : '—';
-        const rssiDisplay = (rssiVal !== null && rssiVal !== undefined) ? `${rssiVal} dBm` : '—';
+        const smokeDisplay = hasNum(node.smokeRaw) ? String(node.smokeRaw) : '—';
+        const tempDisplay = hasNum(node.tempC) ? `${node.tempC}°` : '—';
+        const humDisplay = hasNum(node.humidityPct) ? `%${node.humidityPct}` : '—';
+        const batDisplay = hasNum(node.batteryPct) ? `~%${node.batteryPct}` : '—';
+        const rssiDisplay = hasNum(rssiVal) ? `${rssiVal} dBm` : '—';
+        const distDisplay = hasNum(node.estimatedDistanceM) ? `≈ ${node.estimatedDistanceM} m` : '—';
+        const coordsDisplay = hasCoords
+          ? `${node.coordinates.lat.toFixed(5)}, ${node.coordinates.lng.toFixed(5)}`
+          : 'yok';
+        const coordSource = node.coordinateSource === 'pc' ? 'PC' :
+          (node.coordinateSource === 'manual' ? 'manuel' : '');
+        const coordsWithSource = coordSource ? `${coordsDisplay} (${coordSource})` : coordsDisplay;
+        const zoneDisplay = node.zoneId || '—';
+        const labelName = node.name && !String(node.name).includes(`Node #${id}`)
+          ? ` · ${node.name}`
+          : '';
+        const lastSeen = formatAge(node.lastSeen);
+        const aiData = node.aiAnalysis || node.ai;
+        const aiFeatureNames = { smokeRaw: 'duman', tempC: 'sıcaklık', humidityPct: 'nem' };
+        const ai = aiData?.available && hasNum(aiData.score)
+          ? `<div class="nc-detection">
+              <span class="nc-group-title">Genel Tespit</span>
+              <div class="nc-detection-main">
+                <b class="nc-detection-score" style="color:${aiData.riskLevel === 'high' ? 'var(--c-danger)' : aiData.riskLevel === 'watch' ? 'var(--c-warn)' : 'var(--c-safe)'};">${escapeHtml(aiData.score)} / 100</b>
+                <span class="status-text ${aiData.riskLevel === 'high' ? 'fire' : aiData.riskLevel === 'watch' ? 'warning' : 'online'}">${escapeHtml(aiData.riskLabel || '')}</span>
+              </div>
+              <div class="nc-detection-meta">Baz ${escapeHtml(aiData.baselineScore ?? '—')} · Eğilim ${escapeHtml(aiData.trendScore ?? '—')} · En belirgin: ${escapeHtml(aiFeatureNames[aiData.strongestFeature] || '—')}</div>
+            </div>`
+          : `<div class="nc-detection"><span class="nc-group-title">Genel Tespit</span><div class="nc-detection-meta" title="Yeterli sayıda güvenli ölçümle baz çizgisi hazırlanıyor">Baz çizgisi hazırlanıyor</div></div>`;
 
         row.innerHTML = `
-          <div class="node-id-badge">
+          <div class="node-card-head">
             <span class="node-status-dot ${escapeHtml(status)}"></span>
-            <span class="name">#${escapeHtml(id)} ${escapeHtml(node.name || '')}</span>
+            <span class="name">Node #${escapeHtml(id)}${escapeHtml(labelName)}</span>
+            <span class="status-text ${escapeHtml(status)}">${escapeHtml(statusLabel(status))}</span>
             ${isSim ? '<span class="source-badge">SIM</span>' : ''}
-            ${node.sensorDegraded ? '<span class="degraded-badge" title="DHT11 unavailable; smoke-only alarm active">DHT FAULT</span>' : ''}
-            ${!hasCoords ? '<span class="unplaced-badge" title="No GPS/fixed coordinates assigned">NO COORD</span>' : ''}
+            ${node.sensorDegraded ? '<span class="degraded-badge" title="DHT11 unavailable; smoke-only alarm active">DHT ARIZASI</span>' : ''}
+            ${!hasCoords ? '<span class="unplaced-badge" title="No PC/base or fixed coordinates assigned">KONUM YOK</span>' : ''}
+            ${activeFlags.map((f) => `<span class="flag-badge">${escapeHtml(f)}</span>`).join('')}
           </div>
-          <div class="node-metrics-inline">
-            <span class="status-text ${escapeHtml(status)}">${escapeHtml(status)}</span>
-            <span>Smoke <b>${node.smokeRaw ?? '—'}</b></span>
-            <span>Temp <b>${escapeHtml(tempDisplay)}</b></span>
-            <span>Humidity <b>${escapeHtml(humDisplay)}</b></span>
-            <span>RSSI <b>${escapeHtml(rssiDisplay)}</b></span>
-            <span title="4-bit quantized (~6.7% step)">Bat <b>${escapeHtml(batDisplay)}</b></span>
-            <span>Seen <b>${escapeHtml(formatAge(node.lastSeen))}</b></span>
-            ${pktLost > 0 ? `<span class="metric-lost">Lost <b>${pktLost}</b></span>` : ''}
-          </div>`;
+          <div class="nc-primary">
+            <div class="nc-metric is-smoke"><span class="k">Duman</span><b>${escapeHtml(smokeDisplay)}</b></div>
+            <div class="nc-metric"><span class="k">Sıcaklık</span><b>${escapeHtml(tempDisplay)}</b></div>
+            <div class="nc-metric"><span class="k">Nem</span><b>${escapeHtml(humDisplay)}</b></div>
+          </div>
+          ${ai}
+          <div class="nc-health">
+            <span class="nc-group-title">Düğüm sağlığı</span>
+            <div class="nc-sub">
+              <span>Batarya <b title="4-bit quantized (~6.7% step)">${escapeHtml(batDisplay)}</b></span>
+              <span>RSSI <b>${escapeHtml(rssiDisplay)}</b></span>
+              <span>Mesafe <b>${escapeHtml(distDisplay)}</b></span>
+              <span>Son görülme <b>${escapeHtml(lastSeen)}</b></span>
+            </div>
+          </div>
+          <details class="nc-details">
+            <summary>Detaylar</summary>
+            <div class="nc-detail-grid">
+              <span>Ort. duman: <b>${escapeHtml(node.movingAvgSmoke ?? '—')}</b></span>
+              ${aiData?.available ? `<span>Model: <b>${escapeHtml(aiData.modelVersion || 'robust baseline')} · ${escapeHtml(aiData.sampleCount || 0)} örnek</b></span>` : ''}
+              ${aiData?.available && aiData.strongestFeature ? `<span>En belirgin sapma: <b>${escapeHtml(aiFeatureNames[aiData.strongestFeature] || aiData.strongestFeature)}</b></span>` : ''}
+              ${aiData?.available ? `<span>Baz puanı: <b>${escapeHtml(aiData.baselineScore ?? '—')}</b></span>` : ''}
+              ${aiData?.available ? `<span>Zaman eğilimi: <b>${escapeHtml(aiData.trendScore ?? '—')}</b></span>` : ''}
+              ${aiData?.available ? `<span>EWMA: <b>${escapeHtml(aiData.trend?.ewmaZ ?? '—')} z</b></span>` : ''}
+              ${aiData?.available ? `<span>CUSUM: <b>${escapeHtml(aiData.trend?.cusum ?? '—')}</b></span>` : ''}
+              ${aiData?.available ? `<span>Eğilim etkisi: <b>${Math.round(Number(aiData.trendInfluence || 0) * 100)}%</b></span>` : ''}
+              ${(aiData?.features || []).map((feature) => `<span>${escapeHtml(aiFeatureNames[feature.feature] || feature.feature)}: <b>${escapeHtml(feature.score)} puan (z ${escapeHtml(feature.zScore)}), katkı ${escapeHtml(feature.contribution)}</b></span>`).join('')}
+              <span>Batarya: <b>${escapeHtml(batDisplay)}</b></span>
+              <span>Kayıp paket: <b>${escapeHtml(pktLost)}</b></span>
+              <span>Zon: <b>${escapeHtml(zoneDisplay)}</b></span>
+              <span>Konum: <b>${escapeHtml(coordsWithSource)}</b></span>
+              <span>Bayrak: <b>${escapeHtml(activeFlags.length ? activeFlags.join(' + ') : 'yok')}</b></span>
+              <span>Seq: <b>${escapeHtml(node.seqNo ?? '—')}</b></span>
+              <span>Boot: <b>${escapeHtml(node.bootCounter ?? '—')}</b></span>
+              <span>Alınan paket: <b>${escapeHtml(node.totalPacketsReceived ?? '—')}</b></span>
+              <span>Kaynak: <b>${escapeHtml(node.source || 'hardware')}</b></span>
+              <span>Firmware: <b>${escapeHtml(node.firmwareVersion || '—')}</b></span>
+              <span>Konum modu: <b>${escapeHtml(node.positionMode || 'manual')}${node.positionMode === 'rssi' && Number.isFinite(node.bearingDeg) ? ` ${Math.round(node.bearingDeg)}°` : ''}</b></span>
+              ${node.wifiSSID ? `<span>WiFi: <b>${escapeHtml(node.wifiSSID)}</b></span>` : ''}
+            </div>
+          </details>`;
+
+        const details = row.querySelector('details');
+        if (details) {
+          details.open = expandedNodeIds.has(id);
+          details.addEventListener('click', (e) => e.stopPropagation());
+        }
 
         container.appendChild(row);
       }
@@ -3121,6 +3599,186 @@
       toast('info', 'Oturum anahtarı temizlendi. Kapıdan tekrar doğrulayın.');
     }
 
+    async function downloadSensorExport() {
+      const format = ($('exportFormat')?.value || 'csv').toLowerCase();
+      const params = new URLSearchParams({ format });
+      const deviceId = $('exportDevice')?.value;
+      if (deviceId) params.set('deviceId', deviceId);
+
+      const fromRaw = $('exportFrom')?.value;
+      const toRaw = $('exportTo')?.value;
+      const fromDate = fromRaw ? new Date(fromRaw) : null;
+      const toDate = toRaw ? new Date(toRaw) : null;
+      if (fromDate && !Number.isFinite(fromDate.getTime())) { toast('error', 'Başlangıç zamanı geçersiz.'); return; }
+      if (toDate && !Number.isFinite(toDate.getTime())) { toast('error', 'Bitiş zamanı geçersiz.'); return; }
+      if (fromDate && toDate && fromDate.getTime() > toDate.getTime()) {
+        toast('error', 'Başlangıç zamanı bitişten sonra olamaz.');
+        return;
+      }
+      if (fromDate) params.set('from', fromDate.toISOString());
+      if (toDate) params.set('to', toDate.toISOString());
+
+      const btn = $('exportBtn');
+      const prevLabel = btn ? btn.innerText : '';
+      if (btn) { btn.disabled = true; btn.innerText = 'Hazırlanıyor…'; }
+      try {
+        const res = await adminFetch('/api/sensors/export?' + params.toString());
+        if (!res) return;
+        if (!res.ok) {
+          let message = `Dışa aktarma başarısız (HTTP ${res.status}).`;
+          try {
+            const body = await res.json();
+            if (body && body.message) message = body.message;
+          } catch (_) { }
+          toast('error', message);
+          return;
+        }
+        const blob = await res.blob();
+        const disp = res.headers.get('Content-Disposition') || '';
+        const match = /filename="([^"]+)"/.exec(disp);
+        const filename = match ? match[1] : `asset-sensor-logs.${format}`;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        toast('success', `Dışa aktarma indirildi: ${filename}`);
+      } catch (err) {
+        toast('error', 'Dışa aktarma başarısız: ' + (err.message || err));
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = prevLabel; }
+      }
+    }
+
+    function setDefaultReviewDates() {
+      const toLocalInput = (date) => {
+        const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+        return local.toISOString().slice(0, 16);
+      };
+      const now = new Date();
+      if ($('reviewTo') && !$('reviewTo').value) $('reviewTo').value = toLocalInput(now);
+      if ($('reviewFrom') && !$('reviewFrom').value) $('reviewFrom').value = toLocalInput(new Date(now.getTime() - 24 * 60 * 60 * 1000));
+    }
+
+    function getReviewDateRange() {
+      const fromValue = $('reviewFrom')?.value;
+      const toValue = $('reviewTo')?.value;
+      const from = fromValue ? new Date(fromValue) : null;
+      const to = toValue ? new Date(toValue) : null;
+      if (!from || !Number.isFinite(from.getTime())) throw new Error('Başlangıç zamanı geçersiz.');
+      if (!to || !Number.isFinite(to.getTime())) throw new Error('Bitiş zamanı geçersiz.');
+      if (from >= to) throw new Error('Başlangıç zamanı bitişten önce olmalı.');
+      return { from: from.toISOString(), to: to.toISOString() };
+    }
+
+    async function loadDetectionReviewCandidates() {
+      setDefaultReviewDates();
+      const host = $('reviewCandidateList');
+      const btn = $('reviewLoadBtn');
+      const prevLabel = btn?.innerText || '';
+      if (btn) { btn.disabled = true; btn.innerText = 'Yükleniyor…'; }
+      try {
+        const range = getReviewDateRange();
+        const params = new URLSearchParams({ from: range.from, to: range.to, limit: $('reviewLimit')?.value || '40' });
+        const deviceId = $('reviewDevice')?.value;
+        if (deviceId) params.set('deviceId', deviceId);
+        const res = await adminFetch('/api/sensors/review-candidates?' + params.toString());
+        if (!res) return;
+        const body = await res.json();
+        if (!res.ok || !body.success) throw new Error(body.message || `Kayıtlar alınamadı (HTTP ${res.status}).`);
+        const candidates = body.candidates || [];
+        if (!candidates.length) {
+          host.innerHTML = '<div class="detail-empty">Bu tarih aralığında donanım kaydı yok.</div>';
+          return;
+        }
+        host.innerHTML = candidates.map((item) => {
+          const id = escapeHtml(item.id);
+          const timestamp = new Date(item.timestamp).toLocaleString('tr-TR');
+          const reviewLabel = item.review?.label || 'uncertain';
+          const smoke = item.smokeRaw === null || item.smokeRaw === undefined ? '—' : item.smokeRaw;
+          const temp = item.tempC === null || item.tempC === undefined ? '—' : `${item.tempC}°C`;
+          const humidity = item.humidityPct === null || item.humidityPct === undefined ? '—' : `%${item.humidityPct}`;
+          const score = item.score === null || item.score === undefined ? '—' : item.score;
+          return `<div class="review-item">
+            <div class="review-reading"><b>Node #${escapeHtml(item.deviceId)}</b><br>${escapeHtml(timestamp)}<br>Durum: ${escapeHtml(item.riskLabel || item.gasStatus || 'ölçüm')}</div>
+            <div class="review-reading">Duman <b>${escapeHtml(smoke)}</b><br>Sıcaklık <b>${escapeHtml(temp)}</b><br>Nem <b>${escapeHtml(humidity)}</b></div>
+            <div class="review-reading">Genel Tespit <b>${escapeHtml(score)}</b></div>
+            <div class="review-field">
+              <select class="key-input" id="review-label-${id}" aria-label="Kayıt etiketi">
+                <option value="normal" ${reviewLabel === 'normal' ? 'selected' : ''}>Normal</option>
+                <option value="event" ${reviewLabel === 'event' ? 'selected' : ''}>Olay</option>
+                <option value="uncertain" ${reviewLabel === 'uncertain' ? 'selected' : ''}>Belirsiz</option>
+              </select>
+              <input class="key-input" id="review-note-${id}" maxlength="500" value="${escapeHtml(item.review?.note || '')}" placeholder="Kısa not (isteğe bağlı)" aria-label="İnceleme notu">
+            </div>
+            <button class="btn btn-quiet" type="button" onclick="saveDetectionReview('${id}')">Etiketi Kaydet</button>
+          </div>`;
+        }).join('');
+      } catch (err) {
+        toast('error', 'Kayıt inceleme başarısız: ' + (err.message || err));
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = prevLabel; }
+      }
+    }
+
+    async function saveDetectionReview(logId) {
+      const label = $(`review-label-${logId}`)?.value;
+      const note = $(`review-note-${logId}`)?.value || '';
+      if (!label) return;
+      try {
+        const res = await adminFetch(`/api/sensors/review/${encodeURIComponent(logId)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ label, note }),
+        });
+        const body = await res.json();
+        if (!res.ok || !body.success) throw new Error(body.message || `Etiket kaydedilemedi (HTTP ${res.status}).`);
+        toast('success', 'İnceleme etiketi kaydedildi.');
+      } catch (err) {
+        toast('error', 'Etiket kaydedilemedi: ' + (err.message || err));
+      }
+    }
+
+    function formatReplayPercent(value) {
+      return value === null || value === undefined || !Number.isFinite(Number(value)) ? '—' : `${(Number(value) * 100).toFixed(1)}%`;
+    }
+
+    async function runDetectionReplay() {
+      const btn = $('replayBtn');
+      const host = $('replaySummary');
+      const prevLabel = btn?.innerText || '';
+      if (btn) { btn.disabled = true; btn.innerText = 'Değerlendiriliyor…'; }
+      try {
+        const range = getReviewDateRange();
+        const threshold = Number($('replayThreshold')?.value ?? 70);
+        if (!Number.isInteger(threshold) || threshold < 0 || threshold > 100) throw new Error('Eşik 0–100 arasında tam sayı olmalı.');
+        const deviceId = $('reviewDevice')?.value || '';
+        const res = await adminFetch('/api/sensors/replay', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...range, threshold, ...(deviceId ? { deviceId } : {}) }),
+        });
+        const body = await res.json();
+        if (!res.ok || !body.success) throw new Error(body.message || `Replay başarısız (HTTP ${res.status}).`);
+        const result = body.result;
+        const nodeLines = (result.nodes || []).map((node) =>
+          `Node #${escapeHtml(node.deviceId)}: ${node.evaluated} etiketli ölçüm, ${node.trainingSamples} eğitim örneği, F1 ${formatReplayPercent(node.f1)}`
+        ).join('<br>');
+        host.innerHTML = `<strong>Genel Tespit değerlendirmesi</strong> · eşik ${escapeHtml(result.threshold)}<br>
+          Etiketli ${escapeHtml(result.evaluated)} · doğruluk ${formatReplayPercent(result.accuracy)} · kesinlik ${formatReplayPercent(result.precision)} · duyarlılık ${formatReplayPercent(result.recall)} · F1 ${formatReplayPercent(result.f1)}<br>
+          Olay TP ${escapeHtml(result.confusion.truePositive)} · FP ${escapeHtml(result.confusion.falsePositive)} · normal TN ${escapeHtml(result.confusion.trueNegative)} · FN ${escapeHtml(result.confusion.falseNegative)}<br>
+          Belirsiz atlanan ${escapeHtml(result.skippedUncertain)} · puanlanamayan ${escapeHtml(result.unscored)}<br>${nodeLines || 'Bu aralıkta node sonucu yok.'}
+          <div style="margin-top:5px;color:var(--text-muted);">Eğitim baz çizgisi yalnızca seçilen aralıktan önceki güvenli donanım kayıtlarıyla kuruldu.</div>`;
+      } catch (err) {
+        toast('error', 'Replay değerlendirmesi başarısız: ' + (err.message || err));
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerText = prevLabel; }
+      }
+    }
+
     function openKeyManager() {
       // Key management opens the verified-key field in Maintenance, not the gate modal.
       switchView('maint');
@@ -3203,6 +3861,11 @@
             smokeRaw: l.smokeRaw ?? l.mq2Value,
             tempC: l.tempC ?? l.temperature,
             humidityPct: l.humidityPct ?? l.humidity,
+            movingAvgSmoke: l.movingAvgSmoke ?? null,
+            aiAnalysis: l.aiAnalysis?.available ? l.aiAnalysis : null,
+            smokeFlag: Boolean(l.smokeFlag),
+            heatRateFlag: Boolean(l.heatRateFlag),
+            humidityDropFlag: Boolean(l.humidityDropFlag),
           }));
           const latest = logs[logs.length - 1];
           if (d.lastSeen) {
@@ -3212,9 +3875,21 @@
           nodesData[id] = {
             ...d,
             rssi: d.lastRssi ?? null,
+            // Live socket fields use seqNo/bootCounter; overview device rows
+            // store the same values as lastSeq/lastBootCounter.
+            seqNo: nodesData[id]?.seqNo ?? d.lastSeq ?? null,
+            bootCounter: nodesData[id]?.bootCounter ?? d.lastBootCounter ?? null,
+            totalPacketsReceived: d.totalPacketsReceived ?? 0,
             smokeRaw: latest?.smokeRaw ?? d.smokeRaw,
+            movingAvgSmoke: latest?.movingAvgSmoke ?? null,
+            aiAnalysis: latest?.aiAnalysis?.available ? latest.aiAnalysis : (nodesData[id]?.aiAnalysis || null),
             tempC: latest ? latest.tempC : d.tempC,
             humidityPct: latest ? latest.humidityPct : d.humidityPct,
+            flags: latest ? {
+              smokeFlag: latest.smokeFlag,
+              heatRateFlag: latest.heatRateFlag,
+              humidityDropFlag: latest.humidityDropFlag,
+            } : (nodesData[id]?.flags || {}),
             // Keep the selected day's chart history; only use the 20-row seed
             // before the day-history request has populated it.
             history: (historyDayLoaded === dataDay && nodesData[id]) ? (nodesData[id].history || []) : logs,
@@ -3833,14 +4508,21 @@
         if (data.status === 'offline') markNodeOffline(id, { name: data.name, lastSeen: data.timestamp });
         else markNodeOnline(id, { name: data.name });
         nodesData[id].smokeRaw = data.smokeRaw;
+        nodesData[id].movingAvgSmoke = data.movingAvgSmoke;
+        nodesData[id].aiAnalysis = data.aiAnalysis || null;
         nodesData[id].tempC = data.tempC;
         nodesData[id].humidityPct = data.humidityPct;
         nodesData[id].batteryPct = data.batteryPct;
         if (data.rssi !== undefined && data.rssi !== null) nodesData[id].rssi = data.rssi;
+        nodesData[id].flags = data.flags || {};
+        nodesData[id].bootCounter = data.bootCounter;
+        nodesData[id].seqNo = data.seqNo;
         nodesData[id].sensorDegraded = Boolean(data.sensorDegraded || data.flags?.sensorDegraded);
         nodesData[id].packetsLost = data.packetsLost || 0;
         nodesData[id].zoneId = data.zoneId;
         nodesData[id].coordinates = data.coordinates;
+        if (data.coordinateSource) nodesData[id].coordinateSource = data.coordinateSource;
+        if (data.estimatedDistanceM !== undefined) nodesData[id].estimatedDistanceM = data.estimatedDistanceM;
         nodesData[id].lastSeen = data.timestamp || new Date().toISOString();
         nodesData[id].source = data.source || 'hardware';
         if (!nodesData[id].name && data.name) nodesData[id].name = data.name;
@@ -3961,6 +4643,7 @@
     // ── Startup: protected gate FIRST ──
     window.addEventListener('DOMContentLoaded', async () => {
       updateThemeToggleLabel(); // markup loads in light mode; sync the label immediately if dark mode is preferred
+      setDefaultReviewDates();
       // Enter submits the gate form
       $('keyModalInput').addEventListener('keydown', scheduleKeyModalEnter);
       await runAdminGate();
@@ -3992,7 +4675,6 @@
       switchView('monitor');
       initTacticalMap();
       initChart();
-      initSidePanelResize();
       const chartDateEl = $('chartDate');
       const eventDateEl = $('eventDate');
       if (chartDateEl) chartDateEl.value = dataDay;
