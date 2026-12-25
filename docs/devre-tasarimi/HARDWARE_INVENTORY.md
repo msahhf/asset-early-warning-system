@@ -51,6 +51,15 @@
 | IRF5210 P-MOSFET + 10 kΩ gate pull-up | **Kaldırıldı.** V_GS(th) = −2.0…−4.0 V; 3.3 V gate ile tam iletime geçmiyor. Firmware'de ve V2 pinout'ta yok. `PROJECT_HANDOVER.md` ve `3d_files/.../asset_node_enclosure_v2.scad` hâlâ eski referans içeriyor. |
 | Pil bölücüsü (batarya ölçümü) | **Artık gerekli (Seçenek A):** 2×100 kΩ + 100 nF, VBAT → A1 (GPIO5) → GND. Firmware `readBatteryPct()` bu girişi okur. |
 
+## Ek pil envanteri (24.12.2026)
+
+Atölyede ölçülen ek piller ve notlar: [`PIL_ENVANTERI.md`](PIL_ENVANTERI.md).
+
+- Micron 103450 2000 mAh (`a512`) — 3.87 V (boşta), yedek
+- Orijinal Micron 103450 2000 mAh — yükte 2.7–2.9 V, derin deşarj, reset; şarjda
+- RC 180 mAh 5C — 3.87 V (kart üstünde şarj etme)
+- Power Extra PX 103450 1800 mAh — 3.46 V (şarj edilmeli)
+
 ## Ölçülmesi gerekenler (satın alma sonrası, lehim/breadboard öncesi)
 
 - [ ] MQ-2 modülünün **onboard yük direnci R_L** (multimetre; AOUT–GND arası, modül sıcakken). Bölücü hesabı buna bağlı.
